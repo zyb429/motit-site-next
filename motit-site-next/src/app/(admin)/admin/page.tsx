@@ -71,7 +71,7 @@ export default async function AdminPage() {
 
   const [{ posts, categories }, recentActivity] = await Promise.all([
     getCounts(),
-    getRecentActivity(user),
+    getRecentActivity(user, { take: 10 }),
   ]);
 
   const announcements = await prisma.announcements.findMany({
@@ -93,7 +93,7 @@ export default async function AdminPage() {
     orderBy: {
       created_at: "desc",
     },
-    take: 5,
+    take: 10,
   });
 
   return (
@@ -217,9 +217,18 @@ export default async function AdminPage() {
           </div>
 
           <div className="bg-(--bg-card) rounded-xl border border-(--border) p-6">
-            <h2 className="text-lg font-semibold text-(--text-primary) mb-4">
-              Последняя активность
-            </h2>
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <h2 className="text-lg font-semibold text-(--text-primary)">
+                Последняя активность
+              </h2>
+
+              <Link
+                href="/admin/activity"
+                className="shrink-0 text-sm text-(--accent) hover:underline"
+              >
+                Вся активность
+              </Link>
+            </div>
             {recentActivity.length === 0 ? (
               <p className="text-center py-8 text-(--text-secondary) text-sm">
                 Пока нет событий
@@ -295,19 +304,28 @@ export default async function AdminPage() {
           </div>
 
           <div className="bg-(--bg-card) rounded-xl border border-(--border) p-6 mt-6">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between gap-3 mb-4">
               <h2 className="text-lg font-semibold text-(--text-primary)">
                 Оповещения
               </h2>
 
-              {user.role === "admin" && (
+              <div className="flex shrink-0 items-center gap-3">
                 <Link
-                  href="/admin/announcements/new"
-                  className="text-sm underline"
+                  href="/admin/announcements"
+                  className="text-sm text-(--accent) hover:underline"
                 >
-                  Создать объявление
+                  Все оповещения
                 </Link>
-              )}
+
+                {user.role === "admin" && (
+                  <Link
+                    href="/admin/announcements/new"
+                    className="text-sm text-(--accent) hover:underline"
+                  >
+                    Создать
+                  </Link>
+                )}
+              </div>
             </div>
 
             {announcements.length === 0 ? (

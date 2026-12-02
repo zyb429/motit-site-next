@@ -1,0 +1,16 @@
+﻿fix(activity): исправить сериализацию BigInt в /api/activity
+
+Эндпоинт /api/activity падал с ошибкой
+""Do not know how to serialize a BigInt"": Prisma возвращает
+Activity.id как BigInt, а JSON.stringify (внутри NextResponse.json)
+не умеет его сериализовать.
+
+- Обернуть элементы ответа в serializeBigInt() в src/app/api/activity/route.ts
+- Добавить try/catch в обработчик роута, чтобы при ошибках
+  возвращался JSON, а не пустой 500
+- Использовать JSON-путь ""$.isInternal"" (строка), как ожидают типы Prisma
+- Укрепить ActivityHistoryClient: response.ok и text() перед JSON.parse
+- Перестроить список в прокручиваемый flex-контейнер
+- Добавить ссылку ""Вся активность"" на дашборде админки
+- Импорт PrismaClient из ""@generated/prisma/client""
+- Зафиксировать prisma@6.19.0

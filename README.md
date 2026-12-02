@@ -508,7 +508,7 @@ import { PrismaClient, Prisma } from "@generated/prisma";
 
 `src/lib/prisma.ts` использует драйвер-адаптер:
 ```ts
-import { PrismaClient } from "@generated/prisma";
+import { PrismaClient } from "@generated/prisma/client";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 
 const adapter = new PrismaMariaDb(process.env.DATABASE_URL!);
