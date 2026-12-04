@@ -78,12 +78,14 @@ const TARGET_LABELS: Record<string, string> = {
   ticket: "Заявка",
   post: "Пост",
   announcement: "Оповещение",
+  user: "Учётная запись",
 };
 
 const TARGET_ACCUSATIVE: Record<string, string> = {
   ticket: "заявку",
   post: "пост",
   announcement: "оповещение",
+  user: "учётную запись",
 };
 
 const TARGET_ROUTES: Record<string, (id: string | number) => string> = {
@@ -363,6 +365,7 @@ export function ActivityHistoryClient({
                   <option value="ticket">Заявки</option>
                   <option value="post">Посты</option>
                   <option value="announcement">Оповещения</option>
+                  <option value="user">Учётные записи</option>
                 </select>
 
                 <select

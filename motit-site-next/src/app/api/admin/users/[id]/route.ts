@@ -1,10 +1,12 @@
-// src/app/api/admin/users/[id]/route.ts
+
 export const dynamic = "force-dynamic";
+
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { Prisma } from "@generated/prisma";
 import bcrypt from "bcryptjs";
+import { logActivity } from "@/lib/activity";
 
 async function requireAdmin() {
   const user = await getCurrentUser();
@@ -12,28 +14,73 @@ async function requireAdmin() {
   return user;
 }
 
-// PATCH /api/admin/users/:id — смена роли / blocked / full_name / phone
+async function safeLogActivity(
+  params: Parameters<typeof logActivity>[0],
+) {
+  try {
+    await logActivity(params);
+  } catch (error) {
+    console.error("[api/admin/users] Activity log error:", error);
+  }
+}
+
+// PATCH /api/admin/users/:id
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const admin = await requireAdmin();
+
   if (!admin) {
-    return NextResponse.json({ error: "Доступ запрещён" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Доступ запрещён" },
+      { status: 403 },
+    );
   }
 
   try {
     const { id: rawId } = await params;
     const userId = Number(rawId);
-    if (!Number.isFinite(userId) || userId <= 0) {
-      return NextResponse.json({ error: "Неверный id" }, { status: 400 });
+
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return NextResponse.json(
+        { error: "Неверный id" },
+        { status: 400 },
+      );
+    }
+
+    const before = await prisma.users.findUnique({
+      where: { id: userId },
+      include: {
+        users_role_lnk: {
+          include: { roles: true },
+        },
+      },
+    });
+
+    if (!before) {
+      return NextResponse.json(
+        { error: "Пользователь не найден" },
+        { status: 404 },
+      );
     }
 
     const body = await request.json();
-    const { roleId, blocked, full_name, phone, username, email, password } =
-      body ?? {};
 
-    // 1. Смена роли
+    const {
+      roleId,
+      blocked,
+      full_name,
+      phone,
+      username,
+      email,
+      password,
+    } = body ?? {};
+
+    // ==========================================
+    // 1. Изменение роли
+    // ==========================================
+
     if (roleId !== undefined) {
       if (admin.id === userId) {
         return NextResponse.json(
@@ -42,24 +89,68 @@ export async function PATCH(
         );
       }
 
-      const roleExists = await prisma.roles.findUnique({
-        where: { id: Number(roleId) },
-      });
-      if (!roleExists) {
-        return NextResponse.json({ error: "Роль не найдена" }, { status: 400 });
+      const numericRoleId = Number(roleId);
+
+      if (!Number.isInteger(numericRoleId) || numericRoleId <= 0) {
+        return NextResponse.json(
+          { error: "Некорректный ID роли" },
+          { status: 400 },
+        );
       }
 
-      await prisma.users_role_lnk.deleteMany({ where: { user_id: userId } });
-      await prisma.users_role_lnk.create({
-        data: { user_id: userId, role_id: Number(roleId) },
+      const newRole = await prisma.roles.findUnique({
+        where: { id: numericRoleId },
       });
+
+      if (!newRole) {
+        return NextResponse.json(
+          { error: "Роль не найдена" },
+          { status: 400 },
+        );
+      }
+
+      const oldRole = before.users_role_lnk?.[0]?.roles ?? null;
+
+      if (oldRole?.id !== newRole.id) {
+        await prisma.$transaction(async (tx) => {
+          await tx.users_role_lnk.deleteMany({
+            where: { user_id: userId },
+          });
+
+          await tx.users_role_lnk.create({
+            data: {
+              user_id: userId,
+              role_id: numericRoleId,
+            },
+          });
+        });
+      }
 
       const updated = await prisma.users.findUnique({
         where: { id: userId },
-        include: { users_role_lnk: { include: { roles: true } } },
+        include: {
+          users_role_lnk: {
+            include: { roles: true },
+          },
+        },
       });
 
       const role = updated?.users_role_lnk?.[0]?.roles ?? null;
+
+      if (updated && oldRole?.id !== newRole.id) {
+        await safeLogActivity({
+          actorUuid: admin.uuid,
+          targetType: "user",
+          targetId: userId,
+          action: "update",
+          meta: {
+            username: updated.username,
+            changedField: "role",
+            oldRole: oldRole?.name ?? null,
+            newRole: newRole.name,
+          },
+        });
+      }
 
       return NextResponse.json({
         data: {
@@ -69,57 +160,98 @@ export async function PATCH(
           full_name: updated?.full_name ?? null,
           phone: updated?.phone ?? null,
           blocked: updated?.blocked ?? false,
-          role: role ? { id: role.id, name: role.name ?? "" } : null,
+          role: role
+            ? {
+                id: role.id,
+                name: role.name ?? "",
+              }
+            : null,
         },
       });
     }
 
-    // 2. Обновление остальных полей
-    const data: Record<string, unknown> = {};
+    // ==========================================
+    // 2. Изменение остальных полей
+    // ==========================================
+
+    const data: Prisma.usersUpdateInput = {};
+    const changedFields: string[] = [];
 
     if (blocked !== undefined) {
-      if (admin.id === userId && blocked === true) {
+      if (typeof blocked !== "boolean") {
+        return NextResponse.json(
+          { error: "Некорректное значение блокировки" },
+          { status: 400 },
+        );
+      }
+
+      if (admin.id === userId && blocked) {
         return NextResponse.json(
           { error: "Нельзя заблокировать самого себя" },
           { status: 400 },
         );
       }
-      data.blocked = blocked;
+
+      if (blocked !== (before.blocked ?? false)) {
+        data.blocked = blocked;
+        changedFields.push("blocked");
+      }
     }
 
     if (full_name !== undefined) {
-      data.full_name =
+      const value =
         typeof full_name === "string" && full_name.trim()
           ? full_name.trim()
           : null;
+
+      if (value !== (before.full_name ?? null)) {
+        data.full_name = value;
+        changedFields.push("full_name");
+      }
     }
 
     if (phone !== undefined) {
-      data.phone =
-        typeof phone === "string" && phone.trim() ? phone.trim() : null;
+      const value =
+        typeof phone === "string" && phone.trim()
+          ? phone.trim()
+          : null;
+
+      if (value !== (before.phone ?? null)) {
+        data.phone = value;
+        changedFields.push("phone");
+      }
     }
 
     if (username !== undefined) {
-      const trimmed = String(username).trim();
-      if (!trimmed || trimmed.length < 3) {
+      const value = String(username).trim();
+
+      if (value.length < 3) {
         return NextResponse.json(
           { error: "Username должен быть не короче 3 символов" },
           { status: 400 },
         );
       }
-      data.username = trimmed;
+
+      if (value !== (before.username ?? "")) {
+        data.username = value;
+        changedFields.push("username");
+      }
     }
 
     if (email !== undefined) {
-      const trimmed = String(email).trim().toLowerCase();
-      // Простая проверка — на сервере достаточно
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      const value = String(email).trim().toLowerCase();
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
         return NextResponse.json(
           { error: "Некорректный email" },
           { status: 400 },
         );
       }
-      data.email = trimmed;
+
+      if (value !== (before.email ?? "")) {
+        data.email = value;
+        changedFields.push("email");
+      }
     }
 
     if (password !== undefined) {
@@ -129,11 +261,16 @@ export async function PATCH(
           { status: 400 },
         );
       }
+
       data.password_hash = await bcrypt.hash(password, 10);
+      changedFields.push("password");
     }
 
-    if (Object.keys(data).length === 0) {
-      return NextResponse.json({ error: "Нет данных" }, { status: 400 });
+    if (changedFields.length === 0) {
+      return NextResponse.json(
+        { error: "Нет данных для изменения" },
+        { status: 400 },
+      );
     }
 
     data.updated_at = new Date();
@@ -141,10 +278,52 @@ export async function PATCH(
     const updated = await prisma.users.update({
       where: { id: userId },
       data,
-      include: { users_role_lnk: { include: { roles: true } } },
+      include: {
+        users_role_lnk: {
+          include: { roles: true },
+        },
+      },
     });
 
     const role = updated.users_role_lnk?.[0]?.roles ?? null;
+
+    // ==========================================
+    // 3. Запись блокировки / разблокировки
+    // ==========================================
+
+    if (changedFields.includes("blocked")) {
+      await safeLogActivity({
+        actorUuid: admin.uuid,
+        targetType: "user",
+        targetId: userId,
+        action: "status_change",
+        meta: {
+          username: updated.username,
+          status: updated.blocked ? "blocked" : "unblocked",
+        },
+      });
+    }
+
+    // ==========================================
+    // 4. Запись изменения данных
+    // ==========================================
+
+    const profileChangedFields = changedFields.filter(
+      (field) => field !== "blocked",
+    );
+
+    if (profileChangedFields.length > 0) {
+      await safeLogActivity({
+        actorUuid: admin.uuid,
+        targetType: "user",
+        targetId: userId,
+        action: "update",
+        meta: {
+          username: updated.username,
+          changedFields: profileChangedFields,
+        },
+      });
+    }
 
     return NextResponse.json({
       data: {
@@ -154,21 +333,27 @@ export async function PATCH(
         full_name: updated.full_name ?? null,
         phone: updated.phone ?? null,
         blocked: updated.blocked ?? false,
-        role: role ? { id: role.id, name: role.name ?? "" } : null,
+        role: role
+          ? {
+              id: role.id,
+              name: role.name ?? "",
+            }
+          : null,
       },
     });
   } catch (error) {
-    // Уникальный индекс (username или email) — отдаём 409 с понятным текстом
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
       const target = (error.meta?.target as string[] | undefined) ?? [];
+
       const field = target.includes("email")
         ? "Email"
         : target.includes("username")
           ? "Username"
           : "Значение";
+
       return NextResponse.json(
         { error: `${field} уже занят` },
         { status: 409 },
@@ -176,6 +361,7 @@ export async function PATCH(
     }
 
     console.error("[api/admin/users/:id] PATCH error:", error);
+
     return NextResponse.json(
       { error: "Внутренняя ошибка сервера" },
       { status: 500 },
@@ -189,16 +375,23 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const admin = await requireAdmin();
+
   if (!admin) {
-    return NextResponse.json({ error: "Доступ запрещён" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Доступ запрещён" },
+      { status: 403 },
+    );
   }
 
   try {
     const { id: rawId } = await params;
     const userId = Number(rawId);
 
-    if (!Number.isFinite(userId) || userId <= 0) {
-      return NextResponse.json({ error: "Неверный id" }, { status: 400 });
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return NextResponse.json(
+        { error: "Неверный id" },
+        { status: 400 },
+      );
     }
 
     if (admin.id === userId) {
@@ -208,14 +401,53 @@ export async function DELETE(
       );
     }
 
-    // Отвязываем роли. Остальные связи удалятся каскадом (FK ON DELETE CASCADE/SET NULL).
-    await prisma.users_role_lnk.deleteMany({ where: { user_id: userId } });
+    // Сохраняем информацию до удаления.
+    const targetUser = await prisma.users.findUnique({
+      where: { id: userId },
+      include: {
+        users_role_lnk: {
+          include: { roles: true },
+        },
+      },
+    });
 
-    await prisma.users.delete({ where: { id: userId } });
+    if (!targetUser) {
+      return NextResponse.json(
+        { error: "Пользователь не найден" },
+        { status: 404 },
+      );
+    }
+
+    const role = targetUser.users_role_lnk?.[0]?.roles ?? null;
+
+    // Удаляем пользователя и связи в одной транзакции.
+    await prisma.$transaction(async (tx) => {
+      await tx.users_role_lnk.deleteMany({
+        where: { user_id: userId },
+      });
+
+      await tx.users.delete({
+        where: { id: userId },
+      });
+    });
+
+    // Записываем событие после успешного удаления.
+    await safeLogActivity({
+      actorUuid: admin.uuid,
+      targetType: "user",
+      targetId: userId,
+      action: "delete",
+      meta: {
+        username: targetUser.username,
+        full_name: targetUser.full_name,
+        role: role?.name ?? null,
+      },
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[api/admin/users/:id] DELETE error:", error);
+
     return NextResponse.json(
       { error: "Внутренняя ошибка сервера" },
       { status: 500 },

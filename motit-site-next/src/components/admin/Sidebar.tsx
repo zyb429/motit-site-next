@@ -86,13 +86,13 @@ const GROUPS: NavGroup[] = [
     items: [
       { href: "/admin/users", label: "Пользователи", icon: Users },
       { href: "/admin/organizations", label: "Организации", icon: Building2 },
+      { href: "/admin/activity", label: "История активности", icon: Activity },
       {
         href: "/admin/settings",
         label: "Настройки",
         icon: Settings,
         exact: true,
       },
-      { href: "/admin/activity", label: "История активности", icon: Activity },
     ],
   },
   {

@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { Prisma } from "@generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { logActivity } from "@/lib/activity";
 
 async function requireAdmin() {
   const user = await getCurrentUser();
@@ -175,6 +176,18 @@ export async function POST(request: NextRequest) {
       ? await prisma.roles.findUnique({ where: { id: roleIdNum } })
       : null;
 
+    await safeLogActivity({
+      actorUuid: admin.uuid,
+      targetType: "user",
+      targetId: user.id,
+      action: "create",
+      meta: {
+        username: user.username,
+        full_name: user.full_name,
+        role: role?.name ?? null,
+      },
+    });
+
     return NextResponse.json({
       data: {
         id: user.id,
@@ -213,5 +226,15 @@ export async function POST(request: NextRequest) {
       { error: "Внутренняя ошибка сервера" },
       { status: 500 },
     );
+  }
+}
+
+async function safeLogActivity(
+  params: Parameters<typeof logActivity>[0],
+) {
+  try {
+    await logActivity(params);
+  } catch (error) {
+    console.error("[api/admin/users] Activity log error:", error);
   }
 }
