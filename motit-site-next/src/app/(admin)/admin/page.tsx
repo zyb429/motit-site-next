@@ -35,7 +35,7 @@ const TARGET_META: Record<
   },
   ticket: {
     icon: Ticket,
-    label: "заявку",
+    label: "заявку(и)",
     href: (a) => `/admin/tickets/${a.ticket?.uuid ?? a.target_id ?? ""}`,
   },
   settings: {
