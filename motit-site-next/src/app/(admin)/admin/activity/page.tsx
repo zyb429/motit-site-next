@@ -18,7 +18,9 @@ export default async function ActivityPage({
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?from=/admin/activity");
-  if (!ALLOWED_ROLES.has(user.role)) redirect("/admin");
+  if (!user.role || !ALLOWED_ROLES.has(user.role)) {
+    redirect("/admin");
+  }
 
   const { targetType = "", action = "", page = "1" } = await searchParams;
 

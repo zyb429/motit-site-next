@@ -549,8 +549,11 @@ function ActivityRow({ item }: { item: ActivityItem }) {
   const meta = formatMeta(item.meta);
 
   const routeFn = TARGET_ROUTES[item.target_type];
+
   const targetHref =
-    routeFn && item.target_id != null ? routeFn(item.target_id) : null;
+    item.target_id != null && item.target_type in TARGET_ROUTES
+      ? routeFn(item.target_id)
+      : null;
 
   return (
     <li className="p-3 sm:p-4 hover:bg-(--bg-secondary)/50 transition-colors">
