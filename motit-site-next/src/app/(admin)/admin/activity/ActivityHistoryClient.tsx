@@ -338,62 +338,6 @@ export function ActivityHistoryClient({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4 sm:py-8">
         <div className="max-w-6xl mx-auto w-full">
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-4 sm:mb-6">
-            <div className="bg-(--bg-card) rounded-xl border border-(--border) p-2.5 sm:p-4 shadow-sm">
-              <div className="flex items-center justify-between gap-1">
-                <div className="min-w-0">
-                  <p className="text-[10px] sm:text-sm text-(--text-secondary) truncate">
-                    Всего
-                  </p>
-
-                  <p className="text-lg sm:text-2xl font-bold text-(--text-primary) mt-0.5">
-                    {isLoading ? "—" : items.length}
-                  </p>
-                </div>
-
-                <div className="w-8 h-8 sm:w-10 sm:h-10 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
-                  <Activity className="w-4 h-4 sm:w-5 sm:h-5 text-(--accent)" />
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-(--bg-card) rounded-xl border border-(--border) p-2.5 sm:p-4 shadow-sm">
-              <div className="flex items-center justify-between gap-1">
-                <div className="min-w-0">
-                  <p className="text-[10px] sm:text-sm text-(--text-secondary) truncate">
-                    Страница
-                  </p>
-
-                  <p className="text-lg sm:text-2xl font-bold text-(--accent) mt-0.5">
-                    {page}
-                  </p>
-                </div>
-
-                <div className="w-8 h-8 sm:w-10 sm:h-10 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
-                  <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-(--accent)" />
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-(--bg-card) rounded-xl border border-(--border) p-2.5 sm:p-4 shadow-sm">
-              <div className="flex items-center justify-between gap-1">
-                <div className="min-w-0">
-                  <p className="text-[10px] sm:text-sm text-(--text-secondary) truncate">
-                    Всего стр.
-                  </p>
-
-                  <p className="text-lg sm:text-2xl font-bold text-yellow-500 mt-0.5">
-                    {totalPages}
-                  </p>
-                </div>
-
-                <div className="w-8 h-8 sm:w-10 sm:h-10 bg-yellow-500/10 rounded-lg flex items-center justify-center shrink-0">
-                  <FileTextIcon className="w-4 h-4 sm:w-5 sm:h-5 text-yellow-500" />
-                </div>
-              </div>
-            </div>
-          </div>
-
           <div className="bg-(--bg-card) rounded-xl border border-(--border) p-3 sm:p-4 shadow-sm mb-4 sm:mb-6">
             <div className="flex flex-col lg:flex-row gap-2 sm:gap-3 items-stretch lg:items-center">
               <div className="flex-1 min-w-0 relative">
