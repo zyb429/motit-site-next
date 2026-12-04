@@ -161,31 +161,24 @@ function SidebarContent({
   const isActive = (href: string, exact?: boolean) => {
     const [hrefPath, hrefQuery] = href.split("?");
 
-
-    let baseActive = false;
-    if (hrefPath === "/admin") {
-      baseActive = pathname === "/admin" || pathname === "/admin/";
-    } else {
-      baseActive = exact
-        ? pathname === hrefPath
-        : pathname === hrefPath || pathname.startsWith(hrefPath + "/");
-    }
-
+    const baseActive =
+      hrefPath === "/admin"
+        ? pathname === "/admin" || pathname === "/admin/"
+        : exact
+          ? pathname === hrefPath
+          : pathname === hrefPath || pathname.startsWith(hrefPath + "/");
 
     if (!baseActive) return false;
-
 
     if (hrefQuery) {
       return currentQuery === hrefQuery;
     }
 
-
-    if (exact && currentQuery !== "") {
-      return false;
+    if (exact) {
+      return currentQuery === "";
     }
 
-
-    return currentQuery === "";
+    return true;
   };
 
 

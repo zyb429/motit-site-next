@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -15,8 +15,13 @@ import {
   UserCog,
   MessageSquare,
   Clock,
-  User,
 } from "lucide-react";
+import {
+  dayKey,
+  formatDayGroupLabel,
+  formatFullDateTime,
+  formatRelativeTime,
+} from "@/lib/format-time";
 
 type ActivityItem = {
   uuid: string;
@@ -87,10 +92,7 @@ const TARGET_ROUTES: Record<string, (id: string | number) => string> = {
   announcement: (id) => `/admin/announcements/${id}`,
 };
 
-const ACTION_STYLES: Record<
-  string,
-  { badge: string; icon: string }
-> = {
+const ACTION_STYLES: Record<string, { badge: string; icon: string }> = {
   create: {
     badge: "bg-(--accent-dim) text-(--accent)",
     icon: "bg-(--accent-dim) text-(--accent)",
@@ -124,72 +126,43 @@ const DEFAULT_ACTION_STYLE = {
 
 /* ---------- Утилиты ---------- */
 
-function relativeTime(date: string): string {
-  const diff = Date.now() - new Date(date).getTime();
-  const sec = Math.floor(diff / 1000);
-  if (sec < 60) return "только что";
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min} мин назад`;
-  const hrs = Math.floor(min / 60);
-  if (hrs < 24) return `${hrs} ч назад`;
-  const days = Math.floor(hrs / 24);
-  if (days < 30) return `${days} дн назад`;
-  const months = Math.floor(days / 30);
-  if (months < 12) return `${months} мес назад`;
-  return `${Math.floor(months / 12)} г назад`;
-}
-
-function dayKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-    date.getDate(),
-  ).padStart(2, "0")}`;
-}
-
-function dayLabel(date: Date): string {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const diffDays = Math.round((today.getTime() - target.getTime()) / 86_400_000);
-
-  if (diffDays === 0) return "Сегодня";
-  if (diffDays === 1) return "Вчера";
-  if (diffDays < 7) {
-    return date.toLocaleDateString("ru-RU", { weekday: "long" });
-  }
-  return date.toLocaleDateString("ru-RU", {
-    day: "numeric",
-    month: "long",
-    year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
-  });
-}
-
 function truncate(value: string, max = 120): string {
   return value.length > max ? `${value.slice(0, max)}…` : value;
 }
 
 function formatMeta(meta: unknown): { short: string; full: string } | null {
   if (!meta || typeof meta !== "object") return null;
+
   const entries = Object.entries(meta as Record<string, unknown>).filter(
-    ([, v]) => v !== null && v !== undefined && v !== "",
+    ([, value]) => value !== null && value !== undefined && value !== "",
   );
+
   if (entries.length === 0) return null;
 
   const full = entries
-    .map(([k, v]) => {
-      let value: string;
-      if (Array.isArray(v)) value = v.map(String).join(", ");
-      else if (typeof v === "object") {
+    .map(([key, value]) => {
+      let formattedValue: string;
+
+      if (Array.isArray(value)) {
+        formattedValue = value.map(String).join(", ");
+      } else if (typeof value === "object") {
         try {
-          value = JSON.stringify(v);
+          formattedValue = JSON.stringify(value);
         } catch {
-          value = String(v);
+          formattedValue = String(value);
         }
-      } else value = String(v);
-      return `${k}: ${value}`;
+      } else {
+        formattedValue = String(value);
+      }
+
+      return `${key}: ${formattedValue}`;
     })
     .join(" · ");
 
-  return { short: truncate(full), full };
+  return {
+    short: truncate(full),
+    full,
+  };
 }
 
 function buildQuery(params: {
@@ -201,8 +174,10 @@ function buildQuery(params: {
     page: String(params.page),
     pageSize: String(Math.min(PAGE_SIZE, MAX_PAGE_SIZE)),
   });
+
   if (params.targetType) search.set("targetType", params.targetType);
   if (params.action) search.set("action", params.action);
+
   return search.toString();
 }
 
@@ -220,11 +195,11 @@ export function ActivityHistoryClient({
   const [action, setAction] = useState(initialAction);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const isFirstRender = useRef(true);
 
   useEffect(() => {
     const query = buildQuery({ page, targetType, action });
     const url = `${window.location.pathname}?${query}`;
+
     window.history.replaceState(null, "", url);
   }, [page, targetType, action]);
 
@@ -246,15 +221,18 @@ export function ActivityHistoryClient({
           window.location.href = "/login?from=/admin/activity";
           return;
         }
+
         if (response.status === 403) {
           window.location.href = "/admin";
           return;
         }
+
         if (!response.ok) {
           throw new Error(`HTTP ${response.status} ${response.statusText}`);
         }
 
         const text = await response.text();
+
         if (!text) {
           setItems([]);
           setTotalPages(1);
@@ -262,15 +240,18 @@ export function ActivityHistoryClient({
         }
 
         const result = JSON.parse(text);
+
         setItems(result.data ?? []);
         setTotalPages(result.meta?.totalPages ?? 1);
 
         const serverPage = result.meta?.page;
+
         if (typeof serverPage === "number" && serverPage !== page) {
           setPage(serverPage);
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
+
         console.error("Failed to load activity:", err);
         setError("Не удалось загрузить историю активности");
         setItems([]);
@@ -281,7 +262,6 @@ export function ActivityHistoryClient({
     };
 
     load();
-    isFirstRender.current = false;
 
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -299,23 +279,33 @@ export function ActivityHistoryClient({
   };
 
   const grouped = useMemo(() => {
-    const groups: { key: string; label: string; items: ActivityItem[] }[] = [];
+    const groups: {
+      key: string;
+      label: string;
+      items: ActivityItem[];
+    }[] = [];
+
     for (const item of items) {
-      const d = new Date(item.created_at);
-      const key = dayKey(d);
-      let group = groups[groups.length - 1];
-      if (!group || group.key !== key) {
-        group = { key, label: dayLabel(d), items: [] };
-        groups.push(group);
+      const date = new Date(item.created_at);
+      const key = dayKey(date);
+      const lastGroup = groups[groups.length - 1];
+
+      if (!lastGroup || lastGroup.key !== key) {
+        groups.push({
+          key,
+          label: formatDayGroupLabel(date),
+          items: [],
+        });
       }
-      group.items.push(item);
+
+      groups[groups.length - 1].items.push(item);
     }
+
     return groups;
   }, [items]);
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-(--bg-primary)">
-      {/* ==================== ХЕДЕР ==================== */}
       <header className="shrink-0 bg-(--bg-card) border-b border-(--border)">
         <div className="min-h-14 sm:h-20 flex items-center px-3 sm:px-6 max-w-6xl mx-auto w-full py-2 sm:py-0">
           <div className="flex items-center justify-between gap-2 sm:gap-3 w-full min-w-0">
@@ -327,13 +317,16 @@ export function ActivityHistoryClient({
               >
                 <ArrowLeft className="w-5 h-5" />
               </Link>
+
               <div className="w-9 h-9 sm:w-12 sm:h-12 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
                 <Activity className="w-4 h-4 sm:w-6 sm:h-6 text-(--accent)" />
               </div>
+
               <div className="min-w-0">
                 <h1 className="text-sm sm:text-xl font-bold text-(--text-primary) truncate">
                   История активности
                 </h1>
+
                 <p className="text-[10px] sm:text-sm text-(--text-secondary) truncate">
                   Все действия пользователей и системы
                 </p>
@@ -345,7 +338,6 @@ export function ActivityHistoryClient({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4 sm:py-8">
         <div className="max-w-6xl mx-auto w-full">
-          {/* Статистика: 3 карточки */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-4 sm:mb-6">
             <div className="bg-(--bg-card) rounded-xl border border-(--border) p-2.5 sm:p-4 shadow-sm">
               <div className="flex items-center justify-between gap-1">
@@ -353,10 +345,12 @@ export function ActivityHistoryClient({
                   <p className="text-[10px] sm:text-sm text-(--text-secondary) truncate">
                     Всего
                   </p>
+
                   <p className="text-lg sm:text-2xl font-bold text-(--text-primary) mt-0.5">
                     {isLoading ? "—" : items.length}
                   </p>
                 </div>
+
                 <div className="w-8 h-8 sm:w-10 sm:h-10 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
                   <Activity className="w-4 h-4 sm:w-5 sm:h-5 text-(--accent)" />
                 </div>
@@ -369,10 +363,12 @@ export function ActivityHistoryClient({
                   <p className="text-[10px] sm:text-sm text-(--text-secondary) truncate">
                     Страница
                   </p>
+
                   <p className="text-lg sm:text-2xl font-bold text-(--accent) mt-0.5">
                     {page}
                   </p>
                 </div>
+
                 <div className="w-8 h-8 sm:w-10 sm:h-10 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
                   <Clock className="w-4 h-4 sm:w-5 sm:h-5 text-(--accent)" />
                 </div>
@@ -385,10 +381,12 @@ export function ActivityHistoryClient({
                   <p className="text-[10px] sm:text-sm text-(--text-secondary) truncate">
                     Всего стр.
                   </p>
+
                   <p className="text-lg sm:text-2xl font-bold text-yellow-500 mt-0.5">
                     {totalPages}
                   </p>
                 </div>
+
                 <div className="w-8 h-8 sm:w-10 sm:h-10 bg-yellow-500/10 rounded-lg flex items-center justify-center shrink-0">
                   <FileTextIcon className="w-4 h-4 sm:w-5 sm:h-5 text-yellow-500" />
                 </div>
@@ -396,11 +394,11 @@ export function ActivityHistoryClient({
             </div>
           </div>
 
-          {/* Фильтры */}
           <div className="bg-(--bg-card) rounded-xl border border-(--border) p-3 sm:p-4 shadow-sm mb-4 sm:mb-6">
             <div className="flex flex-col lg:flex-row gap-2 sm:gap-3 items-stretch lg:items-center">
               <div className="flex-1 min-w-0 relative">
                 <Search className="w-4 h-4 text-(--text-muted) absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+
                 <div className="w-full py-2 pl-10 pr-4 bg-(--bg-secondary) border border-(--border) rounded-lg text-(--text-muted) text-sm">
                   {hasFilters
                     ? "Фильтры применены — сбросьте, чтобы увидеть всё"
@@ -411,8 +409,8 @@ export function ActivityHistoryClient({
               <div className="flex items-center gap-2 flex-wrap">
                 <select
                   value={targetType}
-                  onChange={(e) => {
-                    setTargetType(e.target.value);
+                  onChange={(event) => {
+                    setTargetType(event.target.value);
                     setPage(1);
                   }}
                   className="py-2 px-3 bg-(--bg-secondary) border border-(--border) rounded-lg text-(--text-primary) focus:border-(--accent) focus:outline-none transition-colors text-sm"
@@ -425,13 +423,14 @@ export function ActivityHistoryClient({
 
                 <select
                   value={action}
-                  onChange={(e) => {
-                    setAction(e.target.value);
+                  onChange={(event) => {
+                    setAction(event.target.value);
                     setPage(1);
                   }}
                   className="py-2 px-3 bg-(--bg-secondary) border border-(--border) rounded-lg text-(--text-primary) focus:border-(--accent) focus:outline-none transition-colors text-sm"
                 >
                   <option value="">Все действия</option>
+
                   {Object.entries(ACTION_LABELS).map(([key, label]) => (
                     <option key={key} value={key}>
                       {label}
@@ -453,7 +452,6 @@ export function ActivityHistoryClient({
             </div>
           </div>
 
-          {/* Список */}
           <div
             className="bg-(--bg-card) rounded-xl border border-(--border) shadow-sm overflow-hidden"
             aria-busy={isLoading}
@@ -461,14 +459,16 @@ export function ActivityHistoryClient({
           >
             {isLoading ? (
               <ul className="divide-y divide-(--border)">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <li key={i} className="p-4 animate-pulse">
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <li key={index} className="p-4 animate-pulse">
                     <div className="flex items-start gap-3">
                       <div className="w-9 h-9 rounded-lg bg-(--bg-secondary) shrink-0" />
+
                       <div className="flex-1 min-w-0 space-y-2">
                         <div className="h-4 w-1/3 rounded bg-(--bg-secondary)" />
                         <div className="h-3 w-1/2 rounded bg-(--bg-secondary)" />
                       </div>
+
                       <div className="h-3 w-16 rounded bg-(--bg-secondary) shrink-0" />
                     </div>
                   </li>
@@ -479,9 +479,11 @@ export function ActivityHistoryClient({
                 <div className="w-16 h-16 bg-(--bg-secondary) rounded-full flex items-center justify-center mx-auto mb-4">
                   <X className="w-8 h-8 text-red-500" />
                 </div>
+
                 <h3 className="text-lg font-semibold text-(--text-primary) mb-1">
                   Ошибка загрузки
                 </h3>
+
                 <p className="text-sm text-(--text-secondary)">{error}</p>
               </div>
             ) : items.length === 0 ? (
@@ -489,14 +491,17 @@ export function ActivityHistoryClient({
                 <div className="w-16 h-16 bg-(--bg-secondary) rounded-full flex items-center justify-center mx-auto mb-4">
                   <Activity className="w-8 h-8 text-(--text-muted)" />
                 </div>
+
                 <h3 className="text-lg font-semibold text-(--text-primary) mb-1">
                   {hasFilters ? "Ничего не найдено" : "Пока нет событий"}
                 </h3>
+
                 <p className="text-sm text-(--text-secondary) mb-4">
                   {hasFilters
                     ? "Попробуйте изменить фильтры"
                     : "Здесь будет отображаться история активности"}
                 </p>
+
                 {hasFilters && (
                   <button
                     type="button"
@@ -515,6 +520,7 @@ export function ActivityHistoryClient({
                     <h2 className="sticky top-0 z-10 border-b border-(--border) bg-(--bg-secondary) px-4 py-2 text-[10px] sm:text-xs font-medium uppercase tracking-wider text-(--text-muted)">
                       {group.label}
                     </h2>
+
                     <ul className="divide-y divide-(--border)">
                       {group.items.map((item) => (
                         <ActivityRow key={item.uuid} item={item} />
@@ -526,26 +532,29 @@ export function ActivityHistoryClient({
             )}
           </div>
 
-          {/* Пагинация */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4">
             <p className="text-xs text-(--text-muted)">
               Страница {page} из {totalPages}
             </p>
+
             <div className="flex gap-2">
               <button
                 type="button"
                 disabled={page <= 1 || isLoading}
-                onClick={() => setPage((v) => Math.max(1, v - 1))}
+                onClick={() => setPage((value) => Math.max(1, value - 1))}
                 aria-label="Предыдущая страница"
                 className="px-3 py-2 bg-(--bg-card) border border-(--border) rounded-lg text-(--text-primary) hover:border-(--accent) disabled:opacity-50 disabled:hover:border-(--border) transition-colors text-sm flex items-center gap-1.5"
               >
                 <ChevronLeft className="w-4 h-4" />
                 Назад
               </button>
+
               <button
                 type="button"
                 disabled={page >= totalPages || isLoading}
-                onClick={() => setPage((v) => Math.min(totalPages, v + 1))}
+                onClick={() =>
+                  setPage((value) => Math.min(totalPages, value + 1))
+                }
                 aria-label="Следующая страница"
                 className="px-3 py-2 bg-(--bg-card) border border-(--border) rounded-lg text-(--text-primary) hover:border-(--accent) disabled:opacity-50 disabled:hover:border-(--border) transition-colors text-sm flex items-center gap-1.5"
               >
@@ -560,7 +569,8 @@ export function ActivityHistoryClient({
   );
 }
 
-/* ---------- Иконка-заглушка (чтобы не тянуть FileText из набора) ---------- */
+/* ---------- Иконка-заглушка ---------- */
+
 function FileTextIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -612,11 +622,13 @@ function ActivityRow({ item }: { item: ActivityItem }) {
             <span className="font-medium text-(--text-primary)">
               {actor}
             </span>
+
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-medium ${styles.badge}`}
             >
               {actionLabel}
             </span>
+
             {targetHref ? (
               <Link
                 href={targetHref}
@@ -649,10 +661,10 @@ function ActivityRow({ item }: { item: ActivityItem }) {
 
         <time
           dateTime={item.created_at}
-          title={new Date(item.created_at).toLocaleString("ru-RU")}
+          title={formatFullDateTime(item.created_at)}
           className="shrink-0 whitespace-nowrap text-[10px] sm:text-xs text-(--text-muted)"
         >
-          {relativeTime(item.created_at)}
+          {formatRelativeTime(item.created_at)}
         </time>
       </div>
     </li>

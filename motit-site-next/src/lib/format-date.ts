@@ -42,3 +42,22 @@ export function formatDate(
     ...opts,
   }).format(d);
 }
+
+/**
+ * Полная дата и время для подсказок.
+ * Рендерить только на клиенте.
+ */
+export function formatFullDateTime(
+  date: Date | string | null | undefined,
+): string {
+  if (!date) return "—";
+
+  const d = typeof date === "string" ? new Date(date) : date;
+  return d.toLocaleString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
