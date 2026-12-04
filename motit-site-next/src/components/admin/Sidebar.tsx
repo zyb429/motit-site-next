@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect, Suspense } from "react";
 import {
+  Activity,
   Inbox,
   MessageSquare,
   LayoutDashboard,
@@ -91,6 +92,7 @@ const GROUPS: NavGroup[] = [
         icon: Settings,
         exact: true,
       },
+      { href: "/admin/activity", label: "История активности", icon: Activity },
     ],
   },
   {
