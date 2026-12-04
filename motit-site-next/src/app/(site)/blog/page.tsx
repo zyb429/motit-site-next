@@ -57,7 +57,7 @@ export default async function BlogPage({
 }) {
   const params = await searchParams;
   const searchQuery = params?.search || "";
-  const currentPage = parseInt(params?.page || "1", 10);
+  const requestedPage = Number.parseInt(params?.page || "1", 10);
 
   const rawView = params?.view;
   const initialViewMode: ViewMode =
@@ -110,6 +110,12 @@ export default async function BlogPage({
 
   const total = filtered.length;
   const totalPages = Math.ceil(total / postsPerPage);
+
+  const currentPage = Math.min(
+    Math.max(Number.isFinite(requestedPage) ? requestedPage : 1, 1),
+    Math.max(totalPages, 1),
+  );
+
   const startIndex = (currentPage - 1) * postsPerPage;
   const endIndex = Math.min(startIndex + postsPerPage, total);
   const posts = filtered.slice(startIndex, endIndex);
@@ -141,7 +147,7 @@ export default async function BlogPage({
 
   return (
     <div className="min-h-screen bg-(--bg-primary) py-8 md:py-12 transition-colors duration-300">
-      <div className="container mx-auto px-4 max-w-3xl">
+      <div className="container mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-6 border-b border-(--border)">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-(--text-primary) tracking-tight">
@@ -213,6 +219,7 @@ export default async function BlogPage({
               >
                 <BlogPosts
                   posts={posts}
+                  totalPosts={total}
                   initialViewMode={initialViewMode}
                   timezone={tz}
                   locale={locale}
@@ -220,30 +227,35 @@ export default async function BlogPage({
               </Suspense>
 
               {totalPages > 1 && (
-                <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 border-t border-(--border) pt-4 sm:pt-6">
-                  <div className="text-xs sm:text-sm text-(--text-muted) text-center sm:text-left">
-                    {total > 0 ? (
-                      <>
-                        <span className="hidden sm:inline">
-                          Показаны посты{" "}
-                        </span>
-                        <span className="text-(--text-primary) font-medium">
-                          {paginationStart}
-                        </span>
-                        <span className="text-(--text-muted)"> – </span>
-                        <span className="text-(--text-primary) font-medium">
-                          {paginationEnd}
-                        </span>
-                        <span className="hidden sm:inline"> из </span>
-                        <span className="text-(--text-primary) font-medium">
-                          {total}
-                        </span>
-                      </>
-                    ) : (
-                      <>Нет постов</>
-                    )}
+                <div className="mt-8 border-t border-(--border) pt-5 sm:mt-10 sm:pt-6">
+                  {/* Информация о количестве постов */}
+                  <div className="mb-5 flex flex-col items-center justify-between gap-2 sm:flex-row">
+                    <p className="text-center text-xs text-(--text-muted) sm:text-left sm:text-sm">
+                      Показаны{" "}
+                      <span className="font-semibold text-(--text-primary) tabular-nums">
+                        {paginationStart}–{paginationEnd}
+                      </span>
+                      <span> из </span>
+                      <span className="font-semibold text-(--text-primary) tabular-nums">
+                        {total}
+                      </span>
+                      <span> {pluralizePosts(total)}</span>
+                    </p>
+
+                    <p className="text-xs text-(--text-muted) sm:text-sm">
+                      Страница{" "}
+                      <span className="font-semibold text-(--text-primary) tabular-nums">
+                        {currentPage}
+                      </span>
+                      {" "}из{" "}
+                      <span className="font-semibold text-(--text-primary) tabular-nums">
+                        {totalPages}
+                      </span>
+                    </p>
                   </div>
-                  <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-1 px-0.5 sm:px-0">
+
+                  {/* Навигация */}
+                  <div className="flex w-full justify-center">
                     <PaginationClient
                       currentPage={currentPage}
                       totalPages={totalPages}
