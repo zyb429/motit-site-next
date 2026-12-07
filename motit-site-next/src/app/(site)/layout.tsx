@@ -26,7 +26,7 @@ export default async function SiteLayout({
     nav: puckProps.nav || [
       { label: "Главная", href: "/" },
       { label: "Блог", href: "/blog" },
-      { label: "О нас", href: "/about" },
+      { label: "О нас", href: "/#about" },
       { label: "Направления", href: "/#directions" },
       { label: "Контакты", href: "/#contact" },
     ],

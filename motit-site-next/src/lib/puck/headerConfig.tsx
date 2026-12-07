@@ -74,7 +74,7 @@ export function createHeaderConfig(): Config<HeaderConfig> {
           logoDarkUrl: null,
           nav: [
             { label: "Направления", href: "/#directions", external: false },
-            { label: "О нас", href: "/about", external: false },
+            { label: "О нас", href: "/#about", external: false },
             { label: "Контакты", href: "/#contact", external: false },
             { label: "Блог", href: "/blog", external: false },
             {
