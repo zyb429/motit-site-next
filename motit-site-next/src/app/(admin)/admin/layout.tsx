@@ -7,6 +7,7 @@ import { AdminSidebar } from "@/components/admin/Sidebar";
 import { MobileMenuButton } from "@/components/mobile-menu/MobileMenuButton";
 import { ThemedProviders } from "@/components/ThemedProviders";
 import { NotificationBell } from "@/components/admin/NotificationBell";
+import { ChatNotifications } from "@/components/chat/ChatNotifications";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,8 @@ export default async function AdminLayout({
           </div>
         </main>
       </div>
+
+      <ChatNotifications />
     </ThemedProviders>
   );
 }

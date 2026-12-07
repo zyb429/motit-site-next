@@ -1,9 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Bell, BellRing, CheckCheck, MessageCircle, X } from "lucide-react";
+import {
+  requestNotificationPermission,
+  subscribeNotifications,
+  type ChatNotificationMessage,
+} from "@/lib/notifications/notification-stream";
 
 type Announcement = {
   id: number;
@@ -18,26 +24,12 @@ type Announcement = {
   } | null;
 };
 
-type ChatMessage = {
-  id: string;
-  content: string;
-  created_at: string;
-  chat: {
-    uuid: string;
-    name: string | null;
-    kind: string;
-  };
-  user?: {
-    uuid: string;
-    username: string;
-    full_name: string | null;
-    avatar_url: string | null;
-  } | null;
-};
+type ChatMessage = ChatNotificationMessage;
 
 const READ_KEY = "motit:readAnnouncementIds";
 
 export function NotificationBell() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -47,123 +39,15 @@ export function NotificationBell() {
 
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const notifiedIdsRef = useRef<Set<string>>(new Set());
-  const previousMessageIdsRef = useRef<Set<string>>(new Set());
-  const isFirstMessagesLoadRef = useRef(true);
-  const soundQueueRef = useRef<number[]>([]);
-  const isPlayingSoundRef = useRef(false);
   const lastPayloadRef = useRef<string>("");
 
-  const sourceRef = useRef<EventSource | null>(null);
-  const reconnectRef = useRef<number | undefined>(undefined);
-  const notifyRef = useRef<(keys: string[]) => void>(() => {});
-  const mountedRef = useRef(false);
+  const chatBasePath = pathname.startsWith("/admin") ? "/admin/chat" : "/cabinet/chat";
 
   useEffect(() => {
     setMounted(true);
-    mountedRef.current = true;
-
-    return () => {
-      mountedRef.current = false;
-    };
   }, []);
-
-  const playNotificationSound = useCallback(() => {
-    if (isPlayingSoundRef.current) {
-      soundQueueRef.current.push(Date.now());
-      return;
-    }
-
-    isPlayingSoundRef.current = true;
-
-    try {
-      const AudioContextClass =
-        window.AudioContext ||
-        (window as unknown as {
-          webkitAudioContext?: typeof AudioContext;
-        }).webkitAudioContext;
-
-      if (!AudioContextClass) {
-        isPlayingSoundRef.current = false;
-        return;
-      }
-
-      if (!audioContextRef.current) {
-        audioContextRef.current = new AudioContextClass();
-      }
-
-      const context = audioContextRef.current;
-
-      if (context.state === "suspended") {
-        void context.resume();
-      }
-
-      const now = context.currentTime;
-
-      const playTone = (startTime: number, frequency: number) => {
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-
-        oscillator.type = "sine";
-        oscillator.frequency.setValueAtTime(frequency, startTime);
-
-        gain.gain.setValueAtTime(0.0001, startTime);
-        gain.gain.exponentialRampToValueAtTime(0.16, startTime + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.28);
-
-        oscillator.connect(gain);
-        gain.connect(context.destination);
-
-        oscillator.start(startTime);
-        oscillator.stop(startTime + 0.3);
-      };
-
-      playTone(now, 880);
-      playTone(now + 0.16, 1174.66);
-    } catch {
-      // Звук не критичен
-    } finally {
-      window.setTimeout(() => {
-        isPlayingSoundRef.current = false;
-
-        if (soundQueueRef.current.length > 0) {
-          soundQueueRef.current = [];
-          playNotificationSound();
-        }
-      }, 450);
-    }
-  }, []);
-
-  const notifyNewItems = useCallback(
-    (keys: string[]) => {
-      const freshKeys = keys.filter((key) => {
-        if (notifiedIdsRef.current.has(key)) {
-          return false;
-        }
-
-        notifiedIdsRef.current.add(key);
-        return true;
-      });
-
-      if (freshKeys.length === 0) {
-        return;
-      }
-
-      freshKeys.forEach((_, index) => {
-        window.setTimeout(() => {
-          playNotificationSound();
-        }, index * 500);
-      });
-    },
-    [playNotificationSound],
-  );
 
   useEffect(() => {
-    notifyRef.current = notifyNewItems;
-  }, [notifyNewItems]);
-
-  const loadReadIds = useCallback(() => {
     try {
       const raw = localStorage.getItem(READ_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
@@ -175,120 +59,17 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    loadReadIds();
-  }, [loadReadIds]);
+    return subscribeNotifications((data) => {
+      const announcementsList = (data.announcements ?? []) as Announcement[];
+      const messagesList = data.messages ?? [];
+      const payload = `${JSON.stringify(announcementsList)}|${JSON.stringify(messagesList)}`;
 
-  useEffect(() => {
-    if (!mountedRef.current) {
-      const timeout = window.setTimeout(() => {
-        if (mountedRef.current) start();
-      }, 0);
+      if (lastPayloadRef.current === payload) return;
 
-      return () => window.clearTimeout(timeout);
-    }
-
-    return start();
-
-    function start() {
-      let closed = false;
-
-      const connect = () => {
-        if (closed) return;
-
-        if (sourceRef.current) {
-          sourceRef.current.close();
-          sourceRef.current = null;
-        }
-
-        const source = new EventSource("/api/notifications/stream");
-        sourceRef.current = source;
-
-        source.addEventListener("notifications", (event) => {
-          try {
-            const data = JSON.parse(event.data) as {
-              announcements: Announcement[];
-              messages: ChatMessage[];
-              newAnnouncements: Announcement[];
-              newMessages: ChatMessage[];
-            };
-
-            const incomingMessages = data.messages ?? [];
-
-            const incomingMessageIds = new Set(
-              incomingMessages.map((message) => String(message.id)),
-            );
-
-            let newMessageKeys: string[] = [];
-
-            if (!isFirstMessagesLoadRef.current) {
-              newMessageKeys = incomingMessages
-                .filter((message) => {
-                  const id = String(message.id);
-
-                  return (
-                    !previousMessageIdsRef.current.has(id) &&
-                    !notifiedIdsRef.current.has(`message:${id}`)
-                  );
-                })
-                .map((message) => `message:${String(message.id)}`);
-            }
-
-            previousMessageIdsRef.current = incomingMessageIds;
-            isFirstMessagesLoadRef.current = false;
-
-            const announcementsPayload = JSON.stringify(
-              data.announcements ?? [],
-            );
-            const messagesPayload = JSON.stringify(incomingMessages);
-            const nextPayload = `${announcementsPayload}|${messagesPayload}`;
-
-            if (lastPayloadRef.current !== nextPayload) {
-              lastPayloadRef.current = nextPayload;
-
-              setAnnouncements(data.announcements ?? []);
-              setMessages(incomingMessages);
-            }
-
-            const announcementKeys = (data.newAnnouncements ?? []).map(
-              (item) => `announcement:${item.id}`,
-            );
-
-            notifyRef.current([...announcementKeys, ...newMessageKeys]);
-          } catch {
-            // Игнорируем некорректный payload
-          }
-        });
-
-        source.onerror = () => {
-          source.close();
-          sourceRef.current = null;
-
-          if (closed) return;
-
-          if (reconnectRef.current) {
-            window.clearTimeout(reconnectRef.current);
-          }
-
-          reconnectRef.current = window.setTimeout(connect, 3000);
-        };
-      };
-
-      connect();
-
-      return () => {
-        closed = true;
-
-        if (sourceRef.current) {
-          sourceRef.current.close();
-          sourceRef.current = null;
-        }
-
-        if (reconnectRef.current) {
-          window.clearTimeout(reconnectRef.current);
-          reconnectRef.current = undefined;
-        }
-      };
-    }
+      lastPayloadRef.current = payload;
+      setAnnouncements(announcementsList);
+      setMessages(messagesList);
+    });
   }, []);
 
   useEffect(() => {
@@ -320,40 +101,40 @@ export function NotificationBell() {
     };
   }, [open]);
 
-    useEffect(() => {
+  useEffect(() => {
     if (!open || !buttonRef.current) return;
 
     const updatePosition = () => {
-        const rect = buttonRef.current?.getBoundingClientRect();
+      const rect = buttonRef.current?.getBoundingClientRect();
 
-        if (!rect) return;
+      if (!rect) return;
 
-        const margin = 12;
-        const isMobile = window.innerWidth < 640;
+      const margin = 12;
+      const isMobile = window.innerWidth < 640;
 
-        if (isMobile) {
+      if (isMobile) {
         setPosition({
-            left: margin,
-            top: rect.bottom + 8,
+          left: margin,
+          top: rect.bottom + 8,
         });
 
         return;
-        }
+      }
 
-        const panelWidth = 380;
+      const panelWidth = 380;
 
-        let left = rect.right + 10;
+      let left = rect.right + 10;
 
-        if (left + panelWidth > window.innerWidth - margin) {
+      if (left + panelWidth > window.innerWidth - margin) {
         left = Math.max(margin, window.innerWidth - panelWidth - margin);
-        }
+      }
 
-        const top = Math.min(
+      const top = Math.min(
         rect.bottom + 10,
         Math.max(margin, window.innerHeight - 160),
-        );
+      );
 
-        setPosition({ left, top });
+      setPosition({ left, top });
     };
 
     updatePosition();
@@ -361,18 +142,18 @@ export function NotificationBell() {
     const resizeObserver = new ResizeObserver(updatePosition);
 
     if (panelRef.current) {
-        resizeObserver.observe(panelRef.current);
+      resizeObserver.observe(panelRef.current);
     }
 
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
 
     return () => {
-        resizeObserver.disconnect();
-        window.removeEventListener("resize", updatePosition);
-        window.removeEventListener("scroll", updatePosition, true);
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
     };
-    }, [open]);
+  }, [open]);
 
   const unreadAnnouncements = useMemo(
     () => announcements.filter((item) => !readIds.includes(item.id)),
@@ -410,7 +191,10 @@ export function NotificationBell() {
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          requestNotificationPermission();
+          setOpen((value) => !value);
+        }}
         aria-label="Оповещения"
         title="Оповещения"
         className="relative flex h-9 w-9 items-center justify-center rounded-lg text-(--text-muted) transition-colors hover:bg-(--accent-dim) hover:text-(--accent)"
@@ -427,15 +211,15 @@ export function NotificationBell() {
       {open &&
         mounted &&
         createPortal(
-            <div
-                ref={panelRef}
-                style={{
-                    left: `${position.left}px`,
-                    top: `${position.top}px`,
-                    width: "min(380px, calc(100vw - 24px))",
-                }}
-                className="fixed z-[9999] max-h-[min(70vh,560px)] overflow-hidden rounded-xl border border-(--border) bg-(--bg-card) shadow-2xl"
-            >
+          <div
+            ref={panelRef}
+            style={{
+              left: `${position.left}px`,
+              top: `${position.top}px`,
+              width: "min(380px, calc(100vw - 24px))",
+            }}
+            className="fixed z-[9999] max-h-[min(70vh,560px)] overflow-hidden rounded-xl border border-(--border) bg-(--bg-card) shadow-2xl"
+          >
             <div className="flex items-center justify-between border-b border-(--border) px-4 py-3">
               <div className="flex items-center gap-2">
                 <Bell size={16} className="text-(--accent)" />
@@ -494,7 +278,7 @@ export function NotificationBell() {
               {messages.map((message) => (
                 <Link
                   key={message.id}
-                  href={`/cabinet/chat?chat=${message.chat.uuid}`}
+                  href={`${chatBasePath}/${message.chat.uuid}`}
                   className="block border-b border-(--border) bg-blue-500/5 px-4 py-3 transition-colors last:border-b-0 hover:bg-blue-500/10"
                 >
                   <div className="flex items-start justify-between gap-3">

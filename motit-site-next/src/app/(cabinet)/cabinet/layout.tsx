@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { AccountSidebar } from "@/components/account/Sidebar";
 import { MobileMenuButton } from "@/components/mobile-menu/MobileMenuButton";
 import { ThemedProviders } from "@/components/ThemedProviders";
+import { ChatNotifications } from "@/components/chat/ChatNotifications";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,8 @@ export default async function AccountLayout({
           </div>
         </main>
       </div>
+
+      <ChatNotifications />
     </ThemedProviders>
   );
 }

@@ -116,7 +116,7 @@ export default function RootLayout({
       className={`scroll-smooth ${inter.variable} ${dmSans.variable}`}
       suppressHydrationWarning
     >
-      <body className={inter.className}>
+      <body className={inter.className} suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -38,7 +38,7 @@ function toPlainJson(value: unknown): JsonValue {
   return value as JsonValue;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getCurrentUser();
 
   if (!user?.uuid) {
@@ -46,6 +46,7 @@ export async function GET() {
   }
 
   const userUuid = user.uuid;
+  const resumeId = req.headers.get("last-event-id");
 
   const audiences = AUDIENCE_BY_ROLE[user.role ?? "client"] ?? [
     "all",
@@ -63,6 +64,8 @@ export async function GET() {
       let lastAnnouncementId = 0;
       let lastMessageId = "0";
       let isFirstLoad = true;
+      let chatCursor: bigint | null =
+        resumeId && /^\d+$/.test(resumeId) ? BigInt(resumeId) : null;
 
       const close = () => {
         if (isClosed) return;
@@ -86,13 +89,13 @@ export async function GET() {
         }
       };
 
-      const send = (event: string, data: unknown) => {
+      const send = (event: string, data: unknown, id?: string) => {
         if (isClosed) return;
 
         try {
           controller.enqueue(
             encoder.encode(
-              `event: ${event}\ndata: ${JSON.stringify(toPlainJson(data))}\n\n`,
+              `${id ? `id: ${id}\n` : ""}event: ${event}\ndata: ${JSON.stringify(toPlainJson(data))}\n\n`,
             ),
           );
         } catch {
@@ -103,18 +106,19 @@ export async function GET() {
       const load = async () => {
         if (isClosed) return;
 
-        const memberships = await prisma.chat_members.findMany({
+        const allMemberships = await prisma.chat_members.findMany({
           where: {
             user_uuid: userUuid,
-            is_muted: false,
             hidden_at: null,
           },
           select: {
             chat_uuid: true,
             last_read_at: true,
+            is_muted: true,
           },
         });
 
+        const memberships = allMemberships.filter((item) => !item.is_muted);
         const chatUuids = memberships.map((item) => item.chat_uuid);
 
         const unreadFilters = memberships.map((membership) => ({
@@ -200,12 +204,72 @@ export async function GET() {
             ? []
             : announcements.filter((item) => item.id > lastAnnouncementId);
 
-        const newMessages =
-          lastMessageId === "0"
+        const allChatUuids = allMemberships.map((item) => item.chat_uuid);
+        const notifiableChatUuids = new Set(chatUuids);
+
+        if (chatCursor === null) {
+          const latest =
+            allChatUuids.length === 0
+              ? null
+              : await prisma.chat_messages.findFirst({
+                  where: { chat_uuid: { in: allChatUuids } },
+                  orderBy: { id: "desc" },
+                  select: { id: true },
+                });
+
+          chatCursor = latest?.id ?? BigInt(0);
+        }
+
+        const cursor = chatCursor;
+
+        const freshMessages =
+          allChatUuids.length === 0
             ? []
-            : unreadMessages.filter(
-                (item) => item.id.toString() > lastMessageId,
-              );
+            : await prisma.chat_messages.findMany({
+                where: {
+                  chat_uuid: { in: allChatUuids },
+                  id: { gt: cursor },
+                },
+                orderBy: {
+                  id: "asc",
+                },
+                include: {
+                  chat: {
+                    select: {
+                      uuid: true,
+                      name: true,
+                      kind: true,
+                    },
+                  },
+                  user: {
+                    select: {
+                      uuid: true,
+                      username: true,
+                      full_name: true,
+                      avatar_url: true,
+                    },
+                  },
+                },
+                take: 50,
+              });
+
+        if (isClosed) return;
+
+        if (freshMessages.length > 0) {
+          const lastId = freshMessages[freshMessages.length - 1].id;
+
+          if (lastId > (chatCursor ?? BigInt(0))) {
+            chatCursor = lastId;
+          }
+        }
+
+        const newMessages = freshMessages.filter(
+          (item) =>
+            notifiableChatUuids.has(item.chat_uuid) &&
+            item.user_uuid !== userUuid &&
+            !item.deleted_at &&
+            item.kind !== "system",
+        );
 
         // Отправляем только если это первый запуск или появились новые элементы
         const shouldSend =
@@ -221,12 +285,16 @@ export async function GET() {
 
         if (!shouldSend) return;
 
-        send("notifications", {
-          announcements,
-          messages: unreadMessages,
-          newAnnouncements,
-          newMessages,
-        });
+        send(
+          "notifications",
+          {
+            announcements,
+            messages: unreadMessages,
+            newAnnouncements,
+            newMessages,
+          },
+          String(chatCursor),
+        );
       };
 
       const run = async () => {

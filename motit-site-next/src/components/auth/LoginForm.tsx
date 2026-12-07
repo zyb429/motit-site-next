@@ -9,6 +9,7 @@ import { AuthCard } from "./AuthCard";
 import { FormField } from "./FormField";
 import { FormAlert } from "./FormAlert";
 import { PasswordInput } from "@/components/ui/PasswordInput";
+import { requestNotificationPermission } from "@/lib/notifications/notification-stream";
 
 export function LoginForm() {
   const [identifier, setIdentifier] = useState("");
@@ -26,6 +27,7 @@ export function LoginForm() {
     e: SyntheticEvent<HTMLFormElement, SubmitEvent>,
   ) => {
     e.preventDefault();
+    requestNotificationPermission();
     setError("");
     setSuccessMessage("");
     setLoading(true);
