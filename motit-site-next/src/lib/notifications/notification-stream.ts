@@ -31,16 +31,24 @@ type Listener = (payload: NotificationPayload) => void;
 const listeners = new Set<Listener>();
 let source: EventSource | null = null;
 let reconnectTimer: number | undefined;
+let resumeId: string | null = null;
 
 function connect() {
   if (source || listeners.size === 0) return;
 
-  const current = new EventSource("/api/notifications/stream");
+  const url = resumeId
+    ? `/api/notifications/stream?since=${encodeURIComponent(resumeId)}`
+    : "/api/notifications/stream";
+  const current = new EventSource(url);
   source = current;
 
   current.addEventListener("notifications", (event) => {
+    const message = event as MessageEvent<string>;
+
+    if (message.lastEventId) resumeId = message.lastEventId;
+
     try {
-      const data = JSON.parse((event as MessageEvent<string>).data) as NotificationPayload;
+      const data = JSON.parse(message.data) as NotificationPayload;
       listeners.forEach((listener) => listener(data));
     } catch {
       // Некорректный payload пропускаем
@@ -54,7 +62,7 @@ function connect() {
     if (listeners.size === 0) return;
 
     if (reconnectTimer) window.clearTimeout(reconnectTimer);
-    reconnectTimer = window.setTimeout(connect, 3000);
+    reconnectTimer = window.setTimeout(connect, 1000);
   };
 }
 
@@ -76,6 +84,8 @@ export function subscribeNotifications(listener: Listener) {
       source.close();
       source = null;
     }
+
+    resumeId = null;
   };
 }
 

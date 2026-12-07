@@ -46,7 +46,9 @@ export async function GET(req: Request) {
   }
 
   const userUuid = user.uuid;
-  const resumeId = req.headers.get("last-event-id");
+  const resumeId =
+    req.headers.get("last-event-id") ??
+    new URL(req.url).searchParams.get("since");
 
   const audiences = AUDIENCE_BY_ROLE[user.role ?? "client"] ?? [
     "all",

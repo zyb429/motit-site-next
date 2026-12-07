@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { MessageCircle, X } from "lucide-react";
+import { X } from "lucide-react";
 import {
   requestNotificationPermission,
   subscribeNotifications,
@@ -18,7 +18,7 @@ type Toast = {
 };
 
 const MAX_TOASTS = 3;
-const TOAST_TTL_MS = 6000;
+const TOAST_TTL_MS = 7000;
 const SEEN_LIMIT = 500;
 
 function getChatBasePath(pathname: string) {
@@ -135,15 +135,15 @@ export function ChatNotifications() {
 
       if (fresh.length === 0) return;
 
-      const isPageVisible =
-        document.visibilityState === "visible" && document.hasFocus();
-
       const incoming: Toast[] = [];
 
       fresh.forEach((message) => {
         const href = `${getChatBasePath(pathnameRef.current)}/${message.chat.uuid}`;
+        const isChatOpenAndVisible =
+          document.visibilityState === "visible" &&
+          pathnameRef.current === href;
 
-        if (isPageVisible && pathnameRef.current === href) return;
+        if (isChatOpenAndVisible) return;
 
         if (
           document.visibilityState === "hidden" &&
@@ -151,8 +151,9 @@ export function ChatNotifications() {
           Notification.permission === "granted"
         ) {
           const notification = new Notification(getSenderName(message), {
-            body: getPreview(message),
+            body: `${getChatLabel(message)}\n${getPreview(message)}`,
             tag: `chat:${message.chat.uuid}`,
+            icon: message.user?.avatar_url ?? "/motit_logo-transparent.png",
           });
 
           notification.onclick = () => {
@@ -190,23 +191,39 @@ export function ChatNotifications() {
         });
       });
 
-      incoming.forEach((toast) => {
-        window.setTimeout(() => dismiss(toast.key), TOAST_TTL_MS);
-      });
+      const scheduleDismiss = (key: string) => {
+        window.setTimeout(() => {
+          if (document.visibilityState === "visible") {
+            dismiss(key);
+            return;
+          }
+
+          const onVisible = () => {
+            if (document.visibilityState !== "visible") return;
+            document.removeEventListener("visibilitychange", onVisible);
+            scheduleDismiss(key);
+          };
+
+          document.addEventListener("visibilitychange", onVisible);
+        }, TOAST_TTL_MS);
+      };
+
+      incoming.forEach((toast) => scheduleDismiss(toast.key));
     });
   }, [dismiss, router]);
 
   if (toasts.length === 0) return null;
 
   return (
-    <div className="pointer-events-none fixed right-4 top-4 z-[10000] flex w-[min(380px,calc(100vw-2rem))] flex-col gap-2">
+    <div className="pointer-events-none fixed right-4 top-4 z-[10000] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-3">
       {toasts.map((toast) => {
         const { message } = toast;
+        const initial = getSenderName(message).charAt(0).toUpperCase();
 
         return (
           <div
             key={toast.key}
-            className={`pointer-events-auto flex items-start gap-2 rounded-xl border border-(--border) bg-(--bg-card) shadow-2xl transition-all duration-300 ease-out ${
+            className={`pointer-events-auto relative rounded-lg border border-(--border) bg-(--bg-card) p-3 shadow-xl transition-all duration-300 ease-out ${
               toast.visible
                 ? "translate-x-0 opacity-100"
                 : "translate-x-8 opacity-0"
@@ -215,50 +232,41 @@ export function ChatNotifications() {
             <Link
               href={toast.href}
               onClick={() => dismiss(toast.key)}
-              className="block min-w-0 flex-1 px-4 py-3 transition-colors hover:bg-blue-500/5"
+              className="flex min-w-0 items-start gap-3 pr-6"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-blue-500" />
-
-                    <h3 className="truncate text-sm font-semibold text-(--text-primary)">
-                      {getSenderName(message)}
-                    </h3>
-                  </div>
-
-                  <p className="mt-1 line-clamp-2 text-sm text-(--text-secondary)">
-                    {getPreview(message)}
-                  </p>
-
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-(--text-muted)">
-                    <span>
-                      {new Date(message.created_at).toLocaleString("ru-RU", {
-                        day: "2-digit",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-
-                    <span className="max-w-[180px] truncate rounded-full bg-blue-500/10 px-2 py-0.5 text-blue-500">
-                      {getChatLabel(message)}
-                    </span>
-                  </div>
-                </div>
-
-                <span className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs text-(--text-secondary)">
-                  <MessageCircle size={14} />
-                  Открыть
+              {message.user?.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={message.user.avatar_url}
+                  alt=""
+                  className="h-14 w-14 shrink-0 rounded-md object-cover"
+                />
+              ) : (
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-(--accent-dim) text-xl font-semibold text-(--accent)">
+                  {initial}
                 </span>
-              </div>
+              )}
+
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold text-(--text-primary)">
+                  {getSenderName(message)}
+                </span>
+
+                <span className="mt-0.5 line-clamp-2 block text-sm text-(--text-secondary)">
+                  {getPreview(message)}
+                </span>
+
+                <span className="mt-1.5 block truncate text-xs text-(--text-muted)">
+                  {getChatLabel(message)}
+                </span>
+              </span>
             </Link>
 
             <button
               type="button"
               onClick={() => dismiss(toast.key)}
               aria-label="Закрыть"
-              className="mr-2 mt-3 shrink-0 rounded-md p-1 text-(--text-muted) hover:bg-(--accent-dim) hover:text-(--accent)"
+              className="absolute right-2 top-2 rounded-md p-1 text-(--text-muted) hover:bg-(--accent-dim) hover:text-(--accent)"
             >
               <X size={14} />
             </button>
