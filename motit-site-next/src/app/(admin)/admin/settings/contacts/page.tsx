@@ -35,7 +35,7 @@ export default async function ContactsSettingsPage() {
   ) as { address: string; comment?: string }[];
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-(--bg-primary)">
+    <div className="flex-1 min-h-0 flex flex-col bg-(--bg-primary) overflow-y-auto">
       <header className="shrink-0 bg-(--bg-card) border-b border-(--border)">
         <div className="px-4 sm:px-6 py-4 max-w-3xl mx-auto w-full">
           <div className="flex items-center gap-3">
@@ -59,7 +59,7 @@ export default async function ContactsSettingsPage() {
           </div>
         </div>
       </header>
-      <main className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-6 sm:py-8">
+      <main className="flex-1 px-4 sm:px-6 py-6 sm:py-8">
         <div className="max-w-3xl mx-auto w-full">
           <SettingsForm
             settings={{
