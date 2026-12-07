@@ -1,7 +1,7 @@
 // src/app/(admin)/admin/announcements/page.tsx
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PlusCircle } from "lucide-react";
+import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -41,10 +41,10 @@ export default async function AnnouncementsPage() {
 
           <Link
             href="/admin/announcements/new"
-            className="flex items-center gap-2 rounded-lg bg-(--accent) px-4 py-2 text-sm text-white"
+            className="px-3 sm:px-5 py-2 bg-(--accent) text-(--bg-primary) rounded-lg hover:bg-(--accent-hover) flex items-center gap-1.5 sm:gap-2 shadow-sm hover:shadow transition-all font-medium text-xs sm:text-sm shrink-0"
           >
-            <PlusCircle size={16} />
-            Создать
+            <Plus className="w-4 h-4" />
+            <span>Создать</span>
           </Link>
         </div>
 

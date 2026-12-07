@@ -16,11 +16,10 @@ export function CreateOrganizationButton() {
         type="button"
         onClick={() => setCreating(true)}
         disabled={isPending}
-        className="px-6 py-2 bg-(--accent) text-(--bg-primary) rounded-lg hover:bg-(--accent-hover) flex items-center gap-2 shadow-sm hover:shadow transition-all font-medium disabled:opacity-50"
+        className="px-3 sm:px-5 py-2 bg-(--accent) text-(--bg-primary) rounded-lg hover:bg-(--accent-hover) flex items-center gap-1.5 sm:gap-2 shadow-sm hover:shadow transition-all font-medium text-xs sm:text-sm shrink-0 disabled:opacity-50"
       >
         <Plus className="w-4 h-4" />
-        <span className="hidden sm:inline">Создать организацию</span>
-        <span className="sm:hidden">Создать</span>
+        <span>Создать</span>
       </button>
 
       {creating && (
