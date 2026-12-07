@@ -1,4 +1,4 @@
-// src/app/(admin)/admin/layout.tsx
+
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -50,11 +50,10 @@ export default async function AdminLayout({
         <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
           <div className="shrink-0 h-14 flex items-center justify-between px-3 border-b border-(--border) lg:hidden">
             <MobileMenuButton />
-
             <NotificationBell />
           </div>
 
-          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto overscroll-y-contain touch-pan-y">
             {children}
           </div>
         </main>
