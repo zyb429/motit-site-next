@@ -171,6 +171,8 @@ function buildQuery(params: {
   page: number;
   targetType: string;
   action: string;
+  dateFrom: string;
+  dateTo: string;
 }): string {
   const search = new URLSearchParams({
     page: String(params.page),
@@ -179,6 +181,8 @@ function buildQuery(params: {
 
   if (params.targetType) search.set("targetType", params.targetType);
   if (params.action) search.set("action", params.action);
+  if (params.dateFrom) search.set("dateFrom", params.dateFrom);
+  if (params.dateTo) search.set("dateTo", params.dateTo);
 
   return search.toString();
 }
@@ -197,13 +201,22 @@ export function ActivityHistoryClient({
   const [action, setAction] = useState(initialAction);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   useEffect(() => {
-    const query = buildQuery({ page, targetType, action });
+    const query = buildQuery({
+      page,
+      targetType,
+      action,
+      dateFrom,
+      dateTo,
+    });
+
     const url = `${window.location.pathname}?${query}`;
 
     window.history.replaceState(null, "", url);
-  }, [page, targetType, action]);
+  }, [page, targetType, action, dateFrom, dateTo]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -212,7 +225,7 @@ export function ActivityHistoryClient({
       setIsLoading(true);
       setError(null);
 
-      const query = buildQuery({ page, targetType, action });
+      const query = buildQuery({ page, targetType, action, dateFrom, dateTo });
 
       try {
         const response = await fetch(`/api/activity?${query}`, {
@@ -267,16 +280,18 @@ export function ActivityHistoryClient({
 
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, targetType, action]);
+  }, [page, targetType, action, dateFrom, dateTo]);
 
   const hasFilters = useMemo(
-    () => Boolean(targetType || action),
-    [targetType, action],
+    () => Boolean(targetType || action || dateFrom || dateTo),
+    [targetType, action, dateFrom, dateTo],
   );
 
   const resetFilters = () => {
     setTargetType("");
     setAction("");
+    setDateFrom("");
+    setDateTo("");
     setPage(1);
   };
 
@@ -348,18 +363,47 @@ export function ActivityHistoryClient({
                 <div className="w-full py-2 pl-10 pr-4 bg-(--bg-secondary) border border-(--border) rounded-lg text-(--text-muted) text-sm">
                   {hasFilters
                     ? "Фильтры применены — сбросьте, чтобы увидеть всё"
-                    : "Фильтры по объекту и действию"}
+                    : "Фильтры по объекту, действию и дате"}
                 </div>
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
+                <label className="flex items-center gap-2 text-xs text-(--text-secondary)">
+                  <span className="whitespace-nowrap">С даты</span>
+                  <input
+                    type="date"
+                    value={dateFrom}
+                    max={dateTo || undefined}
+                    onChange={(event) => {
+                      setDateFrom(event.target.value);
+                      setPage(1);
+                    }}
+                    aria-label="Начальная дата"
+                    className="h-10 w-[150px] box-border px-3 bg-(--bg-secondary) border border-(--border) rounded-lg text-(--text-primary) text-sm leading-none focus:border-(--accent) focus:outline-none"
+                  />
+                </label>
+
+                <label className="flex items-center gap-2 text-xs text-(--text-secondary)">
+                  <span className="whitespace-nowrap">По дату</span>
+                  <input
+                    type="date"
+                    value={dateTo}
+                    min={dateFrom || undefined}
+                    onChange={(event) => {
+                      setDateTo(event.target.value);
+                      setPage(1);
+                    }}
+                    aria-label="Конечная дата"
+                    className="h-10 w-[150px] box-border px-3 bg-(--bg-secondary) border border-(--border) rounded-lg text-(--text-primary) text-sm leading-none focus:border-(--accent) focus:outline-none"
+                  />
+                </label>
                 <select
                   value={targetType}
                   onChange={(event) => {
                     setTargetType(event.target.value);
                     setPage(1);
                   }}
-                  className="py-2 px-3 bg-(--bg-secondary) border border-(--border) rounded-lg text-(--text-primary) focus:border-(--accent) focus:outline-none transition-colors text-sm"
+                  className="h-10 w-full sm:w-auto box-border px-3 bg-(--bg-secondary) border border-(--border) rounded-lg text-(--text-primary) text-sm leading-none focus:border-(--accent) focus:outline-none transition-colors"
                 >
                   <option value="">Все объекты</option>
                   <option value="ticket">Заявки</option>
@@ -374,7 +418,7 @@ export function ActivityHistoryClient({
                     setAction(event.target.value);
                     setPage(1);
                   }}
-                  className="py-2 px-3 bg-(--bg-secondary) border border-(--border) rounded-lg text-(--text-primary) focus:border-(--accent) focus:outline-none transition-colors text-sm"
+                  className="h-10 w-full sm:w-auto box-border px-3 bg-(--bg-secondary) border border-(--border) rounded-lg text-(--text-primary) text-sm leading-none focus:border-(--accent) focus:outline-none transition-colors"
                 >
                   <option value="">Все действия</option>
 
