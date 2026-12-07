@@ -1,8 +1,6 @@
 // prisma/seed.ts
-import { PrismaClient } from "@generated/prisma/client";
+import { prisma } from "../src/lib/prisma";
 import bcrypt from "bcryptjs";
-
-const prisma = new PrismaClient();
 
 async function main() {
   await prisma.roles.createMany({
@@ -737,6 +735,63 @@ async function main() {
       where: { name: field.name },
       update: field,
       create: field,
+    });
+  }
+
+
+  // 3.1. Заполняем стандартные контакты, если они ещё не заданы
+  // Существующие контакты администратора не перезаписываем.
+
+  const currentSettings = await prisma.siteSettings.findUnique({
+    where: { id: 1 },
+  });
+
+  if (!currentSettings) {
+    throw new Error("Не удалось получить SiteSettings после создания");
+  }
+
+  const hasArrayContact = (value: unknown, key: string) =>
+    Array.isArray(value) &&
+    value.some(
+      (item) =>
+        item &&
+        typeof item === "object" &&
+        typeof (item as Record<string, unknown>)[key] === "string" &&
+        !!((item as Record<string, string>)[key]).trim(),
+    );
+
+  const contactUpdate = {
+    ...(!currentSettings.contactEmail?.trim() &&
+    !hasArrayContact(currentSettings.contactEmails, "email")
+      ? {
+          contactEmail: "info@motit.by",
+          contactEmails: [{ email: "info@motit.by" }],
+        }
+      : {}),
+
+    ...(!currentSettings.contactPhone?.trim() &&
+    !hasArrayContact(currentSettings.contactPhones, "phone")
+      ? {
+          contactPhone: "+375 (29) 118-50-82",
+          contactPhones: [{ phone: "+375 (29) 118-50-82" }],
+        }
+      : {}),
+
+    ...(!currentSettings.address?.trim() &&
+    !hasArrayContact(currentSettings.addresses, "address")
+      ? {
+          address: "г. Минск, ул. Сухаревская, д. 16, п. 71",
+          addresses: [
+            { address: "г. Минск, ул. Сухаревская, д. 16, п. 71" },
+          ],
+        }
+      : {}),
+  };
+
+  if (Object.keys(contactUpdate).length > 0) {
+    await prisma.siteSettings.update({
+      where: { id: 1 },
+      data: contactUpdate,
     });
   }
 

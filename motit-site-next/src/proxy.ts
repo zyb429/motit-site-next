@@ -1,4 +1,4 @@
-// src/proxy.ts
+
 import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 
@@ -8,7 +8,10 @@ export default auth((req) => {
   const role = session?.user?.role ?? null;
   const pathname = req.nextUrl.pathname;
 
-  // /login для залогиненных → в /cabinet (или в from)
+  // Сохраняем путь вместе с query-параметрами
+  const currentPath = `${pathname}${req.nextUrl.search}`;
+
+  // Авторизованный пользователь не должен оставаться на странице входа
   if (pathname === "/login" && isAuthed) {
     const from =
       req.nextUrl.searchParams.get("next") ??
@@ -21,26 +24,28 @@ export default auth((req) => {
     return NextResponse.redirect(new URL("/cabinet", req.url));
   }
 
-  // /admin — admin и worker
+  // Доступ к админке: admin и worker
   if (pathname.startsWith("/admin")) {
     if (!isAuthed) {
       const url = new URL("/login", req.url);
-      url.searchParams.set("from", pathname);
+      url.searchParams.set("from", currentPath);
+
       return NextResponse.redirect(url);
     }
+
     if (role !== "admin" && role !== "worker") {
       return NextResponse.redirect(new URL("/cabinet", req.url));
     }
   }
 
-  // /cabinet — любой авторизованный
+  // Доступ к личному кабинету: любой авторизованный пользователь
   if (pathname.startsWith("/cabinet")) {
     if (!isAuthed) {
       const url = new URL("/login", req.url);
-      url.searchParams.set("next", pathname);
+      url.searchParams.set("next", currentPath);
+
       return NextResponse.redirect(url);
     }
-    // admin / worker / client / statistics — все пускаются
   }
 
   return NextResponse.next();
