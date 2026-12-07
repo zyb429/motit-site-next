@@ -3,7 +3,7 @@
 import { Puck, type Config, type Data, createUsePuck } from "@puckeditor/core";
 import "@puckeditor/core/puck.css";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 import {
   Smartphone,
   Tablet,
@@ -15,17 +15,104 @@ import {
   Upload,
   Sun,
   Moon,
+  Undo2,
+  Redo2,
+  Palette,
+  LayoutTemplate,
+  PanelBottom,
+  Blocks,
 } from "lucide-react";
 import { createPuckConfig } from "@/lib/puck/config";
 import type { SocialOption } from "@/lib/social-options";
+import { HeaderEditorPanel } from "@/components/admin/puck-editors/HeaderEditorPanel";
+import { FooterEditorPanel } from "@/components/admin/puck-editors/FooterEditorPanel";
 
 const usePuck = createUsePuck();
+
+// MySQL хранит JSON с отсортированными ключами, поэтому сравниваем
+// данные стабильной сериализацией, а не порядком ключей в памяти.
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
+    .join(",")}}`;
+}
 
 const BASE_VIEWPORTS = [
   { width: 375, height: 812, label: "Mobile", icon: <Smartphone size={16} /> },
   { width: 768, height: 1024, label: "Tablet", icon: <Tablet size={16} /> },
   { width: 1280, height: 800, label: "Desktop", icon: <Laptop size={16} /> },
   { width: 1536, height: 960, label: "Wide", icon: <Monitor size={16} /> },
+];
+
+// Палитры редактора. Переопределяют только CSS-переменные Puck,
+// поэтому превью сайта и данные не затрагиваются.
+const EDITOR_STYLE_KEY = "motit:puck-editor-style";
+
+const EDITOR_STYLES: Record<string, Record<string, string>> = {
+  auto: {},
+  light: {
+    "--puck-color-surface": "#ffffff",
+    "--puck-color-surface-muted": "#f4f5f7",
+    "--puck-color-surface-subtle": "#eef0f3",
+    "--puck-color-border": "#e2e5ea",
+    "--puck-color-border-hover": "#c9ced6",
+    "--puck-color-text": "#1a202c",
+    "--puck-color-text-secondary": "#4a5568",
+    "--puck-color-text-muted": "#8b94a3",
+    "--puck-color-interactive": "#0d9488",
+    "--puck-color-interactive-hover": "#0f766e",
+    "--puck-color-interactive-active": "#14b8a6",
+    "--puck-color-focus-ring": "rgba(20,184,166,0.4)",
+    "--puck-color-highlight": "#ccfbf1",
+    "--puck-color-selection-bg": "rgba(20,184,166,0.12)",
+    "--puck-color-selection-border": "#14b8a6",
+  },
+  dark: {
+    "--puck-color-surface": "#171a21",
+    "--puck-color-surface-muted": "#10131a",
+    "--puck-color-surface-subtle": "#232733",
+    "--puck-color-border": "#2c3140",
+    "--puck-color-border-hover": "#3d4356",
+    "--puck-color-text": "#e8eaf0",
+    "--puck-color-text-secondary": "#a7aec0",
+    "--puck-color-text-muted": "#6b7280",
+    "--puck-color-interactive": "#14b8a6",
+    "--puck-color-interactive-hover": "#2dd4bf",
+    "--puck-color-interactive-active": "#0d9488",
+    "--puck-color-focus-ring": "rgba(45,212,191,0.4)",
+    "--puck-color-highlight": "rgba(20,184,166,0.15)",
+    "--puck-color-selection-bg": "rgba(20,184,166,0.15)",
+    "--puck-color-selection-border": "#2dd4bf",
+  },
+  midnight: {
+    "--puck-color-surface": "#0f1b2d",
+    "--puck-color-surface-muted": "#0a1422",
+    "--puck-color-surface-subtle": "#1a2a42",
+    "--puck-color-border": "#22344f",
+    "--puck-color-border-hover": "#33486b",
+    "--puck-color-text": "#e6eef8",
+    "--puck-color-text-secondary": "#9fb3cc",
+    "--puck-color-text-muted": "#64789a",
+    "--puck-color-interactive": "#38bdf8",
+    "--puck-color-interactive-hover": "#7dd3fc",
+    "--puck-color-interactive-active": "#0ea5e9",
+    "--puck-color-focus-ring": "rgba(56,189,248,0.4)",
+    "--puck-color-highlight": "rgba(56,189,248,0.15)",
+    "--puck-color-selection-bg": "rgba(56,189,248,0.15)",
+    "--puck-color-selection-border": "#38bdf8",
+  },
+};
+
+const EDITOR_STYLE_OPTIONS = [
+  { value: "auto", label: "Авто (тема админки)" },
+  { value: "light", label: "Светлая" },
+  { value: "dark", label: "Тёмная" },
+  { value: "midnight", label: "Полночь" },
 ];
 
 /**
@@ -89,8 +176,13 @@ function InnerPuckShell({
   isCustomSize,
   previewTheme,
   setPreviewTheme,
+  storageKey,
+  initialData,
+  socialOptions,
+  editorStyle,
+  setEditorStyle,
 }: {
-  onPublish: (data: Data) => Promise<void>;
+  onPublish: (data: Data) => Promise<boolean>;
   viewport: { width: number; height: number };
   setViewport: (v: { width: number; height: number }) => void;
   isCustomPanelOpen: boolean;
@@ -103,10 +195,122 @@ function InnerPuckShell({
   isCustomSize: boolean;
   previewTheme: "light" | "dark";
   setPreviewTheme: (v: "light" | "dark") => void;
+  storageKey: "puck_header" | "puck_footer" | "puck_home";
+  initialData: Data;
+  socialOptions: SocialOption[];
+  editorStyle: string;
+  setEditorStyle: (value: string) => void;
 }) {
   const appState = usePuck((s) => s.appState);
+  const dispatch = usePuck((s) => s.dispatch);
+  const history = usePuck((s) => s.history);
   const [isPublishing, setIsPublishing] = useState(false);
   const [scale, setScale] = useState(1);
+  const [savedSnapshot, setSavedSnapshot] = useState(() =>
+    stableStringify(initialData),
+  );
+  const [justSaved, setJustSaved] = useState(false);
+
+  const [leftWidth, setLeftWidth] = useState<number>(() => {
+    if (typeof window === "undefined") return 256;
+    try {
+      const saved = JSON.parse(localStorage.getItem("motit:puck-panel-widths") ?? "{}");
+      return typeof saved.left === "number" ? saved.left : 256;
+    } catch {
+      return 256;
+    }
+  });
+  const [rightWidth, setRightWidth] = useState<number>(() => {
+    if (typeof window === "undefined") return 320;
+    try {
+      const saved = JSON.parse(localStorage.getItem("motit:puck-panel-widths") ?? "{}");
+      return typeof saved.right === "number" ? saved.right : 320;
+    } catch {
+      return 320;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "motit:puck-panel-widths",
+        JSON.stringify({ left: leftWidth, right: rightWidth }),
+      );
+    } catch {
+      // localStorage может быть недоступен
+    }
+  }, [leftWidth, rightWidth]);
+
+  const startDrag =
+    (side: "left" | "right") => (event: ReactMouseEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      const startX = event.clientX;
+      const startWidth = side === "left" ? leftWidth : rightWidth;
+      const setter = side === "left" ? setLeftWidth : setRightWidth;
+      const min = side === "left" ? 180 : 260;
+      const max = side === "left" ? 420 : 560;
+
+      const onMove = (ev: MouseEvent) => {
+        const delta = ev.clientX - startX;
+        const next = side === "left" ? startWidth + delta : startWidth - delta;
+        setter(Math.min(max, Math.max(min, next)));
+      };
+
+      const onUp = () => {
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+        document.body.style.cursor = "";
+        document.body.style.userSelect = "";
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+      document.body.style.cursor = "col-resize";
+      document.body.style.userSelect = "none";
+    };
+
+  const isLayoutEditor = storageKey !== "puck_home";
+  const layoutBlockType = storageKey === "puck_header" ? "Header" : "Footer";
+
+  // Puck хранит зону корневого контента как "root:default-zone"
+  // (при клике) либо "default-zone"; учитываем оба варианта.
+  const selectorZone = appState.ui.itemSelector?.zone;
+  const isRootZone =
+    selectorZone === "default-zone" || selectorZone === "root:default-zone";
+
+  const selectedItem =
+    appState.ui.itemSelector && isRootZone
+      ? (appState.data.content ?? [])[appState.ui.itemSelector.index]
+      : null;
+
+  const showCustomPanel =
+    selectedItem?.type === "Header" || selectedItem?.type === "Footer";
+
+  // В редакторах шапки/футера сразу выделяем блок, чтобы панель
+  // редактирования открывалась без лишнего клика по превью.
+  useEffect(() => {
+    if (!isLayoutEditor) return;
+    if (appState.ui.itemSelector) return;
+
+    const index = (appState.data.content ?? []).findIndex(
+      (item) => item.type === layoutBlockType,
+    );
+
+    if (index >= 0) {
+      dispatch({
+        type: "setUi",
+        ui: { itemSelector: { index, zone: "root:default-zone" } },
+      });
+    }
+  }, [isLayoutEditor, layoutBlockType, appState, dispatch]);
+
+  const isDirty = useMemo(
+    () => stableStringify(appState.data) !== savedSnapshot,
+    [appState.data, savedSnapshot],
+  );
+
+  const canUndo = history.index > 0;
+  const canRedo = history.index < history.histories.length - 1;
 
   useSyncPreviewTheme(previewTheme);
 
@@ -124,90 +328,194 @@ function InnerPuckShell({
   const handlePublish = async () => {
     setIsPublishing(true);
     try {
-      await onPublish(appState.data);
+      const ok = await onPublish(appState.data);
+      if (ok) {
+        setSavedSnapshot(stableStringify(appState.data));
+        setJustSaved(true);
+        window.setTimeout(() => setJustSaved(false), 2000);
+      }
     } finally {
       setIsPublishing(false);
     }
   };
 
+  // Ctrl+S / Cmd+S — публикация без ухода рук с клавиатуры
+  useEffect(() => {
+    if (!isLayoutEditor) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s")
+        return;
+
+      event.preventDefault();
+      if (!isPublishing) void handlePublish();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLayoutEditor, isPublishing, appState.data]);
+
   return (
     <div className="flex flex-col h-full w-full overflow-hidden">
       <header className="flex items-center justify-between w-full px-4 py-2 border-b border-(--puck-color-border) bg-(--puck-color-surface) shrink-0">
-        <div className="flex items-center gap-2">
-          {BASE_VIEWPORTS.map((v) => (
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-0.5 rounded-lg bg-(--puck-color-surface-subtle) p-1">
+            {BASE_VIEWPORTS.map((v) => (
+              <button
+                key={v.label}
+                onClick={() => setViewport({ width: v.width, height: v.height })}
+                title={`${v.label} (${v.width}×${v.height})`}
+                className={`p-1.5 rounded-md transition-all flex items-center gap-1.5 ${
+                  viewport.width === v.width && viewport.height === v.height
+                    ? "bg-(--puck-color-surface) text-(--puck-color-interactive-active) shadow-sm"
+                    : "hover:bg-(--puck-color-surface) text-(--puck-color-text-muted)"
+                }`}
+              >
+                {v.icon}
+                <span className="text-xs hidden xl:inline">
+                  {v.width}×{v.height}
+                </span>
+              </button>
+            ))}
+
             <button
-              key={v.label}
-              onClick={() => setViewport({ width: v.width, height: v.height })}
-              title={`${v.label} (${v.width}×${v.height})`}
-              className={`p-2 rounded-md transition-colors flex items-center gap-2 ${
-                viewport.width === v.width && viewport.height === v.height
-                  ? "bg-(--puck-color-interactive-active) text-white"
-                  : "hover:bg-(--puck-color-surface-subtle) text-(--puck-color-text)"
+              onClick={() => setIsCustomPanelOpen(true)}
+              title="Настроить кастомный размер"
+              className={`p-1.5 rounded-md transition-all flex items-center gap-1.5 ${
+                isCustomSize
+                  ? "bg-(--puck-color-surface) text-(--puck-color-interactive-active) shadow-sm"
+                  : "hover:bg-(--puck-color-surface) text-(--puck-color-text-muted)"
               }`}
             >
-              {v.icon}
-              <span className="text-sm hidden md:inline">
-                {v.width}×{v.height}
+              <PlusCircle size={16} />
+              <span className="text-xs hidden xl:inline">
+                {isCustomSize ? `${viewport.width}×${viewport.height}` : "Свой"}
               </span>
             </button>
-          ))}
+          </div>
 
-          <button
-            onClick={() => setIsCustomPanelOpen(true)}
-            title="Настроить кастомный размер"
-            className={`p-2 rounded-md transition-colors flex items-center gap-2 ${
-              isCustomSize
-                ? "bg-(--puck-color-interactive-active) text-white"
-                : "hover:bg-(--puck-color-surface-subtle) text-(--puck-color-text)"
-            }`}
-          >
-            <PlusCircle size={16} />
-            <span className="text-sm hidden md:inline">
-              {isCustomSize ? `${viewport.width}×${viewport.height}` : "Custom"}
-            </span>
-          </button>
-
-          <div className="flex items-center gap-1 ml-4 pl-4 border-l border-(--puck-color-border)">
+          <div className="flex items-center gap-0.5 rounded-lg bg-(--puck-color-surface-subtle) p-1">
             <button
               onClick={() => setPreviewTheme("light")}
               title="Светлая тема для preview"
-              className={`p-2 rounded-md transition-colors ${
+              className={`p-1.5 rounded-md transition-all ${
                 previewTheme === "light"
-                  ? "bg-(--puck-color-interactive-active) text-white"
-                  : "hover:bg-(--puck-color-surface-subtle) text-(--puck-color-text)"
+                  ? "bg-(--puck-color-surface) text-(--puck-color-interactive-active) shadow-sm"
+                  : "hover:bg-(--puck-color-surface) text-(--puck-color-text-muted)"
               }`}
             >
-              <Sun size={16} />
+              <Sun size={15} />
             </button>
             <button
               onClick={() => setPreviewTheme("dark")}
               title="Тёмная тема для preview"
-              className={`p-2 rounded-md transition-colors ${
+              className={`p-1.5 rounded-md transition-all ${
                 previewTheme === "dark"
-                  ? "bg-(--puck-color-interactive-active) text-white"
-                  : "hover:bg-(--puck-color-surface-subtle) text-(--puck-color-text)"
+                  ? "bg-(--puck-color-surface) text-(--puck-color-interactive-active) shadow-sm"
+                  : "hover:bg-(--puck-color-surface) text-(--puck-color-text-muted)"
               }`}
             >
-              <Moon size={16} />
+              <Moon size={15} />
             </button>
           </div>
+
+          <label
+            className="flex items-center gap-1.5 rounded-lg bg-(--puck-color-surface-subtle) px-2 py-1.5"
+            title="Стиль оформления редактора"
+          >
+            <Palette size={15} className="text-(--puck-color-text-muted)" />
+            <select
+              value={editorStyle}
+              onChange={(event) => setEditorStyle(event.target.value)}
+              className="bg-transparent text-xs text-(--puck-color-text) outline-none cursor-pointer"
+            >
+              {EDITOR_STYLE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
-        <button
-          type="button"
-          onClick={handlePublish}
-          disabled={isPublishing}
-          className="px-4 py-2 rounded-md bg-(--puck-color-interactive) text-white hover:bg-(--puck-color-interactive-hover) disabled:opacity-50 transition-colors flex items-center gap-2 text-sm font-medium"
-        >
-          <Upload size={16} />
-          {isPublishing ? "Сохранение..." : "Опубликовать"}
-        </button>
+        <div className="flex items-center gap-2">
+          {isLayoutEditor && (
+            <>
+              <div className="flex items-center gap-1 mr-2 pr-3 border-r border-(--puck-color-border)">
+                <button
+                  type="button"
+                  onClick={() => history.back()}
+                  disabled={!canUndo}
+                  title="Отменить (история Puck)"
+                  className="p-2 rounded-md transition-colors hover:bg-(--puck-color-surface-subtle) text-(--puck-color-text) disabled:opacity-30 disabled:hover:bg-transparent"
+                >
+                  <Undo2 size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => history.forward()}
+                  disabled={!canRedo}
+                  title="Вернуть"
+                  className="p-2 rounded-md transition-colors hover:bg-(--puck-color-surface-subtle) text-(--puck-color-text) disabled:opacity-30 disabled:hover:bg-transparent"
+                >
+                  <Redo2 size={16} />
+                </button>
+              </div>
+
+              {isDirty ? (
+                <span className="hidden lg:flex items-center gap-1.5 rounded-full bg-amber-400/15 px-2.5 py-1 text-xs font-medium text-amber-600">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                  Не сохранено
+                </span>
+              ) : (
+                justSaved && (
+                  <span className="hidden lg:flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-1 text-xs font-medium text-emerald-600">
+                    <Check size={12} />
+                    Сохранено
+                  </span>
+                )
+              )}
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={handlePublish}
+            disabled={isPublishing}
+            title={isLayoutEditor ? "Опубликовать (Ctrl+S)" : undefined}
+            className={`px-4 py-2 rounded-lg text-white disabled:opacity-50 transition-all flex items-center gap-2 text-sm font-medium shadow-sm ${
+              justSaved
+                ? "bg-emerald-500 hover:bg-emerald-500"
+                : "bg-(--puck-color-interactive) hover:bg-(--puck-color-interactive-hover)"
+            }`}
+          >
+            {justSaved ? <Check size={16} /> : <Upload size={16} />}
+            {isPublishing ? "Сохранение..." : justSaved ? "Сохранено" : "Опубликовать"}
+          </button>
+        </div>
       </header>
 
       <div className="flex flex-1 overflow-hidden relative">
-        <div className="w-64 shrink-0 overflow-y-auto border-r border-(--puck-color-border) bg-(--puck-color-surface) hidden md:block">
+        <div
+          className="shrink-0 overflow-y-auto border-r border-(--puck-color-border) bg-(--puck-color-surface) hidden md:block"
+          style={{ width: leftWidth }}
+          suppressHydrationWarning
+        >
+          <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-(--puck-color-border) bg-(--puck-color-surface) px-3 py-2.5">
+            <Blocks size={14} className="text-(--puck-color-text-muted)" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-(--puck-color-text-secondary)">
+              Блоки
+            </span>
+          </div>
           <Puck.Components />
         </div>
+
+        <div
+          onMouseDown={startDrag("left")}
+          title="Потяните, чтобы изменить ширину панели"
+          className="hidden md:block w-1 shrink-0 cursor-col-resize transition-colors hover:bg-(--puck-color-interactive-active)/50"
+        />
 
         <div className="flex-1 overflow-auto bg-(--puck-color-surface-muted) p-6 flex justify-center items-start">
           <div
@@ -221,13 +529,52 @@ function InnerPuckShell({
             <div className="absolute -top-6 left-0 right-0 text-center text-xs text-(--puck-color-text-muted) font-mono pointer-events-none z-10">
               {viewport.width} × {viewport.height} px
             </div>
-            <div className="w-full h-full">
+            <div className="w-full h-full overflow-hidden rounded-xl border border-(--puck-color-border) bg-(--puck-color-surface) shadow-2xl">
               <Puck.Preview />
             </div>
           </div>
         </div>
 
-        <div className="w-80 shrink-0 overflow-y-auto border-l border-(--puck-color-border) bg-(--puck-color-surface) flex flex-col">
+        <div
+          onMouseDown={startDrag("right")}
+          title="Потяните, чтобы изменить ширину панели"
+          className="hidden md:block w-1 shrink-0 cursor-col-resize transition-colors hover:bg-(--puck-color-interactive-active)/50"
+        />
+
+        <div
+          className="shrink-0 overflow-y-auto border-l border-(--puck-color-border) bg-(--puck-color-surface) flex flex-col"
+          style={{ width: rightWidth }}
+          suppressHydrationWarning
+        >
+          <div className="sticky top-0 z-10 flex items-center gap-2.5 border-b border-(--puck-color-border) bg-(--puck-color-surface) px-3 py-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-(--puck-color-surface-subtle) text-(--puck-color-interactive-active)">
+              {showCustomPanel && selectedItem?.type === "Footer" ? (
+                <PanelBottom size={14} />
+              ) : storageKey === "puck_footer" ? (
+                <PanelBottom size={14} />
+              ) : (
+                <LayoutTemplate size={14} />
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-(--puck-color-text)">
+                {showCustomPanel
+                  ? selectedItem?.type === "Header"
+                    ? "Шапка сайта"
+                    : "Подвал сайта"
+                  : storageKey === "puck_header"
+                    ? "Шапка сайта"
+                    : storageKey === "puck_footer"
+                      ? "Подвал сайта"
+                      : "Поля блока"}
+              </div>
+              {(isLayoutEditor || showCustomPanel) && (
+                <div className="text-[11px] text-(--puck-color-text-muted)">
+                  Изменения видны в превью сразу · Ctrl+S — сохранить
+                </div>
+              )}
+            </div>
+          </div>
           {isCustomPanelOpen && (
             <div className="p-4 border-b border-(--puck-color-border) bg-(--puck-color-surface-muted) shrink-0">
               <div className="flex items-center justify-between mb-3 text-xs font-semibold uppercase tracking-wider text-(--puck-color-text-muted)">
@@ -280,7 +627,15 @@ function InnerPuckShell({
             </div>
           )}
           <div className="flex-1 overflow-y-auto">
-            <Puck.Fields />
+            {showCustomPanel ? (
+              selectedItem?.type === "Header" ? (
+                <HeaderEditorPanel />
+              ) : (
+                <FooterEditorPanel socialOptions={socialOptions} />
+              )
+            ) : (
+              <Puck.Fields />
+            )}
           </div>
         </div>
       </div>
@@ -307,6 +662,24 @@ export function PuckEditorShell({
   const [tempWidth, setTempWidth] = useState<string>("1280");
   const [tempHeight, setTempHeight] = useState<string>("800");
   const [previewTheme, setPreviewTheme] = useState<"light" | "dark">("dark");
+
+  const [editorStyle, setEditorStyle] = useState<string>(() => {
+    if (typeof window === "undefined") return "auto";
+    try {
+      const saved = localStorage.getItem(EDITOR_STYLE_KEY);
+      return saved && saved in EDITOR_STYLES ? saved : "auto";
+    } catch {
+      return "auto";
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(EDITOR_STYLE_KEY, editorStyle);
+    } catch {
+      // localStorage может быть недоступен
+    }
+  }, [editorStyle]);
 
   const config: Config = useMemo(
     () => createPuckConfig(socialOptions),
@@ -347,7 +720,7 @@ export function PuckEditorShell({
   }, [sync]);
 
   const onPublish = useCallback(
-    async (data: Data) => {
+    async (data: Data): Promise<boolean> => {
       try {
         const res = await fetch("/api/admin/puck", {
           method: "POST",
@@ -357,13 +730,14 @@ export function PuckEditorShell({
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
           alert(`Ошибка: ${body.error ?? res.status}`);
-          return;
+          return false;
         }
         router.refresh();
-        alert("Сохранено");
+        return true;
       } catch (e) {
         console.error(e);
         alert("Сеть недоступна");
+        return false;
       }
     },
     [router, storageKey],
@@ -385,7 +759,11 @@ export function PuckEditorShell({
   );
 
   return (
-    <div className="puck-theme-wrapper h-full min-h-0 w-full flex flex-col">
+    <div
+      className="puck-theme-wrapper h-full min-h-0 w-full flex flex-col text-(--puck-color-text)"
+      style={EDITOR_STYLES[editorStyle] as CSSProperties}
+      suppressHydrationWarning
+    >
       <Puck
         config={config}
         data={initial}
@@ -406,6 +784,11 @@ export function PuckEditorShell({
           isCustomSize={isCustomSize}
           previewTheme={previewTheme}
           setPreviewTheme={setPreviewTheme}
+          storageKey={storageKey}
+          initialData={initial}
+          socialOptions={socialOptions}
+          editorStyle={editorStyle}
+          setEditorStyle={setEditorStyle}
         />
       </Puck>
     </div>

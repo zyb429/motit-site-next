@@ -58,20 +58,20 @@ export function createSocialField(
       };
 
       return (
-        <div className="space-y-3">
+        <div className="space-y-3 text-(--puck-color-text)">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium">{field.label}</span>
             <button
               type="button"
               onClick={add}
-              className="text-xs px-2 py-1 rounded border border-gray-300 hover:bg-gray-50"
+              className="text-xs px-2 py-1 rounded border border-(--puck-color-border) text-(--puck-color-text-secondary) hover:bg-(--puck-color-surface-subtle)"
             >
               + Добавить
             </button>
           </div>
 
           {items.length === 0 && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-(--puck-color-text-muted)">
               Пока нет соцсетей. Нажмите «Добавить».
             </p>
           )}
@@ -81,7 +81,7 @@ export function createSocialField(
             return (
               <div
                 key={index}
-                className="rounded-lg border border-gray-200 p-3 space-y-2 bg-white"
+                className="rounded-lg border border-(--puck-color-border) p-3 space-y-2 bg-(--puck-color-surface)"
               >
                 <div className="flex items-start gap-2">
                   <div className="flex-1 space-y-2">
@@ -148,7 +148,7 @@ export function createSocialField(
                   <button
                     type="button"
                     onClick={() => remove(index)}
-                    className="text-xs px-2 py-1 rounded border border-red-200 text-red-600 hover:bg-red-50"
+                    className="text-xs px-2 py-1 rounded border border-red-200 text-red-600 hover:bg-red-500/10"
                     title="Удалить"
                   >
                     ✕

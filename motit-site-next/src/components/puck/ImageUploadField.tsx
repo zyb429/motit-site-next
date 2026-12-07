@@ -52,7 +52,7 @@ export const imageUploadField: CustomField<string | null | undefined> = {
             </button>
           </div>
         ) : (
-          <label className="flex items-center gap-2 px-3 py-2 border-2 border-dashed rounded-lg cursor-pointer hover:border-blue-500">
+          <label className="flex items-center gap-2 px-3 py-2 border-2 border-dashed border-(--puck-color-border) rounded-lg cursor-pointer hover:border-(--puck-color-interactive-active) text-(--puck-color-text-secondary)">
             {uploading ? (
               <span>Загрузка…</span>
             ) : (

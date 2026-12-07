@@ -21,6 +21,11 @@ export type HeaderBlockProps = {
   ctaLabel?: string;
   ctaHref?: string;
   ctaEnabled?: boolean;
+  // Новые необязательные поля оформления. Без них вид прежний.
+  variant?: "classic" | "floating" | "minimal";
+  logoHeight?: number;
+  sticky?: boolean;
+  ctaStyle?: "solid" | "outline";
 };
 
 function useHtmlTheme(): "light" | "dark" {
@@ -56,6 +61,10 @@ export function HeaderBlock({
   ctaLabel = "Связаться",
   ctaHref = "/#contact",
   ctaEnabled = false,
+  variant = "classic",
+  logoHeight,
+  sticky = true,
+  ctaStyle = "solid",
 }: HeaderBlockProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -90,23 +99,48 @@ export function HeaderBlock({
     return !activeSection;
   };
 
+  const isFloating = variant === "floating";
+  const isMinimal = variant === "minimal";
+  const barHeight = isMinimal ? "h-12" : isFloating ? "h-14" : "h-16";
+
+  const ctaClass =
+    ctaStyle === "outline"
+      ? "border border-(--accent) text-(--accent) bg-transparent hover:bg-(--accent-dim)"
+      : "bg-(--accent) text-(--bg-primary)";
+
   return (
     <header
-      className={`sticky top-0 z-50 transition-all duration-300 ${
-        isScrolled
-          ? "bg-(--bg-primary)/80 backdrop-blur-sm border-b border-(--border)"
-          : "bg-(--bg-primary)"
+      className={`${sticky ? "sticky top-0" : "relative"} z-50 transition-all duration-300 ${
+        isFloating ? "px-3 sm:px-6 pt-3" : ""
+      } ${
+        isFloating
+          ? ""
+          : isScrolled
+            ? "bg-(--bg-primary)/80 backdrop-blur-sm border-b border-(--border)"
+            : "bg-(--bg-primary)"
       }`}
     >
+      <div
+        className={
+          isFloating
+            ? "rounded-2xl border border-(--border) bg-(--bg-primary)/80 backdrop-blur-md shadow-lg"
+            : undefined
+        }
+      >
       <Container>
-        <div className="flex h-16 items-center justify-between">
+        <div className={`flex ${barHeight} items-center justify-between`}>
           <Link
             href={logoHref}
             className="flex shrink-0 items-center"
             aria-label={logoText || "На главную"}
           >
             {currentLogo ? (
-              <div className="relative h-12 sm:h-14 flex items-center justify-start">
+              <div
+                className={`relative flex items-center justify-start ${
+                  logoHeight ? "" : isMinimal ? "h-8" : "h-12 sm:h-14"
+                }`}
+                style={logoHeight ? { height: `${logoHeight}px` } : undefined}
+              >
                 <img
                   src={currentLogo}
                   alt={logoText || "Логотип сайта"}
@@ -142,7 +176,7 @@ export function HeaderBlock({
             {ctaEnabled && ctaLabel && ctaHref && (
               <Link
                 href={ctaHref}
-                className="ml-4 inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-all duration-300 hover:-translate-y-0.5 bg-(--accent) text-(--bg-primary)"
+                className={`ml-4 inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-all duration-300 hover:-translate-y-0.5 ${ctaClass}`}
               >
                 {ctaLabel}
               </Link>
@@ -180,9 +214,10 @@ export function HeaderBlock({
           </button>
         </div>
       </Container>
+      </div>
 
       {isMobileMenuOpen && (
-        <div className="absolute top-16 left-0 right-0 bg-(--bg-primary) border-b border-(--border) p-4 md:hidden z-50 shadow-lg">
+        <div className="absolute top-full left-0 right-0 bg-(--bg-primary) border-b border-(--border) p-4 md:hidden z-50 shadow-lg">
           <nav className="flex flex-col gap-3">
             {nav.map((link, index) => (
               <Link
@@ -206,7 +241,7 @@ export function HeaderBlock({
               <Link
                 href={ctaHref}
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="mt-2 inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-all duration-300 bg-(--accent) text-(--bg-primary)"
+                className={`mt-2 inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-all duration-300 ${ctaClass}`}
               >
                 {ctaLabel}
               </Link>
