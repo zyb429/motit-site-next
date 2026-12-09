@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useRef, useState, useEffect } from "react";
@@ -29,8 +30,10 @@ export default function KeyServices({
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
-    if (typeof document !== "undefined" && document.querySelector(".Puck"))
+
+    if (typeof document !== "undefined" && document.querySelector(".Puck")) {
       return;
+    }
 
     const isSlowDevice =
       (navigator.hardwareConcurrency || 8) <= 4 || window.innerWidth < 480;
@@ -46,11 +49,14 @@ export default function KeyServices({
     const observer = new IntersectionObserver(
       (entries) =>
         entries.forEach(
-          (e) => e.isIntersecting && e.target.classList.add("visible"),
+          (entry) =>
+            entry.isIntersecting && entry.target.classList.add("visible"),
         ),
       { threshold: 0.1 },
     );
+
     section.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
+
     return () => observer.disconnect();
   }, []);
 
@@ -67,7 +73,11 @@ export default function KeyServices({
       <div className="content-container section-padding">
         <div className="mb-18 md:mb-14">
           <span className="section-label block mb-3">{label}</span>
-          <h2 className="section-title mb-4 text-(--text-primary)">{title}</h2>
+
+          <h2 className="section-title mb-4 text-(--text-primary)">
+            {title}
+          </h2>
+
           <p className="section-subtitle max-w-[560px] text-(--text-secondary)">
             {subtitle}
           </p>
@@ -75,17 +85,18 @@ export default function KeyServices({
 
         <div
           ref={sectionRef}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6 items-start"
+          className="flex flex-wrap justify-center items-start gap-5 md:gap-6"
         >
           {(items ?? []).map((service, index) => {
             const isOpen = openStates[index] || false;
+
             return (
               <div
                 key={index}
-                className={`reveal reveal-d${index + 1} relative overflow-hidden cursor-pointer flex flex-col rounded-2xl p-6 transition-all duration-400 bg-(--bg-card) ${
+                className={`relative self-start min-w-0 w-full md:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] overflow-hidden cursor-pointer flex flex-col rounded-2xl p-6 bg-(--bg-card) border-[1.5px] transition-[border-color,box-shadow] duration-300 ${
                   isOpen
-                    ? "border-[1.5px] border-(--accent)"
-                    : "border-[1.5px] border-(--border)"
+                    ? "border-(--accent)"
+                    : "border-(--border)"
                 }`}
                 onClick={() => toggleCard(index)}
                 style={{
@@ -101,9 +112,11 @@ export default function KeyServices({
                 >
                   {service.number}
                 </span>
+
                 <h3 className="font-semibold text-base md:text-lg leading-snug mb-2 text-(--text-primary)">
                   {service.title}
                 </h3>
+
                 <div>
                   <p
                     className="text-sm md:text-base leading-relaxed transition-all duration-300 text-(--text-secondary)"
@@ -126,9 +139,13 @@ export default function KeyServices({
                       transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
                     }}
                   />
+
                   <span
                     className="text-[10px] sm:text-xs font-medium uppercase tracking-wider text-(--accent)"
-                    style={{ minWidth: "70px", display: "inline-block" }}
+                    style={{
+                      minWidth: "70px",
+                      display: "inline-block",
+                    }}
                   >
                     {isOpen ? "Свернуть" : "Подробнее"}
                   </span>
