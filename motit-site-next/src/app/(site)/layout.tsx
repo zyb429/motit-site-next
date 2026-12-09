@@ -4,6 +4,7 @@ import { getSiteSettings } from "@/lib/db/site-settings";
 import { SitePuckRenderer } from "@/components/site/SitePuckRenderer";
 import { HeaderBlock } from "@/components/puck/HeaderBlock";
 import DraftModeIndicator from "@/components/DraftModeIndicator";
+import ScrollToTop from "@/components/site/ScrollToTop";
 
 export default async function SiteLayout({
   children,
@@ -41,6 +42,7 @@ export default async function SiteLayout({
       <main className="min-h-screen">{children}</main>
       <DraftModeIndicator />
       <SitePuckRenderer kind="footer" data={footer} />
+      <ScrollToTop />
     </div>
   );
 }

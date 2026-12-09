@@ -30,6 +30,7 @@
   --content-max-width: 1280px;
   --selection-bg: #b3d4fc;
   --selection-color: #000000;
+  --scroll-to-top-icon: #ffffff;
 }
 
 .dark {
@@ -49,6 +50,7 @@
   --card-shadow: rgba(0, 0, 0, 0.3);
   --selection-bg: #264f78;
   --selection-color: #ffffff;
+  --scroll-to-top-icon: #000000;
 }
 
 html {
