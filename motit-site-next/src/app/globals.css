@@ -411,29 +411,37 @@ textarea:focus::placeholder {
    Puck: UI редактора — только косметика, без структурных переопределений
    ============================================ */
 .puck-theme-wrapper {
+  /* Поверхности */
   --puck-color-surface: #ffffff;
   --puck-color-surface-muted: #f9fafb;
   --puck-color-surface-subtle: #f3f4f6;
+
+  /* Текст */
   --puck-color-text: #111827;
   --puck-color-text-secondary: #4b5563;
   --puck-color-text-muted: #9ca3af;
+
+  /* Границы */
   --puck-color-border: #d1d5db;
-  --puck-color-border-hover: #14b8a6;
+  --puck-color-border-hover: #0891b2;
   --puck-color-border-muted: #e5e7eb;
-  --puck-color-interactive: #14b8a6;
-  --puck-color-interactive-hover: #0d9488;
-  --puck-color-interactive-active: #0f766e;
-  --puck-color-focus-ring: #14b8a6;
-  --puck-color-selection-bg: rgba(20, 184, 166, 0.15);
-  --puck-color-selection-border: #14b8a6;
 
-  --puck-field-color-bg: var(--puck-color-surface);
-  --puck-field-color-text: var(--puck-color-text);
-  --puck-field-color-border: var(--puck-color-border);
-  --puck-field-color-border-hover: var(--puck-color-border-hover);
+  /* Акцент */
+  --puck-color-interactive: #0891b2;
+  --puck-color-interactive-hover: #0e7490;
+  --puck-color-interactive-active: #155e75;
+  --puck-color-focus-ring: rgba(8, 145, 178, 0.25);
+  --puck-color-selection-bg: rgba(8, 145, 178, 0.12);
+  --puck-color-selection-border: #0891b2;
 
-  --puck-button-primary-color-bg: var(--puck-color-interactive);
-  --puck-button-primary-color-bg-hover: var(--puck-color-interactive-hover);
+  /* Поля редактора */
+  --puck-field-color-bg: #ffffff;
+  --puck-field-color-text: #111827;
+  --puck-field-color-border: #d1d5db;
+  --puck-field-color-border-hover: #0891b2;
+
+  --puck-button-primary-color-bg: #0891b2;
+  --puck-button-primary-color-bg-hover: #0e7490;
   --puck-button-primary-color-text: #ffffff;
 
   height: 100%;
@@ -508,6 +516,12 @@ textarea:focus::placeholder {
   /* Неактивные элементы */
   --puck-color-bg-disabled: #153541;
   --puck-color-text-disabled: #80deea;
+
+  /* Поля ввода в тёмной теме */
+  --puck-field-color-bg: #0b1f26;
+  --puck-field-color-text: #e0f7fa;
+  --puck-field-color-border: rgba(45, 212, 191, 0.18);
+  --puck-field-color-border-hover: #0891b2;
 }
 
 .puck-theme-wrapper[data-theme="dark"] select option {
@@ -649,4 +663,163 @@ textarea:focus::placeholder {
 
 .dark .header-theme-logo-dark {
   display: block;
+}
+
+
+
+/* ============================================
+   Puck: Dropdowns, Selects и Popovers
+   ============================================ */
+
+.puck-theme-wrapper {
+  --dropdown-border: #0891b2;
+  --dropdown-hover: rgba(8, 145, 178, 0.09);
+  --dropdown-selected: rgba(8, 145, 178, 0.16);
+  --dropdown-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+}
+
+.puck-theme-wrapper[data-theme="dark"] {
+  --dropdown-border: #0891b2;
+  --dropdown-hover: rgba(8, 145, 178, 0.16);
+  --dropdown-selected: rgba(8, 145, 178, 0.24);
+  --dropdown-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+/* Контейнеры выпадающих меню */
+.puck-theme-wrapper [role="listbox"],
+.puck-theme-wrapper [role="menu"],
+.puck-theme-wrapper [class*="SelectContent"],
+.puck-theme-wrapper [class*="Dropdown"],
+.puck-theme-wrapper [class*="Popover"] {
+  background: var(--puck-color-surface) !important;
+  color: var(--puck-color-text) !important;
+  border: 1px solid var(--dropdown-border) !important;
+  border-radius: 10px !important;
+  box-shadow:
+    var(--dropdown-shadow),
+    0 0 0 2px var(--dropdown-hover) !important;
+  overflow: hidden;
+}
+
+/* Пункты меню */
+.puck-theme-wrapper [role="option"],
+.puck-theme-wrapper [role="menuitem"] {
+  color: var(--puck-color-text) !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease !important;
+}
+
+/* Наведение и клавиатурное выделение */
+.puck-theme-wrapper [role="option"]:hover,
+.puck-theme-wrapper [role="menuitem"]:hover,
+.puck-theme-wrapper [role="option"][data-highlighted],
+.puck-theme-wrapper [role="menuitem"][data-highlighted] {
+  background: var(--dropdown-hover) !important;
+  border-color: var(--dropdown-border) !important;
+  color: var(--puck-color-interactive) !important;
+}
+
+/* Выбранный пункт */
+.puck-theme-wrapper [role="option"][aria-selected="true"],
+.puck-theme-wrapper [role="option"][data-selected="true"] {
+  background: var(--dropdown-selected) !important;
+  border-color: var(--dropdown-border) !important;
+  color: var(--puck-color-interactive) !important;
+  font-weight: 600;
+}
+
+/* Нативные select */
+.puck-theme-wrapper select {
+  appearance: none;
+  width: 100%;
+  box-sizing: border-box;
+  background-color: var(--puck-color-surface) !important;
+  color: var(--puck-color-text) !important;
+  border: 1px solid var(--puck-color-border) !important;
+  border-radius: 8px !important;
+  padding: 8px 36px 8px 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230891b2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+  transition: all 0.15s ease;
+}
+
+.puck-theme-wrapper select:hover {
+  border-color: var(--dropdown-border) !important;
+  box-shadow: 0 0 0 2px var(--dropdown-hover);
+}
+
+.puck-theme-wrapper select:focus {
+  outline: none !important;
+  border-color: var(--dropdown-border) !important;
+  box-shadow: 0 0 0 3px var(--dropdown-selected) !important;
+}
+
+.puck-theme-wrapper select option {
+  background-color: var(--puck-color-surface) !important;
+  color: var(--puck-color-text) !important;
+}
+
+.puck-theme-wrapper select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ============================================
+   Puck: Поля ввода и текстовые редакторы
+   ============================================ */
+
+.puck-theme-wrapper input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.puck-theme-wrapper textarea,
+.puck-theme-wrapper select,
+.puck-theme-wrapper [role="textbox"] {
+  background-color: var(--puck-field-color-bg) !important;
+  color: var(--puck-field-color-text) !important;
+  border-color: var(--puck-field-color-border) !important;
+  caret-color: var(--puck-color-interactive) !important;
+}
+
+.puck-theme-wrapper input::placeholder,
+.puck-theme-wrapper textarea::placeholder {
+  color: var(--puck-color-text-muted) !important;
+  opacity: 1;
+}
+
+.puck-theme-wrapper input:not([type="checkbox"]):not([type="radio"]):focus,
+.puck-theme-wrapper textarea:focus,
+.puck-theme-wrapper select:focus,
+.puck-theme-wrapper [role="textbox"]:focus {
+  background-color: var(--puck-field-color-bg) !important;
+  color: var(--puck-field-color-text) !important;
+  border-color: var(--puck-color-interactive) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px var(--puck-color-selection-bg) !important;
+}
+
+/* Текстовые поля с внутренними элементами */
+.puck-theme-wrapper input *,
+.puck-theme-wrapper textarea *,
+.puck-theme-wrapper [role="textbox"] * {
+  color: inherit;
+}
+
+/* Rich text / Tiptap */
+.puck-theme-wrapper .tiptap,
+.puck-theme-wrapper .ProseMirror {
+  background-color: var(--puck-field-color-bg) !important;
+  color: var(--puck-field-color-text) !important;
+}
+
+/* Выделение текста */
+.puck-theme-wrapper input::selection,
+.puck-theme-wrapper textarea::selection,
+.puck-theme-wrapper .tiptap::selection,
+.puck-theme-wrapper .ProseMirror::selection {
+  background-color: var(--puck-color-selection-bg) !important;
+  color: var(--puck-field-color-text) !important;
 }
