@@ -446,11 +446,12 @@ textarea:focus::placeholder {
 }
 
 .puck-theme-wrapper select option {
-  background-color: #ffffff !important;
-  color: #111827 !important;
+  background-color: var(--puck-color-surface) !important;
+  color: var(--puck-color-text) !important;
 }
+
 .puck-theme-wrapper select option:disabled {
-  color: #9ca3af !important;
+  color: var(--puck-color-text-muted) !important;
 }
 
 /* Мобильный Puck UI: только шрифт и отступы кнопок, структуру не трогаем */
@@ -466,30 +467,45 @@ textarea:focus::placeholder {
 }
 
 .puck-theme-wrapper[data-theme="dark"] {
-  --puck-color-surface: #0f2832;
-  --puck-color-surface-muted: #0b1f26;
-  --puck-color-surface-subtle: #153541;
-  --puck-color-text: #e0f7fa;
-  --puck-color-text-secondary: #80deea;
-  --puck-color-text-muted: #4dd0e1;
-  --puck-color-border: rgba(45, 212, 191, 0.2);
-  --puck-color-border-hover: #2dd4bf;
-  --puck-color-border-muted: rgba(45, 212, 191, 0.1);
-  --puck-color-interactive: #2dd4bf;
-  --puck-color-interactive-hover: #14b8a6;
-  --puck-color-interactive-active: #0d9488;
-  --puck-color-focus-ring: #2dd4bf;
-  --puck-color-selection-bg: rgba(45, 212, 191, 0.2);
-  --puck-color-selection-border: #2dd4bf;
+  /* Основные поверхности */
+  --puck-color-surface: var(--bg-card);
+  --puck-color-surface-muted: var(--bg-primary);
+  --puck-color-surface-subtle: var(--bg-secondary);
 
-  --puck-field-color-bg: var(--puck-color-surface);
-  --puck-field-color-text: var(--puck-color-text);
-  --puck-field-color-border: var(--puck-color-border);
-  --puck-field-color-border-hover: var(--puck-color-border-hover);
+  /* Текст и границы */
+  --puck-color-text: var(--text-primary);
+  --puck-color-text-secondary: var(--text-secondary);
+  --puck-color-text-muted: var(--text-muted);
+  --puck-color-text-subtle: #4dd0e1;
 
-  --puck-button-primary-color-bg: var(--puck-color-interactive);
-  --puck-button-primary-color-bg-hover: var(--puck-color-interactive-hover);
-  --puck-button-primary-color-text: #0a1920;
+  --puck-color-border: var(--border);
+  --puck-color-border-hover: var(--border-hover);
+  --puck-color-border-muted: rgba(45, 212, 191, 0.08);
+
+  /* Акцентные состояния — главное исправление */
+  --puck-color-interactive: var(--accent);
+  --puck-color-interactive-hover: var(--accent-hover);
+  --puck-color-interactive-active: #0e7490;
+
+  --puck-color-interactive-subtle: rgba(8, 145, 178, 0.18);
+  --puck-color-interactive-soft: #153541;
+  --puck-color-interactive-soft-hover: #1a414e;
+  --puck-color-interactive-neutral-hover: rgba(128, 222, 234, 0.1);
+
+  /* Выделение элементов */
+  --puck-color-selection-bg: rgba(8, 145, 178, 0.18);
+  --puck-color-selection-border: #0891b2;
+
+  /* Активная строка в списке слоёв */
+  --puck-outline-color-bg-selected: #153541;
+  --puck-outline-color-border-selected: #0891b2;
+  --puck-outline-color-bg-hover: #1a414e;
+  --puck-outline-color-border-hover: rgba(45, 212, 191, 0.25);
+  --puck-outline-color-text: var(--text-primary);
+
+  /* Неактивные элементы */
+  --puck-color-bg-disabled: #153541;
+  --puck-color-text-disabled: #80deea;
 }
 
 .puck-theme-wrapper[data-theme="dark"] select option {
@@ -614,4 +630,21 @@ textarea:focus::placeholder {
   .pb-safe {
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
+}
+
+/* Переключение логотипа в хедере по теме */
+.header-theme-logo-light {
+  display: block;
+}
+
+.header-theme-logo-dark {
+  display: none;
+}
+
+.dark .header-theme-logo-light {
+  display: none;
+}
+
+.dark .header-theme-logo-dark {
+  display: block;
 }

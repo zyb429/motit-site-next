@@ -53,58 +53,138 @@ const BASE_VIEWPORTS = [
 // поэтому превью сайта и данные не затрагиваются.
 const EDITOR_STYLE_KEY = "motit:puck-editor-style";
 
+
 const EDITOR_STYLES: Record<string, Record<string, string>> = {
-  auto: {},
+  // Автоматически наследуем тему сайта / админки
+  auto: {
+    "--puck-color-surface": "var(--bg-card)",
+    "--puck-color-surface-muted": "var(--bg-primary)",
+    "--puck-color-surface-subtle": "var(--bg-card-hover)",
+
+    "--puck-color-border": "var(--border)",
+    "--puck-color-border-hover": "var(--border-hover)",
+    "--puck-color-border-muted": "var(--border)",
+
+    "--puck-color-text": "var(--text-primary)",
+    "--puck-color-text-secondary": "var(--text-secondary)",
+    "--puck-color-text-muted": "var(--text-muted)",
+
+    "--puck-color-interactive": "var(--accent)",
+    "--puck-color-interactive-hover": "var(--accent-hover)",
+    "--puck-color-interactive-active": "var(--accent)",
+
+    "--puck-color-focus-ring": "var(--border-hover)",
+    "--puck-color-highlight": "var(--accent-dim)",
+    "--puck-color-selection-bg": "var(--accent-dim)",
+    "--puck-color-selection-border": "var(--accent)",
+
+    "--puck-field-color-bg": "var(--bg-secondary)",
+    "--puck-field-color-text": "var(--text-primary)",
+    "--puck-field-color-border": "var(--border)",
+    "--puck-field-color-border-hover": "var(--border-hover)",
+
+    "--puck-button-primary-color-bg": "var(--accent)",
+    "--puck-button-primary-color-bg-hover": "var(--accent-hover)",
+    "--puck-button-primary-color-text": "#ffffff",
+  },
+
+  // Светлая тема сайта
   light: {
     "--puck-color-surface": "#ffffff",
-    "--puck-color-surface-muted": "#f4f5f7",
-    "--puck-color-surface-subtle": "#eef0f3",
-    "--puck-color-border": "#e2e5ea",
-    "--puck-color-border-hover": "#c9ced6",
-    "--puck-color-text": "#1a202c",
-    "--puck-color-text-secondary": "#4a5568",
-    "--puck-color-text-muted": "#8b94a3",
-    "--puck-color-interactive": "#0d9488",
-    "--puck-color-interactive-hover": "#0f766e",
-    "--puck-color-interactive-active": "#14b8a6",
-    "--puck-color-focus-ring": "rgba(20,184,166,0.4)",
-    "--puck-color-highlight": "#ccfbf1",
-    "--puck-color-selection-bg": "rgba(20,184,166,0.12)",
-    "--puck-color-selection-border": "#14b8a6",
-  },
-  dark: {
-    "--puck-color-surface": "#171a21",
-    "--puck-color-surface-muted": "#10131a",
-    "--puck-color-surface-subtle": "#232733",
-    "--puck-color-border": "#2c3140",
-    "--puck-color-border-hover": "#3d4356",
-    "--puck-color-text": "#e8eaf0",
-    "--puck-color-text-secondary": "#a7aec0",
+    "--puck-color-surface-muted": "#f9fafb",
+    "--puck-color-surface-subtle": "#f3f4f6",
+
+    "--puck-color-border": "rgba(0, 0, 0, 0.08)",
+    "--puck-color-border-hover": "rgba(8, 145, 178, 0.4)",
+    "--puck-color-border-muted": "#e5e7eb",
+
+    "--puck-color-text": "#111827",
+    "--puck-color-text-secondary": "#374151",
     "--puck-color-text-muted": "#6b7280",
-    "--puck-color-interactive": "#14b8a6",
-    "--puck-color-interactive-hover": "#2dd4bf",
-    "--puck-color-interactive-active": "#0d9488",
-    "--puck-color-focus-ring": "rgba(45,212,191,0.4)",
-    "--puck-color-highlight": "rgba(20,184,166,0.15)",
-    "--puck-color-selection-bg": "rgba(20,184,166,0.15)",
-    "--puck-color-selection-border": "#2dd4bf",
+
+    "--puck-color-interactive": "#0891b2",
+    "--puck-color-interactive-hover": "#06b6d4",
+    "--puck-color-interactive-active": "#0891b2",
+
+    "--puck-color-focus-ring": "rgba(8, 145, 178, 0.4)",
+    "--puck-color-highlight": "rgba(8, 145, 178, 0.1)",
+    "--puck-color-selection-bg": "rgba(8, 145, 178, 0.12)",
+    "--puck-color-selection-border": "#0891b2",
+
+    "--puck-field-color-bg": "#ffffff",
+    "--puck-field-color-text": "#111827",
+    "--puck-field-color-border": "rgba(0, 0, 0, 0.08)",
+    "--puck-field-color-border-hover": "rgba(8, 145, 178, 0.4)",
+
+    "--puck-button-primary-color-bg": "#0891b2",
+    "--puck-button-primary-color-bg-hover": "#06b6d4",
+    "--puck-button-primary-color-text": "#ffffff",
   },
+
+  // Тёмная тема сайта
+  dark: {
+    "--puck-color-surface": "#0f2832",
+    "--puck-color-surface-muted": "#0a1920",
+    "--puck-color-surface-subtle": "#153541",
+
+    "--puck-color-border": "rgba(45, 212, 191, 0.1)",
+    "--puck-color-border-hover": "rgba(45, 212, 191, 0.25)",
+    "--puck-color-border-muted": "rgba(45, 212, 191, 0.1)",
+
+    "--puck-color-text": "#e0f7fa",
+    "--puck-color-text-secondary": "#80deea",
+    "--puck-color-text-muted": "#4dd0e1",
+
+    "--puck-color-interactive": "#0891b2",
+    "--puck-color-interactive-hover": "#06b6d4",
+    "--puck-color-interactive-active": "#06b6d4",
+
+    "--puck-color-focus-ring": "rgba(45, 212, 191, 0.4)",
+    "--puck-color-highlight": "rgba(8, 145, 178, 0.15)",
+    "--puck-color-selection-bg": "rgba(8, 145, 178, 0.15)",
+    "--puck-color-selection-border": "#06b6d4",
+
+    "--puck-field-color-bg": "#0b1f26",
+    "--puck-field-color-text": "#e0f7fa",
+    "--puck-field-color-border": "rgba(45, 212, 191, 0.1)",
+    "--puck-field-color-border-hover": "rgba(45, 212, 191, 0.25)",
+
+    "--puck-button-primary-color-bg": "#0891b2",
+    "--puck-button-primary-color-bg-hover": "#06b6d4",
+    "--puck-button-primary-color-text": "#ffffff",
+  },
+
+  // Более глубокий тёмный вариант
   midnight: {
-    "--puck-color-surface": "#0f1b2d",
-    "--puck-color-surface-muted": "#0a1422",
-    "--puck-color-surface-subtle": "#1a2a42",
-    "--puck-color-border": "#22344f",
-    "--puck-color-border-hover": "#33486b",
-    "--puck-color-text": "#e6eef8",
-    "--puck-color-text-secondary": "#9fb3cc",
-    "--puck-color-text-muted": "#64789a",
-    "--puck-color-interactive": "#38bdf8",
-    "--puck-color-interactive-hover": "#7dd3fc",
-    "--puck-color-interactive-active": "#0ea5e9",
-    "--puck-color-focus-ring": "rgba(56,189,248,0.4)",
-    "--puck-color-highlight": "rgba(56,189,248,0.15)",
-    "--puck-color-selection-bg": "rgba(56,189,248,0.15)",
-    "--puck-color-selection-border": "#38bdf8",
+    "--puck-color-surface": "#0b1f26",
+    "--puck-color-surface-muted": "#07141a",
+    "--puck-color-surface-subtle": "#102c36",
+
+    "--puck-color-border": "rgba(45, 212, 191, 0.15)",
+    "--puck-color-border-hover": "#0891b2",
+    "--puck-color-border-muted": "rgba(45, 212, 191, 0.1)",
+
+    "--puck-color-text": "#e0f7fa",
+    "--puck-color-text-secondary": "#80deea",
+    "--puck-color-text-muted": "#4dd0e1",
+
+    "--puck-color-interactive": "#0891b2",
+    "--puck-color-interactive-hover": "#06b6d4",
+    "--puck-color-interactive-active": "#06b6d4",
+
+    "--puck-color-focus-ring": "rgba(8, 145, 178, 0.4)",
+    "--puck-color-highlight": "rgba(8, 145, 178, 0.15)",
+    "--puck-color-selection-bg": "rgba(8, 145, 178, 0.18)",
+    "--puck-color-selection-border": "#06b6d4",
+
+    "--puck-field-color-bg": "#0a1920",
+    "--puck-field-color-text": "#e0f7fa",
+    "--puck-field-color-border": "rgba(45, 212, 191, 0.15)",
+    "--puck-field-color-border-hover": "#0891b2",
+
+    "--puck-button-primary-color-bg": "#0891b2",
+    "--puck-button-primary-color-bg-hover": "#06b6d4",
+    "--puck-button-primary-color-text": "#ffffff",
   },
 };
 
@@ -517,7 +597,7 @@ function InnerPuckShell({
           className="hidden md:block w-1 shrink-0 cursor-col-resize transition-colors hover:bg-(--puck-color-interactive-active)/50"
         />
 
-        <div className="flex-1 overflow-auto bg-(--puck-color-surface-muted) p-6 flex justify-center items-start">
+        <div className="flex-1 min-w-0 min-h-0 overflow-auto bg-(--bg-card-hover) p-6 flex justify-center items-start">
           <div
             className="relative shrink-0 origin-top transition-transform duration-200"
             style={{
@@ -529,7 +609,14 @@ function InnerPuckShell({
             <div className="absolute -top-6 left-0 right-0 text-center text-xs text-(--puck-color-text-muted) font-mono pointer-events-none z-10">
               {viewport.width} × {viewport.height} px
             </div>
-            <div className="w-full h-full overflow-hidden rounded-xl border border-(--puck-color-border) bg-(--puck-color-surface) shadow-2xl">
+            <div
+              className="w-full h-full overflow-hidden rounded-xl border-2 shadow-2xl"
+              style={{
+                borderColor: "var(--accent)",
+                backgroundColor: "var(--bg-primary)",
+                boxShadow: "0 12px 40px rgba(0, 0, 0, 0.16)",
+              }}
+            >
               <Puck.Preview />
             </div>
           </div>

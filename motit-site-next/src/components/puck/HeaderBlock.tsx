@@ -28,30 +28,6 @@ export type HeaderBlockProps = {
   ctaStyle?: "solid" | "outline";
 };
 
-function useHtmlTheme(): "light" | "dark" {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
-
-  useEffect(() => {
-    const html = document.documentElement;
-
-    const check = () => {
-      setTheme(html.classList.contains("dark") ? "dark" : "light");
-    };
-
-    check();
-
-    const observer = new MutationObserver(check);
-    observer.observe(html, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-
-    return () => observer.disconnect();
-  }, []);
-
-  return theme;
-}
-
 export function HeaderBlock({
   logoText = "Motit",
   logoHref = "/",
@@ -69,13 +45,6 @@ export function HeaderBlock({
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
-  const theme = useHtmlTheme();
-
-  // Выбор логотипа по теме. Если для текущей темы нет — используем другой как fallback
-  const currentLogo =
-    theme === "dark"
-      ? logoDarkUrl || logoLightUrl
-      : logoLightUrl || logoDarkUrl;
 
   const sectionIds = nav
     .map((link) => link.href.split("#")[1])
@@ -134,19 +103,32 @@ export function HeaderBlock({
             className="flex shrink-0 items-center"
             aria-label={logoText || "На главную"}
           >
-            {currentLogo ? (
+            {logoLightUrl || logoDarkUrl ? (
               <div
-                className={`relative flex items-center justify-start ${
+                className={`header-theme-logo relative flex items-center justify-start ${
                   logoHeight ? "" : isMinimal ? "h-8" : "h-12 sm:h-14"
                 }`}
                 style={logoHeight ? { height: `${logoHeight}px` } : undefined}
               >
-                <img
-                  src={currentLogo}
-                  alt={logoText || "Логотип сайта"}
-                  className="h-full w-auto max-w-[200px] object-contain object-left"
-                  loading="eager"
-                />
+                {/* Логотип для светлой темы */}
+                {(logoLightUrl || logoDarkUrl) && (
+                  <img
+                    src={logoLightUrl || logoDarkUrl || ""}
+                    alt={logoText || "Логотип сайта"}
+                    className="header-theme-logo-light h-full w-auto max-w-[200px] object-contain object-left"
+                    loading="eager"
+                  />
+                )}
+
+                {/* Логотип для тёмной темы */}
+                {(logoDarkUrl || logoLightUrl) && (
+                  <img
+                    src={logoDarkUrl || logoLightUrl || ""}
+                    alt={logoText || "Логотип сайта"}
+                    className="header-theme-logo-dark h-full w-auto max-w-[200px] object-contain object-left"
+                    loading="eager"
+                  />
+                )}
               </div>
             ) : (
               <span className="text-xl font-bold text-(--text-primary) whitespace-nowrap">
