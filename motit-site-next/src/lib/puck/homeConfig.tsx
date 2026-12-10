@@ -26,6 +26,7 @@ import QualityManagement, {
 import Testimonials, {
   type TestimonialsProps,
 } from "@/components/sections/Testimonials";
+import Stats, { type StatsProps } from "@/components/sections/Stats";
 import { partnerLogoField } from "@/components/puck/PartnerLogoField";
 import { imageUploadField } from "@/components/puck/ImageUploadField";
 import {
@@ -52,6 +53,7 @@ type HomeConfig = {
   Contact: ContactProps;
   QualityManagement: QualityManagementProps;
   Testimonials: TestimonialsProps;
+  Stats: StatsProps;
 };
 
 export function createHomeConfig(): Config<HomeConfig> {
@@ -815,6 +817,33 @@ export function createHomeConfig(): Config<HomeConfig> {
         resolveData: (data, { changed }) =>
           resolveTestimonialsData(data, changed),
         render: (props) => <Testimonials {...props} />,
+      },
+      Stats: {
+        fields: {
+          label: { type: "text", label: "Метка" },
+          title: { type: "text", label: "Заголовок" },
+          items: {
+            type: "array",
+            label: "Показатели",
+            arrayFields: {
+              value: { type: "text", label: "Значение (10+, 500+…)" },
+              label: { type: "text", label: "Подпись" },
+            },
+            defaultItemProps: { value: "", label: "" },
+            getItemSummary: (item) => item.value || "Показатель",
+          },
+        },
+        defaultProps: {
+          label: "Мотит в цифрах",
+          title: "Нам доверяют бизнесы любого масштаба",
+          items: [
+            { value: "10+", label: "лет на рынке IT-услуг" },
+            { value: "500+", label: "реализованных проектов" },
+            { value: "150+", label: "постоянных клиентов" },
+            { value: "24/7", label: "поддержка и мониторинг" },
+          ],
+        },
+        render: (props) => <Stats {...props} />,
       },
     },
   };

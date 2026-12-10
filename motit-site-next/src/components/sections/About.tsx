@@ -82,7 +82,7 @@ export default function About({
     <section
       ref={sectionRef}
       id="about"
-      className="bg-(--bg-secondary) transition-colors duration-300"
+      className="section-skew transition-colors duration-300"
     >
       <div className="content-container section-padding">
         {imageUrl && (

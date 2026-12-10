@@ -67,7 +67,7 @@ export default function FAQ({ label, title, subtitle, items }: FAQProps) {
   return (
     <section
       id="faq"
-      className="section-padding bg-(--bg-secondary) transition-colors duration-300"
+      className="section-padding section-skew transition-colors duration-300"
     >
       <div className="content-container">
         <div className="grid grid-cols-1 lg:grid-cols-[0.3fr_0.7fr] gap-10 lg:gap-14">

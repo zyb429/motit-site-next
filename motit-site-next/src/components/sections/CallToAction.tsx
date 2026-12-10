@@ -3,8 +3,6 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowRight } from "lucide-react";
-
 gsap.registerPlugin(ScrollTrigger);
 
 export type CallToActionProps = {
@@ -66,7 +64,7 @@ export default function CallToAction({
   };
 
   return (
-    <section className="section-padding bg-(--bg-primary) transition-colors duration-300">
+    <section className="section-padding cta-band transition-colors duration-300">
       <div className="content-container">
         <div ref={sectionRef}>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
@@ -75,24 +73,27 @@ export default function CallToAction({
                 <img
                   src={imageUrl}
                   alt=""
-                  className="w-full h-auto object-cover rounded-2xl"
+                  className="w-full h-auto object-cover rounded-2xl ring-1 ring-white/10 shadow-2xl"
                   style={{ maxHeight: "480px" }}
                   loading="lazy"
                 />
               </div>
             )}
             <div className="cta-content">
-              <span className="section-label block mb-3" style={{ opacity: 1 }}>
+              <span
+                className="section-label gradient-text block mb-3"
+                style={{ opacity: 1 }}
+              >
                 {label}
               </span>
               <h2
-                className="section-title mb-5 text-(--text-primary)"
+                className="section-title mb-5 text-white"
                 style={{ opacity: 1 }}
               >
                 {title}
               </h2>
               <p
-                className="text-base md:text-lg leading-relaxed mb-6 text-(--text-secondary)"
+                className="text-base md:text-lg leading-relaxed mb-6 text-[#adbdcc]"
                 style={{ opacity: 1 }}
               >
                 {desc}
@@ -102,9 +103,9 @@ export default function CallToAction({
                   {listItems.map((item, i) => (
                     <li
                       key={i}
-                      className="flex items-center gap-2 text-sm md:text-base text-(--text-secondary)"
+                      className="flex items-center gap-2 text-sm md:text-base text-[#adbdcc]"
                     >
-                      <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-(--accent)" />
+                      <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-(--accent-hover)" />
                       {item.text}
                     </li>
                   ))}
@@ -113,7 +114,7 @@ export default function CallToAction({
               <div className="flex flex-wrap gap-4" style={{ opacity: 1 }}>
                 {ctaLabel && (
                   <button onClick={handleClick} className="btn-primary">
-                    {ctaLabel} <ArrowRight size={16} />
+                    {ctaLabel}
                   </button>
                 )}
                 {secondaryLabel && (
@@ -121,7 +122,7 @@ export default function CallToAction({
                     href={secondaryHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn-secondary"
+                    className="btn-secondary cta-band-secondary"
                   >
                     {secondaryLabel}
                   </a>

@@ -159,20 +159,16 @@ export default function Partners({
                       fill
                       sizes="(max-width: 768px) 150px, 210px"
                       className="z-1 object-contain"
-                      style={{ opacity: 0.95 }}
+                      style={{
+                        opacity: isHovered ? 1 : 0.75,
+                        filter: isHovered ? "none" : "grayscale(1)",
+                        transition:
+                          "filter 0.15s ease-out, opacity 0.15s ease-out",
+                      }}
                       loading="lazy"
                       draggable={false}
                     />
                   )}
-                  <div
-                    className="absolute inset-0 z-2 rounded-xl pointer-events-none"
-                    style={{
-                      backgroundColor: "var(--accent)",
-                      opacity: isHovered ? 0 : 0.4,
-                      mixBlendMode: "multiply",
-                      transition: "opacity 0.15s ease-out",
-                    }}
-                  />
                 </div>
                 <span className="text-xs md:text-sm font-medium text-center whitespace-nowrap text-(--text-primary)">
                   {partner.name}

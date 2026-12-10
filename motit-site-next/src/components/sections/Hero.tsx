@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import HeroObject from "@/components/sections/HeroObject";
 
 if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 
@@ -34,6 +35,9 @@ export default function Hero({
     if (!section || !content) return;
     if (typeof document !== "undefined" && document.querySelector(".Puck"))
       return;
+
+    // Без lagSmoothing таймлайн не уходит в slow-motion после фоновой паузы вкладки
+    gsap.ticker.lagSmoothing(0);
 
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ delay: 0.4 });
@@ -74,72 +78,6 @@ export default function Hero({
           scrub: true,
         },
       });
-      gsap.to(".hero-bg-sparkle-1", {
-        y: -120,
-        x: 80,
-        rotation: 360,
-        duration: 10,
-        repeat: -1,
-        ease: "sine.inOut",
-        yoyo: true,
-      });
-      gsap.to(".hero-bg-sparkle-2", {
-        y: 100,
-        x: -60,
-        rotation: -360,
-        duration: 12,
-        repeat: -1,
-        ease: "sine.inOut",
-        yoyo: true,
-      });
-      gsap.to(".hero-bg-sparkle-3", {
-        y: -80,
-        x: 120,
-        rotation: 720,
-        duration: 15,
-        repeat: -1,
-        ease: "sine.inOut",
-        yoyo: true,
-      });
-      gsap.to(".hero-bg-sparkle-4", {
-        y: 140,
-        x: -100,
-        rotation: -720,
-        duration: 14,
-        repeat: -1,
-        ease: "sine.inOut",
-        yoyo: true,
-      });
-      gsap.to(".hero-bg-sparkle-5", {
-        y: -60,
-        x: 200,
-        rotation: 540,
-        duration: 18,
-        repeat: -1,
-        ease: "sine.inOut",
-        yoyo: true,
-      });
-      gsap.to(".hero-bg-sparkle-6", {
-        y: 80,
-        x: -150,
-        rotation: -540,
-        duration: 16,
-        repeat: -1,
-        ease: "sine.inOut",
-        yoyo: true,
-      });
-      gsap.to(
-        ".hero-bg-sparkle-1, .hero-bg-sparkle-2, .hero-bg-sparkle-3, .hero-bg-sparkle-4, .hero-bg-sparkle-5, .hero-bg-sparkle-6",
-        {
-          scale: 2,
-          opacity: 0.7,
-          duration: 2,
-          repeat: -1,
-          yoyo: true,
-          ease: "sine.inOut",
-          stagger: 0.2,
-        },
-      );
     }, section);
 
     return () => ctx.revert();
@@ -157,32 +95,32 @@ export default function Hero({
       id="hero"
       className="relative min-h-[100dvh] flex items-center overflow-hidden bg-(--bg-primary) transition-colors duration-300"
     >
+      {/* Мягкое свечение и анимированный 3D-объект справа от текста */}
+      <div className="hero-glow" aria-hidden="true" />
+      <div
+        className="pointer-events-none absolute right-0 top-10 z-[1] h-40 w-40 sm:top-12 sm:h-64 sm:w-64 lg:top-0 lg:h-full lg:w-[46%]"
+        aria-hidden="true"
+      >
+        <HeroObject />
+      </div>
       <div
         ref={contentRef}
         className="relative z-[2] content-container w-full pt-20"
       >
-        <div className="absolute inset-0 -z-10 overflow-hidden">
-          <div className="hero-bg-sparkle-1 absolute top-1/4 left-1/4 w-3 h-3 bg-(--accent) rounded-full opacity-30 blur-[1.5px]" />
-          <div className="hero-bg-sparkle-2 absolute top-1/3 right-1/4 w-2.5 h-2.5 bg-(--accent-hover) rounded-full opacity-40 blur-[1px]" />
-          <div className="hero-bg-sparkle-3 absolute bottom-1/3 left-1/3 w-4 h-4 bg-(--accent) rounded-full opacity-25 blur-[2px]" />
-          <div className="hero-bg-sparkle-4 absolute top-1/2 right-1/3 w-2 h-2 bg-(--accent-hover) rounded-full opacity-35 blur-[1px]" />
-          <div className="hero-bg-sparkle-5 absolute bottom-1/4 left-1/5 w-2 h-2 bg-(--accent) rounded-full opacity-30 blur-[1px]" />
-          <div className="hero-bg-sparkle-6 absolute top-2/3 right-1/5 w-2.5 h-2.5 bg-(--accent-hover) rounded-full opacity-25 blur-[1.5px]" />
-        </div>
         <span className="hero-label section-label block mb-4">{label}</span>
         <h1
-          className="hero-title font-extrabold uppercase tracking-[-0.02em] leading-[0.95] text-(--text-primary)"
-          style={{ fontSize: "clamp(3rem, 8vw, 6.5rem)" }}
+          className="hero-title font-extrabold tracking-[-0.03em] leading-[1.02] text-(--text-primary)"
+          style={{ fontSize: "clamp(2.8rem, 7vw, 5.5rem)" }}
         >
           {title}
         </h1>
         <h2
-          className="hero-subtitle mt-3 font-bold uppercase tracking-[-0.01em] leading-[1.05] text-(--text-secondary)"
-          style={{ fontSize: "clamp(1.8rem, 4vw, 3rem)" }}
+          className="hero-subtitle gradient-text mt-3 max-w-[560px] font-bold tracking-[-0.02em] leading-[1.1]"
+          style={{ fontSize: "clamp(1.7rem, 3.5vw, 2.6rem)" }}
         >
           {subtitle}
         </h2>
-        <p className="hero-desc mt-6 max-w-[560px] text-base md:text-lg leading-relaxed text-(--text-secondary) opacity-80">
+        <p className="hero-desc mt-6 max-w-[560px] text-base md:text-lg leading-relaxed text-(--text-primary) opacity-80">
           {desc}
         </p>
         <div className="hero-cta mt-10 flex flex-wrap gap-4">

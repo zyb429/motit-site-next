@@ -158,7 +158,7 @@ export function HeaderBlock({
             {ctaEnabled && ctaLabel && ctaHref && (
               <Link
                 href={ctaHref}
-                className={`ml-4 inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-all duration-300 hover:-translate-y-0.5 ${ctaClass}`}
+                className={`ml-4 inline-flex items-center justify-center rounded-full px-4 py-2 text-sm font-medium transition-all duration-300 hover:-translate-y-0.5 ${ctaClass}`}
               >
                 {ctaLabel}
               </Link>
@@ -223,7 +223,7 @@ export function HeaderBlock({
               <Link
                 href={ctaHref}
                 onClick={() => setIsMobileMenuOpen(false)}
-                className={`mt-2 inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-all duration-300 ${ctaClass}`}
+                className={`mt-2 inline-flex items-center justify-center rounded-full px-4 py-2 text-sm font-medium transition-all duration-300 ${ctaClass}`}
               >
                 {ctaLabel}
               </Link>
