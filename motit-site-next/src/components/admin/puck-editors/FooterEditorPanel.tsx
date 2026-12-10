@@ -15,7 +15,7 @@ import {
   TextCursorInput,
 } from "lucide-react";
 import type { FooterBlockProps } from "@/components/puck/FooterBlock";
-import { imageUploadField } from "@/components/puck/ImageUploadField";
+import { ImageUploadInput } from "@/components/puck/ImageUploadField";
 import { createSocialField } from "@/components/puck/SocialField";
 import type { SocialOption } from "@/lib/social-options";
 import {
@@ -40,7 +40,6 @@ type Column = FooterBlockProps["columns"][number];
 type FooterLink = Column["links"][number];
 type FooterContact = Column["contacts"][number];
 
-const ImageUpload = imageUploadField.render;
 
 const LINK_PRESETS: Array<{ label: string; item: FooterLink }> = [
   { label: "Направления", item: { label: "Направления", href: "/#directions", external: false } },
@@ -240,10 +239,7 @@ export function FooterEditorPanel({
         </div>
 
         <Field label="Изображение логотипа (необязательно)">
-          <ImageUpload
-            field={imageUploadField}
-            name="logoImageUrl"
-            id="logoImageUrl"
+          <ImageUploadInput
             value={logoImageValue}
             onChange={(value) => patch({ logoImageUrl: value })}
           />

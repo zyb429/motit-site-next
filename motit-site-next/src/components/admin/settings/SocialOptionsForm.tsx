@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Upload, X, AlertCircle } from "lucide-react";
+import { Plus, X, AlertCircle } from "lucide-react";
 import { updateSocialOptions } from "@/app/(admin)/admin/settings/actions";
+import { ImageUploadInput } from "@/components/puck/ImageUploadField";
 
 type Option = { label: string; value: string; icon?: string };
 
@@ -11,31 +12,6 @@ const inputCls =
   "px-3 py-2 rounded border border-(--border) bg-(--bg-primary) text-(--text-primary) text-sm";
 
 const RESERVED_VALUE = "__custom__";
-
-function extractUploadUrl(json: unknown): string | null {
-  if (!json || typeof json !== "object") return null;
-
-  const obj = json as Record<string, unknown>;
-
-  // [{ url }]
-  if (Array.isArray(json)) {
-    const first = json[0] as Record<string, unknown> | undefined;
-    if (first && typeof first.url === "string") return first.url;
-    return null;
-  }
-
-  // { data: [{ url }] }
-  const data = (obj.data as unknown) ?? null;
-  if (Array.isArray(data)) {
-    const first = data[0] as Record<string, unknown> | undefined;
-    if (first && typeof first.url === "string") return first.url;
-  }
-
-  // { url }
-  if (typeof obj.url === "string") return obj.url;
-
-  return null;
-}
 
 export function SocialOptionsForm({
   siteId,
@@ -49,36 +25,8 @@ export function SocialOptionsForm({
   const [newLabel, setNewLabel] = useState("");
   const [newValue, setNewValue] = useState("");
   const [newIcon, setNewIcon] = useState("");
-  const [uploading, setUploading] = useState<number | "new" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-
-  const uploadIcon = async (file: File, target: { idx: number } | "new") => {
-    setError(null);
-    setUploading(target === "new" ? "new" : target.idx);
-    try {
-      const fd = new FormData();
-      fd.append("files", file);
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      const url = extractUploadUrl(json);
-      if (!url) throw new Error("Сервер не вернул URL файла");
-
-      if (target === "new") {
-        setNewIcon(url);
-      } else {
-        setItems((prev) =>
-          prev.map((it, i) => (i === target.idx ? { ...it, icon: url } : it)),
-        );
-      }
-    } catch (e) {
-      console.error("[uploadIcon]", e);
-      setError(e instanceof Error ? e.message : "Не удалось загрузить иконку");
-    } finally {
-      setUploading(null);
-    }
-  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -142,7 +90,7 @@ export function SocialOptionsForm({
         <div className="space-y-3">
           {items.map((o, idx) => (
             <div key={idx} className="space-y-2">
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto_auto] gap-2 items-center">
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-center">
                 <input
                   value={o.label}
                   onChange={(e) =>
@@ -167,24 +115,6 @@ export function SocialOptionsForm({
                   placeholder="Ключ (например, dzen)"
                   className={`${inputCls} font-mono`}
                 />
-                <label className="inline-flex items-center gap-2 px-3 py-2 rounded border border-(--border) text-sm text-(--text-primary) cursor-pointer hover:border-(--accent)">
-                  <Upload size={14} />
-                  {uploading === idx
-                    ? "Загрузка…"
-                    : o.icon
-                      ? "Заменить"
-                      : "Иконка"}
-                  <input
-                    type="file"
-                    accept="image/svg+xml,image/png,image/webp"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void uploadIcon(f, { idx });
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
                 <button
                   type="button"
                   onClick={() =>
@@ -196,19 +126,22 @@ export function SocialOptionsForm({
                   <X size={14} />
                 </button>
               </div>
-              {o.icon && (
-                <div className="flex items-center gap-2 text-xs text-(--text-muted) pl-1">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={o.icon} alt="" className="h-6 w-6 object-contain" />
-                  <span className="font-mono break-all">{o.icon}</span>
-                </div>
-              )}
+              <ImageUploadInput
+                value={o.icon ?? ""}
+                onChange={(url) =>
+                  setItems((prev) =>
+                    prev.map((it, i) => (i === idx ? { ...it, icon: url } : it)),
+                  )
+                }
+                accept="image/svg+xml,image/png,image/webp"
+                placeholder="URL иконки"
+              />
             </div>
           ))}
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 pt-3 border-t border-(--border)">
+      <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr] gap-2 pt-3 border-t border-(--border)">
         <input
           value={newLabel}
           onChange={(e) => setNewLabel(e.target.value)}
@@ -221,33 +154,18 @@ export function SocialOptionsForm({
           placeholder="Новая сеть: ключ"
           className={`${inputCls} font-mono`}
         />
-        <label className="inline-flex items-center gap-2 px-3 py-2 rounded border border-(--border) text-sm text-(--text-primary) cursor-pointer hover:border-(--accent)">
-          <Upload size={14} />
-          {uploading === "new" ? "Загрузка…" : newIcon ? "Заменить" : "Иконка"}
-          <input
-            type="file"
-            accept="image/svg+xml,image/png,image/webp"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void uploadIcon(f, "new");
-              e.target.value = "";
-            }}
-          />
-        </label>
       </div>
 
-      {newIcon && (
-        <div className="flex items-center gap-2 text-xs text-(--text-muted)">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={newIcon} alt="" className="h-6 w-6 object-contain" />
-          <span className="font-mono break-all">{newIcon}</span>
-        </div>
-      )}
+      <ImageUploadInput
+        value={newIcon}
+        onChange={setNewIcon}
+        accept="image/svg+xml,image/png,image/webp"
+        placeholder="URL иконки новой сети"
+      />
 
       <button
         type="submit"
-        disabled={pending || uploading !== null}
+        disabled={pending}
         className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-(--accent) text-white text-sm font-medium hover:opacity-90 disabled:opacity-50"
       >
         <Plus size={14} />

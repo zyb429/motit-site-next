@@ -23,7 +23,16 @@ import type { ContactProps } from "@/components/sections/Contact";
 import QualityManagement, {
   type QualityManagementProps,
 } from "@/components/sections/QualityManagement";
+import Testimonials, {
+  type TestimonialsProps,
+} from "@/components/sections/Testimonials";
 import { partnerLogoField } from "@/components/puck/PartnerLogoField";
+import { imageUploadField } from "@/components/puck/ImageUploadField";
+import {
+  clientPickerField,
+  resolveTestimonialsData,
+  testimonialFileField,
+} from "@/components/puck/TestimonialFields";
 import { dateField } from "@/components/puck/DateField";
 import {
   certificateFileField,
@@ -42,6 +51,7 @@ type HomeConfig = {
   FAQ: FAQProps;
   Contact: ContactProps;
   QualityManagement: QualityManagementProps;
+  Testimonials: TestimonialsProps;
 };
 
 export function createHomeConfig(): Config<HomeConfig> {
@@ -738,6 +748,73 @@ export function createHomeConfig(): Config<HomeConfig> {
           ],
         },
         render: (props) => <QualityManagement {...props} />,
+      },
+      Testimonials: {
+        fields: {
+          label: { type: "text", label: "Метка" },
+          title: { type: "text", label: "Заголовок" },
+          subtitle: { type: "textarea", label: "Подзаголовок" },
+          items: {
+            type: "array",
+            label: "Отзывы",
+            arrayFields: {
+              clientUuid: clientPickerField,
+              name: { type: "text", label: "Имя клиента" },
+              avatar: imageUploadField,
+              company: { type: "text", label: "Компания" },
+              companyUrl: { type: "text", label: "Сайт компании (URL)" },
+              text: { type: "textarea", label: "Текст отзыва" },
+              file: testimonialFileField,
+            },
+            defaultItemProps: {
+              clientUuid: "",
+              name: "",
+              avatar: "",
+              company: "",
+              companyUrl: "",
+              text: "",
+              file: "",
+            },
+            getItemSummary: (item) => item.name || "Отзыв",
+          },
+        },
+        defaultProps: {
+          label: "Отзывы",
+          title: "Что говорят клиенты",
+          subtitle: "Отзывы заказчиков о работе с нашей командой",
+          items: [
+            {
+              clientUuid: "",
+              name: "Иван Петров",
+              avatar: "",
+              company: "Пример компании",
+              companyUrl: "",
+              text: "Текст отзыва клиента. Замените на реальный отзыв в редакторе.",
+              file: "",
+            },
+            {
+              clientUuid: "",
+              name: "Анна Смирнова",
+              avatar: "",
+              company: "Пример компании 2",
+              companyUrl: "",
+              text: "Текст отзыва клиента. Замените на реальный отзыв в редакторе.",
+              file: "",
+            },
+            {
+              clientUuid: "",
+              name: "Олег Кравчук",
+              avatar: "",
+              company: "",
+              companyUrl: "",
+              text: "Текст отзыва клиента. Замените на реальный отзыв в редакторе.",
+              file: "",
+            },
+          ],
+        },
+        resolveData: (data, { changed }) =>
+          resolveTestimonialsData(data, changed),
+        render: (props) => <Testimonials {...props} />,
       },
     },
   };

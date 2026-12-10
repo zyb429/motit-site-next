@@ -20,6 +20,7 @@ export default async function SiteLayout({
   const puckProps = header?.content?.[0]?.props ?? {};
 
   const headerProps = {
+    ...puckProps,
     logoText: puckProps.logoText || settings.siteName,
     logoHref: puckProps.logoHref || "/",
     logoLightUrl: puckProps.logoLightUrl || settings.logoLightUrl || undefined,

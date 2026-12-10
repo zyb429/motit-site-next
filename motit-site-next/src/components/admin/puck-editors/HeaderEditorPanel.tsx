@@ -5,7 +5,7 @@
 
 import { Image as ImageIcon, Menu, MousePointerClick, ExternalLink, Palette } from "lucide-react";
 import type { HeaderBlockProps } from "@/components/puck/HeaderBlock";
-import { imageUploadField } from "@/components/puck/ImageUploadField";
+import { ImageUploadInput } from "@/components/puck/ImageUploadField";
 import {
   AddButton,
   CountBadge,
@@ -24,8 +24,6 @@ import {
 } from "./editor-ui";
 
 type NavItem = HeaderBlockProps["nav"][number];
-
-const ImageUpload = imageUploadField.render;
 
 const NAV_PRESETS: Array<{ label: string; item: NavItem }> = [
   { label: "Направления", item: { label: "Направления", href: "/#directions", external: false } },
@@ -179,10 +177,7 @@ export function HeaderEditorPanel() {
         <div className="grid grid-cols-2 gap-2">
           <Field label="Для светлой темы">
             <div className="rounded-lg border border-(--puck-color-border) bg-white p-2">
-              <ImageUpload
-                field={imageUploadField}
-                name="logoLightUrl"
-                id="logoLightUrl"
+              <ImageUploadInput
                 value={props.logoLightUrl ?? null}
                 onChange={(value) => patch({ logoLightUrl: value })}
               />
@@ -191,10 +186,7 @@ export function HeaderEditorPanel() {
 
           <Field label="Для тёмной темы">
             <div className="rounded-lg border border-(--puck-color-border) bg-[#0a1920] p-2">
-              <ImageUpload
-                field={imageUploadField}
-                name="logoDarkUrl"
-                id="logoDarkUrl"
+              <ImageUploadInput
                 value={props.logoDarkUrl ?? null}
                 onChange={(value) => patch({ logoDarkUrl: value })}
               />

@@ -21,11 +21,13 @@ import {
   LayoutTemplate,
   PanelBottom,
   Blocks,
+  History,
 } from "lucide-react";
 import { createPuckConfig } from "@/lib/puck/config";
 import type { SocialOption } from "@/lib/social-options";
 import { HeaderEditorPanel } from "@/components/admin/puck-editors/HeaderEditorPanel";
 import { FooterEditorPanel } from "@/components/admin/puck-editors/FooterEditorPanel";
+import { PuckVersionsModal } from "@/components/admin/PuckVersionsModal";
 
 const usePuck = createUsePuck();
 
@@ -290,6 +292,7 @@ function InnerPuckShell({
     stableStringify(initialData),
   );
   const [justSaved, setJustSaved] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
   const [leftWidth, setLeftWidth] = useState<number>(() => {
     if (typeof window === "undefined") return 256;
@@ -520,6 +523,21 @@ function InnerPuckShell({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsHistoryOpen(true)}
+            title="История версий"
+            className="p-2 rounded-md transition-colors hover:bg-(--puck-color-surface-subtle) text-(--puck-color-text)"
+          >
+            <History size={16} />
+          </button>
+          <PuckVersionsModal
+            storageKey={storageKey}
+            open={isHistoryOpen}
+            onClose={() => setIsHistoryOpen(false)}
+            onRollback={() => window.location.reload()}
+          />
+
           {isLayoutEditor && (
             <>
               <div className="flex items-center gap-1 mr-2 pr-3 border-r border-(--puck-color-border)">

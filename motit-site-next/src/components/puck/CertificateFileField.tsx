@@ -167,7 +167,7 @@ function FileInput({
   );
 }
 
-function makeFileField(
+export function makeFileField(
   label: string,
   folder: string,
 ): CustomField<CertificateFileValue> {

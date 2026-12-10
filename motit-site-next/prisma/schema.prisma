@@ -499,6 +499,9 @@ model users {
 
   global_settings_updated GlobalSettings[] @relation("GlobalSettingsUpdatedBy")
 
+  testimonial_clients testimonial_clients[]
+  puck_versions       PuckVersion[]          @relation("PuckVersionAuthor")
+
   activities Activity[] @relation("ActivityActor")
   announcements_created announcements[] @relation("AnnouncementCreatedBy")
 
@@ -941,4 +944,29 @@ model PostCollaborator {
   @@index([post_id], map: "idx_post_collaborators_post")
   @@index([user_id], map: "idx_post_collaborators_user")
   @@map("post_collaborators")
+}
+
+model testimonial_clients {
+  id               Int      @id @default(autoincrement()) @db.UnsignedInt
+  testimonial_key  String   @unique(map: "idx_testimonial_clients_key") @db.VarChar(64)
+  client_user_uuid String   @db.Char(36)
+  created_at       DateTime @default(now()) @db.DateTime(6)
+  updated_at       DateTime @updatedAt @db.DateTime(6)
+
+  user users @relation(fields: [client_user_uuid], references: [uuid], onDelete: Cascade, onUpdate: NoAction, map: "fk_testimonial_clients_user")
+
+  @@index([client_user_uuid], map: "idx_testimonial_clients_user")
+}
+
+model PuckVersion {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  puck_key      String   @db.VarChar(50)
+  data          Json
+  created_by_id Int?     @db.UnsignedInt
+  created_at    DateTime @default(now()) @db.Timestamp(0)
+
+  created_by users? @relation("PuckVersionAuthor", fields: [created_by_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_puck_versions_author")
+
+  @@index([puck_key, created_at], map: "idx_puck_versions_key_created")
+  @@index([created_by_id], map: "idx_puck_versions_author")
 }

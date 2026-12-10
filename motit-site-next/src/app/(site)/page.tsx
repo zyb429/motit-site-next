@@ -9,6 +9,10 @@ import {
   getContactAddresses,
 } from "@/lib/db/site-settings";
 import { prisma } from "@/lib/prisma";
+import {
+  applyTestimonialClients,
+  getTestimonialClients,
+} from "@/lib/db/testimonials";
 import { mergeSocialOptions } from "@/lib/social-options";
 import { SitePuckRenderer } from "@/components/site/SitePuckRenderer";
 
@@ -171,13 +175,17 @@ function injectContactData(
 }
 
 export default async function Home() {
-  const [data, settings, socialRow] = await Promise.all([
+  const [data, settings, socialRow, testimonialClients] = await Promise.all([
     getPuckDoc("puck_home"),
     getSiteSettings(),
     prisma.globalSettings.findUnique({ where: { key: "social_options" } }),
+    getTestimonialClients(),
   ]);
 
-  const patched = injectContactData(data as Data, settings);
+  const patched = applyTestimonialClients(
+    injectContactData(data as Data, settings),
+    testimonialClients,
+  );
   const socialOptions = mergeSocialOptions(socialRow?.value);
 
   return (
