@@ -151,12 +151,14 @@ bun run ws                     # WS на :3001 (в отдельном терми
 Скрипты из `package.json`:
 
 ```json
-"dev": "next dev",
-"dev:webpack": "next dev --webpack",
-"dev:turbopack": "next dev --turbopack",
+"dev": "prisma generate && prisma migrate deploy && next dev",
+"dev:webpack": "prisma migrate deploy && next dev --webpack",
+"dev:turbopack": "prisma migrate deploy && next dev --turbopack",
 "dev:all": "concurrently -n ws,next -c blue,green \"bun run ws\" \"bun run dev\"",
 "ws": "npx tsx server.ts"
 ```
+
+> Dev-скрипты перед стартом применяют неприменённые миграции (`prisma migrate deploy`), поэтому после `pull` новый dev-сервер сразу подхватывает изменения схемы. Если БД недоступна, старт остановится на шаге миграций — это ожидаемо.
 
 Или одной командой (нужен установленный **Bun**):
 
@@ -331,9 +333,9 @@ HEALTH_DETAILS="0"
 
 | npm | Bun | Что делает |
 | --- | --- | --- |
-| `npm run dev` | `bun run dev` | Dev-сервер (Turbopack) |
-| `npm run dev:webpack` | `bun run dev:webpack` | Dev-сервер (Webpack, для Docker) |
-| `npm run dev:turbopack` | `bun run dev:turbopack` | Dev-сервер (Turbopack, явно) |
+| `npm run dev` | `bun run dev` | Dev-сервер (Turbopack) + миграции |
+| `npm run dev:webpack` | `bun run dev:webpack` | Dev-сервер (Webpack, для Docker) + миграции |
+| `npm run dev:turbopack` | `bun run dev:turbopack` | Dev-сервер (Turbopack, явно) + миграции |
 | `npm run dev:all` | `bun run dev:all` | Next.js + WS одновременно (`concurrently`, внутри — `bun run ws` + `bun run dev`; нужен Bun) |
 | `npm run build` | `bun run build` | Production-сборка (`prisma generate && next build` — Turbopack в Next 16) |
 | `npm run build:turbopack` | `bun run build:turbopack` | Production-сборка, явно Turbopack |
@@ -343,6 +345,7 @@ HEALTH_DETAILS="0"
 | `npm run db:studio` | `bun run db:studio` | Prisma Studio |
 | `npm run db:pull` | `bun run db:pull` | Интроспекция схемы |
 | `npm run db:generate` | `bun run db:generate` | Генерация Prisma Client |
+| `npm run db:deploy` | `bun run db:deploy` | Применить миграции (`prisma migrate deploy`) |
 | `npm run db:push` | `bun run db:push` | Применить схему к БД |
 | `npm run db:migrate` | `bun run db:migrate` | Prisma migrate dev |
 | `npm run db:seed` | `bun run db:seed` | Сиды (справочники + admin) |
@@ -584,6 +587,7 @@ Healthcheck — `mysqladmin ping -h 127.0.0.1 -uroot -proot_local_dev`, `interva
 5. **`bun.lock` и `package-lock.json` сосуществуют.** При добавлении пакета обновляйте **оба**, иначе `npm ci` (Docker/прод) или `bun install --frozen-lockfile` (локально) упадут:
    - через Bun: `bun add <pkg>` → `npm install --package-lock-only`
    - через npm: `npm install <pkg>` → `bun install`
+6. **`The table ... does not exist` / Prisma `P2021`** — локальная БД отстала от `prisma/migrations`. Обычно лечится перезапуском dev-сервера (миграции применяются автоматически), вручную — `bun run db:deploy` (или `npx prisma migrate deploy`). Если в `.env.local` переопределён `DATABASE_URL`, миграции под `npm` могут уйти в другую БД: Prisma CLI читает только `.env`, а Bun подхватывает и `.env.local`.
 
 ### Пароли в docker-compose.yml
 
