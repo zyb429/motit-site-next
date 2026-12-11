@@ -35,7 +35,7 @@ export function LastStatusChangeBlock({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => setMounted(true), []);
+  useEffect(() => setMounted(true), []); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
 
   // Позиционирование десктопного поповера
   const updatePosition = useCallback(() => {

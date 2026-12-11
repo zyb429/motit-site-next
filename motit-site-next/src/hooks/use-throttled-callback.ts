@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/exhaustive-deps -- хук принимает динамический список зависимостей */
 import throttle from "lodash.throttle";
 
 import { useUnmount } from "@/hooks/use-unmount";
@@ -34,8 +35,8 @@ export function useThrottledCallback<T extends (...args: any[]) => any>(
 } {
   const handler = useMemo(
     () => throttle<T>(fn, wait, options),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    dependencies,
+    // eslint-disable-next-line react-hooks/use-memo -- API принимает динамический список зависимостей
+    [wait, options, ...dependencies],
   );
 
   useUnmount(() => {

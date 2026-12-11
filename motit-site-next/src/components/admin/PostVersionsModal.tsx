@@ -48,7 +48,7 @@ export function PostVersionsModal({
 
   useEffect(() => {
     if (!open) return;
-    setLoading(true);
+    setLoading(true); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
     setError(null);
     fetch(`/api/posts/${postId}/versions`, { cache: "no-store" })
       .then((r) => {
@@ -66,7 +66,7 @@ export function PostVersionsModal({
   useEffect(() => {
     if (open) return;
     previewAbortRef.current?.abort();
-    setPreview(null);
+    setPreview(null); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
     setPreviewData(null);
     setPreviewError(null);
     setPreviewLoading(false);

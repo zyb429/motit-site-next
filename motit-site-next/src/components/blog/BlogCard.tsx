@@ -314,7 +314,7 @@ export function BlogCard({
     }
   };
 
-  const AuthorsBlock = () => {
+  const renderAuthors = () => {
     if (!authors.length) return null;
 
     const authorLabel =
@@ -364,7 +364,7 @@ export function BlogCard({
     );
   };
 
-  const CategoriesBlock = () => {
+  const renderCategories = () => {
     if (!sortedCategories.length) {
       return (
         <span className="inline-flex items-center rounded-full border border-(--border) bg-(--bg-secondary) px-2 py-0.5 text-[11px] font-medium text-(--text-muted)">
@@ -395,7 +395,7 @@ export function BlogCard({
     );
   };
 
-  const FeaturedImage = () => (
+  const renderFeaturedImage = () => (
     <div className="relative h-full w-full overflow-hidden bg-(--bg-primary)">
       {post.featuredImage?.url ? (
         <Image
@@ -423,9 +423,9 @@ export function BlogCard({
     </div>
   );
 
-  const CardFooter = () => (
+  const renderCardFooter = () => (
     <div className="mt-auto flex min-w-0 items-center justify-between gap-2 border-t border-(--border) pt-3">
-      <AuthorsBlock />
+      {renderAuthors()}
 
       <div className="flex shrink-0 items-center gap-2 text-[11px] text-(--text-muted)">
         <span className="flex items-center gap-1 whitespace-nowrap">
@@ -443,7 +443,7 @@ export function BlogCard({
     </div>
   );
 
-  const ReadMore = () => (
+  const renderReadMore = () => (
     <div className="mt-3 flex items-center justify-between gap-2">
       <span className="text-xs font-medium text-(--accent) transition-all duration-200 group-hover:translate-x-0.5">
         Читать далее
@@ -472,7 +472,7 @@ export function BlogCard({
         >
           {/* Изображение */}
           <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-(--bg-secondary) md:aspect-auto md:min-h-[220px] md:w-[280px]">
-            <FeaturedImage />
+            {renderFeaturedImage()}
 
             <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/25 via-transparent to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-100" />
 
@@ -528,7 +528,7 @@ export function BlogCard({
             <div className="mt-auto pt-5">
               <div className="flex min-w-0 items-center justify-between gap-3 border-t border-(--border) pt-4">
                 <div className="min-w-0 flex-1 overflow-hidden">
-                  <AuthorsBlock />
+                  {renderAuthors()}
                 </div>
 
                 <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-(--text-muted)">
@@ -578,7 +578,7 @@ export function BlogCard({
         >
           {/* Обложка */}
           <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-(--bg-secondary)">
-            <FeaturedImage />
+            {renderFeaturedImage()}
 
             <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/30 via-transparent to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-100" />
 
@@ -634,7 +634,7 @@ export function BlogCard({
             <div className="mt-auto pt-5">
               <div className="flex min-w-0 items-center justify-between gap-3 border-t border-(--border) pt-4">
                 <div className="min-w-0 flex-1 overflow-hidden">
-                  <AuthorsBlock />
+                  {renderAuthors()}
                 </div>
 
                 <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-(--text-muted)">
@@ -683,7 +683,7 @@ export function BlogCard({
       >
         {/* Обложка */}
         <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-(--bg-secondary)">
-          <FeaturedImage />
+          {renderFeaturedImage()}
 
           <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/30 via-transparent to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-100" />
 
@@ -703,7 +703,7 @@ export function BlogCard({
         <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
           {/* Категории */}
           <div className="mb-3 flex min-h-6 flex-wrap items-center gap-1.5">
-            <CategoriesBlock />
+            {renderCategories()}
           </div>
 
           {/* Заголовок */}
@@ -718,8 +718,8 @@ export function BlogCard({
 
           {/* Нижняя часть */}
           <div className="mt-auto pt-4">
-            <CardFooter />
-            <ReadMore />
+            {renderCardFooter()}
+            {renderReadMore()}
           </div>
         </div>
       </article>

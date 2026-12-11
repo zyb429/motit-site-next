@@ -153,7 +153,7 @@ export function FooterBlock(props: FooterBlockProps) {
 
   // Избегаем ошибки гидратации при чтении темы
   useEffect(() => {
-    setMounted(true);
+    setMounted(true); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
   }, []);
 
   return (

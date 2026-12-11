@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -14,7 +15,6 @@ import {
   Trash2,
   UserCog,
   MessageSquare,
-  Clock,
 } from "lucide-react";
 import {
   dayKey,
@@ -194,6 +194,7 @@ export function ActivityHistoryClient({
   initialAction = "",
   initialPage = 1,
 }: ActivityHistoryClientProps = {}) {
+  const router = useRouter();
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [page, setPage] = useState(Math.max(1, initialPage));
   const [totalPages, setTotalPages] = useState(1);
@@ -233,12 +234,12 @@ export function ActivityHistoryClient({
         });
 
         if (response.status === 401) {
-          window.location.href = "/login?from=/admin/activity";
+          router.push("/login?from=/admin/activity");
           return;
         }
 
         if (response.status === 403) {
-          window.location.href = "/admin";
+          router.push("/admin");
           return;
         }
 
@@ -279,8 +280,7 @@ export function ActivityHistoryClient({
     load();
 
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, targetType, action, dateFrom, dateTo]);
+  }, [page, targetType, action, dateFrom, dateTo, router]);
 
   const hasFilters = useMemo(
     () => Boolean(targetType || action || dateFrom || dateTo),
@@ -557,28 +557,6 @@ export function ActivityHistoryClient({
         </div>
       </main>
     </div>
-  );
-}
-
-/* ---------- Иконка-заглушка ---------- */
-
-function FileTextIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <polyline points="14 2 14 8 20 8" />
-      <line x1="8" y1="13" x2="16" y2="13" />
-      <line x1="8" y1="17" x2="13" y2="17" />
-    </svg>
   );
 }
 

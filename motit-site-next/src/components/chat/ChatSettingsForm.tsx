@@ -1,7 +1,7 @@
 // src/components/chat/ChatSettingsForm.tsx
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bell,
@@ -113,7 +113,7 @@ export function ChatSettingsForm({
 
   // Синхронизация mute/pin с родительским RSC при возврате на страницу
   useEffect(() => {
-    setMuted(isMuted);
+    setMuted(isMuted); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
     setPinned(isPinned);
   }, [isMuted, isPinned]);
 

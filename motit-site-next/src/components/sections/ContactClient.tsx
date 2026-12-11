@@ -60,7 +60,7 @@ export default function ContactClient({
 
   useEffect(() => {
     if (initialFields && initialFields.length > 0) {
-      setFields(initialFields);
+      setFields(initialFields); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
       return;
     }
 

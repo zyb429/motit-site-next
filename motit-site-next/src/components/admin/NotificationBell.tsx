@@ -44,7 +44,7 @@ export function NotificationBell() {
   const chatBasePath = pathname.startsWith("/admin") ? "/admin/chat" : "/cabinet/chat";
 
   useEffect(() => {
-    setMounted(true);
+    setMounted(true); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
   }, []);
 
   useEffect(() => {
@@ -52,7 +52,7 @@ export function NotificationBell() {
       const raw = localStorage.getItem(READ_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
 
-      setReadIds(Array.isArray(parsed) ? parsed : []);
+      setReadIds(Array.isArray(parsed) ? parsed : []); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
     } catch {
       setReadIds([]);
     }

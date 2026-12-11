@@ -31,7 +31,7 @@ const NAV_PRESETS: Array<{ label: string; item: NavItem }> = [
   { label: "Контакты", item: { label: "Контакты", href: "/#contact", external: false } },
   { label: "Блог", item: { label: "Блог", href: "/blog", external: false } },
   { label: "FAQ", item: { label: "FAQ", href: "/#faq", external: false } },
-  { label: "Поддержка (с иконкой)", item: { label: "Поддержка", href: "/support", external: false, icon: "headphones" } },
+  { label: "Поддержка (с иконкой)", item: { label: "Поддержка", href: "https://help.motit.by", external: true, icon: "headphones" } },
 ];
 
 const isExternalHref = (href: string) => /^https?:\/\//i.test(href);

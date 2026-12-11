@@ -246,11 +246,6 @@ export default async function AdminPage() {
                     unknown
                   >;
 
-                  const actorName =
-                    typeof activityMeta.actorName === "string"
-                      ? activityMeta.actorName
-                      : null;
-
                   const assigneeName =
                     typeof activityMeta.assigneeName === "string"
                       ? activityMeta.assigneeName

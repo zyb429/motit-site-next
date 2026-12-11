@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect -- vendored tiptap-ui: синхронизация состояния с редактором */
 "use client";
 
 import type { Editor } from "@tiptap/react";

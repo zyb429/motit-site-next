@@ -71,13 +71,10 @@ export function PrivacyEditorClient({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  const initialContentRef = useRef<JSONContent | null>(
-    isValidTiptapDoc(initialContent) ? initialContent : null,
-  );
+  const initialDoc = isValidTiptapDoc(initialContent) ? initialContent : null;
 
-  const [content, setContent] = useState<JSONContent | null>(
-    initialContentRef.current,
-  );
+  const [content, setContent] = useState<JSONContent | null>(initialDoc);
+  const [editorSeed, setEditorSeed] = useState<JSONContent | null>(initialDoc);
   const [mode, setMode] = useState<PrivacyMode>(initialMode);
   const [file, setFile] = useState<PrivacyFile | null>(initialFile);
   const [isUploading, setIsUploading] = useState(false);
@@ -151,7 +148,7 @@ export function PrivacyEditorClient({
   const handleModeChange = useCallback(
     (next: PrivacyMode) => {
       if (mode !== "file" && next === "file") {
-        initialContentRef.current = content;
+        setEditorSeed(content);
       }
       setMode(next);
     },
@@ -200,7 +197,7 @@ export function PrivacyEditorClient({
       file: PrivacyFile | null;
     }) => {
       setContent(next.content);
-      initialContentRef.current = next.content;
+      setEditorSeed(next.content);
       setMode(next.displayMode);
       setFile(next.file);
       setEditorKey((k) => k + 1);
@@ -415,7 +412,7 @@ export function PrivacyEditorClient({
             <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden rounded-xl border border-(--border) transition-colors focus-within:border-(--accent) bg-(--bg-primary)">
               <SimpleEditor
                 key={editorKey}
-                initialContent={initialContentRef.current}
+                initialContent={editorSeed}
                 onChange={(json) => setContent(json)}
                 editable={!isDisabled}
               />

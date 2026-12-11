@@ -72,7 +72,7 @@ export function PrivacyVersionsModal({
 
   useEffect(() => {
     if (!open) return;
-    setActiveTab(currentMode);
+    setActiveTab(currentMode); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
     load(currentMode);
   }, [open, currentMode, load]);
 

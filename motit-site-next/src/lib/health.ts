@@ -1,8 +1,7 @@
 // src/lib/health.ts
 import { prisma } from "@/lib/prisma";
 import { redis, pubsub } from "@/lib/redis";
-import { s3, S3_BUCKET, ensureBucket, describeS3Error } from "@/lib/s3";
-import { HeadBucketCommand } from "@aws-sdk/client-s3";
+import { ensureBucket, describeS3Error } from "@/lib/s3";
 
 export type CheckStatus = "ok" | "fail";
 export type CheckResult = {
@@ -37,7 +36,7 @@ export function withTimeout<T>(
 export async function checkDb(): Promise<CheckResult> {
   const start = Date.now();
   try {
-    await withTimeout((_signal) => prisma.$queryRaw`SELECT 1`, 2000, "db");
+    await withTimeout(() => prisma.$queryRaw`SELECT 1`, 2000, "db");
     return { status: "ok", latencyMs: Date.now() - start };
   } catch (e) {
     return {
@@ -51,7 +50,7 @@ export async function checkDb(): Promise<CheckResult> {
 export async function checkRedis(): Promise<CheckResult> {
   const start = Date.now();
   try {
-    await withTimeout((_signal) => redis.ping(), 1000, "redis");
+    await withTimeout(() => redis.ping(), 1000, "redis");
     return { status: "ok", latencyMs: Date.now() - start };
   } catch (e) {
     return {
@@ -67,7 +66,7 @@ export async function checkS3(): Promise<CheckResult> {
   try {
     // ensureBucket кеширует успех и делает HeadBucket только один раз
     // за всё время жизни процесса. Это сильно быстрее, чем HeadBucket на каждый /api/health.
-    await withTimeout((_signal) => ensureBucket(), 2000, "s3");
+    await withTimeout(() => ensureBucket(), 2000, "s3");
     return { status: "ok", latencyMs: Date.now() - start };
   } catch (e) {
     console.error("[health] s3 fail:", describeS3Error(e));

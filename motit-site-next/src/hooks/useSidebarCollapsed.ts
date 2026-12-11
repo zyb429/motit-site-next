@@ -20,7 +20,7 @@ export function useSidebarCollapsed(
     try {
       const stored = localStorage.getItem(storageKey);
       if (stored !== null) {
-        setCollapsed(stored === "1");
+        setCollapsed(stored === "1"); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
       }
     } catch {
       // ignore

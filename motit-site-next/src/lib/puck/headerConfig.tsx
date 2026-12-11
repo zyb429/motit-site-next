@@ -79,8 +79,8 @@ export function createHeaderConfig(): Config<HeaderConfig> {
             { label: "Блог", href: "/blog", external: false },
             {
               label: "Поддержка",
-              href: "/support",
-              external: false,
+              href: "https://help.motit.by",
+              external: true,
               icon: "headphones",
             },
           ],

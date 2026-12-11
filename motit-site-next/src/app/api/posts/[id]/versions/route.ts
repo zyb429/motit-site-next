@@ -31,8 +31,6 @@ export async function GET(
   const { id: rawId } = await params;
   const postId = await findPostId(rawId);
 
-  console.log("[versions] rawId =", rawId, "| postId =", postId);
-
   if (!postId) return new NextResponse("Post not found", { status: 404 });
 
   const versions = await prisma.postVersion.findMany({
@@ -47,8 +45,6 @@ export async function GET(
       },
     },
   });
-
-  console.log("[versions] found", versions.length, "for post_id =", postId);
 
   return NextResponse.json(versions);
 }

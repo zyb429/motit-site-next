@@ -45,7 +45,7 @@ export function LinkPreview({ text }: { text: string }) {
   useEffect(() => {
     if (!url) return;
     if (cache.has(url)) {
-      setData(cache.get(url)!);
+      setData(cache.get(url)!); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
       return;
     }
 

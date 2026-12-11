@@ -91,57 +91,95 @@ export async function POST(request: Request) {
       });
     }
 
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT) || 587,
-      secure: process.env.SMTP_SECURE === "true",
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-      tls: { rejectUnauthorized: false },
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 10000,
-      requireTLS: true,
-    });
+    // Сбой почты не должен ломать заявку: тикет уже сохранён в БД.
+    try {
+      const transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port: Number(process.env.SMTP_PORT) || 587,
+        secure: process.env.SMTP_SECURE === "true",
+        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+        tls: { rejectUnauthorized: false },
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 10000,
+        requireTLS: true,
+      });
 
-    await transporter.verify();
-
-    const htmlContent = buildHtml({
-      fields,
-      name: legacy.name,
-      email: legacy.email,
-      phone: legacy.phone,
-      message: legacy.message,
-      company_name: legacy.company_name,
-      job_title: legacy.job_title,
-      privacyAgreedAt,
-    });
-
-    const mailOptions = {
-      from: `"${process.env.SMTP_FROM_NAME || "Сайт"}" <${process.env.SMTP_FROM_EMAIL}>`,
-      to: process.env.CONTACT_EMAIL,
-      subject: `Новая заявка от ${legacy.name}`,
-      html: htmlContent,
-      text: buildText({ ...legacy, privacyAgreedAt, ticketUuid }),
-      replyTo: legacy.email,
-    };
-
-    const info = await transporter.sendMail(mailOptions);
-
-    console.log("✅ Письмо отправлено:", process.env.CONTACT_EMAIL);
-    console.log("📧 ID письма:", info.messageId);
-    if (ticketUuid) console.log("🎫 Тикет создан:", ticketUuid);
-
-    return NextResponse.json({
-      success: true,
-      messageId: info.messageId,
-      ticketUuid,
-      message: `Письмо отправлено на ${process.env.CONTACT_EMAIL}`,
-    });
+      await transporter.verify();
+      return await sendContactMail(transporter, {
+        fields,
+        legacy,
+        privacyAgreedAt,
+        ticketUuid,
+      });
+    } catch (mailError) {
+      const msg =
+        mailError instanceof Error ? mailError.message : "Неизвестная ошибка";
+      console.error("❌ Ошибка отправки письма (заявка сохранена):", msg);
+      return NextResponse.json({
+        success: true,
+        ticketUuid,
+        mailDelivered: false,
+        message: "Заявка сохранена, уведомление по почте временно недоступно",
+      });
+    }
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Неизвестная ошибка";
-    console.error("❌ Ошибка отправки письма:", msg);
+    console.error("❌ Ошибка обработки заявки:", msg);
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
+}
+
+async function sendContactMail(
+  transporter: ReturnType<typeof nodemailer.createTransport>,
+  d: {
+    fields: ContactFields;
+    legacy: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      message?: string;
+      company_name?: string;
+      job_title?: string;
+    };
+    privacyAgreedAt: string;
+    ticketUuid: string | null;
+  },
+) {
+  const { fields, legacy, privacyAgreedAt, ticketUuid } = d;
+
+  const htmlContent = buildHtml({
+    fields,
+    name: legacy.name,
+    email: legacy.email,
+    phone: legacy.phone,
+    message: legacy.message,
+    company_name: legacy.company_name,
+    job_title: legacy.job_title,
+    privacyAgreedAt,
+  });
+
+  const mailOptions = {
+    from: `"${process.env.SMTP_FROM_NAME || "Сайт"}" <${process.env.SMTP_FROM_EMAIL}>`,
+    to: process.env.CONTACT_EMAIL,
+    subject: `Новая заявка от ${legacy.name}`,
+    html: htmlContent,
+    text: buildText({ ...legacy, privacyAgreedAt, ticketUuid }),
+    replyTo: legacy.email,
+  };
+
+  const info = await transporter.sendMail(mailOptions);
+
+  console.log("✅ Письмо отправлено:", process.env.CONTACT_EMAIL);
+  console.log("📧 ID письма:", info.messageId);
+  if (ticketUuid) console.log("🎫 Тикет создан:", ticketUuid);
+
+  return NextResponse.json({
+    success: true,
+    messageId: info.messageId,
+    ticketUuid,
+    message: `Письмо отправлено на ${process.env.CONTACT_EMAIL}`,
+  });
 }
 
 /* ============================================================
@@ -294,7 +332,7 @@ function buildHtml(d: {
     <html><head><style>
       body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
       .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-      .header { background: #0a1920; color: #2dd4bf; padding: 20px; border-radius: 8px 8px 0 0; }
+      .header { background: #0a2540; color: #ffffff; padding: 20px; border-radius: 8px 8px 0 0; border-bottom: 3px solid #635bff; }
       .content { background: #f8fafc; padding: 20px; border-radius: 0 0 8px 8px; }
       .field { margin-bottom: 15px; }
       .label { font-weight: bold; color: #475569; }

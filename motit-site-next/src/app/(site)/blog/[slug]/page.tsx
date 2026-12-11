@@ -285,7 +285,6 @@ export default async function BlogPostPage({
   };
 
   const categories = post.categories;
-  const author = post.author;
 
   const rawContent = (post as { content?: unknown }).content ?? null;
   const htmlContent = renderTiptapContent(rawContent);

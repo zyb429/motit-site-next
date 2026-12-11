@@ -61,16 +61,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
 
       async authorize(credentials) {
-        console.log("[authorize] START, credentials =", {
-          identifier: credentials?.identifier,
-          hasPassword: !!credentials?.password,
-        });
-
         const identifier = String(credentials?.identifier ?? "").trim();
         const password = String(credentials?.password ?? "");
 
         if (!identifier || !password) {
-          console.log("[authorize] FAIL: empty identifier or password");
           return null;
         }
 
@@ -83,40 +77,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           },
         });
 
-        console.log("[authorize] user lookup:", {
-          found: !!user,
-          id: user?.id,
-          email: user?.email,
-          username: user?.username,
-          blocked: user?.blocked,
-          hasPassword: !!user?.password_hash,
-        });
-
         if (!user) {
-          console.log("[authorize] FAIL: user not found");
           throw new UserNotFoundError();
         }
         if (user.blocked) {
-          console.log("[authorize] FAIL: user blocked");
           throw new UserBlockedError();
         }
         if (!user.password_hash) {
-          console.log("[authorize] FAIL: user has no password hash");
           throw new InvalidPasswordError();
         }
 
         const ok = await bcrypt.compare(password, user.password_hash);
-        console.log("[authorize] bcrypt.compare:", ok);
 
         if (!ok) {
-          console.log("[authorize] FAIL: wrong password");
           throw new InvalidPasswordError();
         }
 
         const roleType = user.users_role_lnk?.[0]?.roles?.name ?? null;
         const role = parseRole(roleType);
-
-        console.log("[authorize] SUCCESS, role =", role);
 
         return {
           id: String(user.id),
@@ -171,8 +149,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         t.avatar_url = u.avatar_url;
         t.roleType = u.roleType;
         t.role = u.role;
-
-        console.log("[jwt] user set into token, token.id =", t.id);
       }
 
       return token;
@@ -192,7 +168,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       };
 
       if (!t.id) {
-        console.log("[session] no token.id → anonymous");
         return session;
       }
 
@@ -209,8 +184,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         role: t.role ?? null,
       } as typeof session.user;
 
-      console.log("[session] session.user.id =", t.id);
-
       return session;
     },
   },
@@ -219,10 +192,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   try {
     const session = await auth();
-    console.log(
-      "[getCurrentUser] session.user =",
-      session?.user ? { id: (session.user as { id?: number }).id } : null,
-    );
 
     const u = session?.user;
     if (!u || !u.id) return null;
@@ -235,11 +204,9 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     });
 
     if (!dbUser) {
-      console.log("[getCurrentUser] dbUser not found for id =", u.id);
       return null;
     }
     if (dbUser.blocked) {
-      console.log("[getCurrentUser] dbUser blocked");
       return null;
     }
 

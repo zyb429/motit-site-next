@@ -32,7 +32,7 @@ export default function ContactFieldsEditor() {
   >("loading");
   const [errorMsg, setErrorMsg] = useState("");
 
-  const { control, register, handleSubmit, reset, watch, formState } =
+  const { control, register, handleSubmit, reset, watch } =
     useForm<FormValues>({
       defaultValues: { fields: [] },
     });

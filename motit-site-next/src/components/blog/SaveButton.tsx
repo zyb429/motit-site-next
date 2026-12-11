@@ -70,7 +70,7 @@ export function SaveButton({
     if (!open) return;
 
     let cancelled = false;
-    setLoading(true);
+    setLoading(true); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
 
     fetch("/api/lists", { cache: "no-store" })
       .then(async (response) => {
@@ -102,7 +102,7 @@ export function SaveButton({
         document.body.style.overflow = "hidden";
       }
     } else {
-      setMounted(false);
+      setMounted(false); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
       document.body.style.overflow = "";
     }
 

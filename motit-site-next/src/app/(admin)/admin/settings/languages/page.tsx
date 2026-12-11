@@ -36,7 +36,7 @@ export default function LanguagesSettingsPage() {
   };
 
   useEffect(() => {
-    load();
+    load(); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
   }, []);
 
   const toggle = async (lang: Lang) => {

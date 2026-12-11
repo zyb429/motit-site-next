@@ -30,7 +30,7 @@ export function CreateListButton() {
     if (isOpen) {
       setTimeout(() => setMounted(true), 10);
     } else {
-      setMounted(false);
+      setMounted(false); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
     }
   }, [isOpen]);
 

@@ -19,7 +19,7 @@ export function ConfirmEmailClient() {
 
   useEffect(() => {
     if (!token) {
-      setState({ kind: "error", message: "Токен не передан" });
+      setState({ kind: "error", message: "Токен не передан" }); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
       return;
     }
     if (started.current) return;

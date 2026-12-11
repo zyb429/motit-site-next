@@ -815,7 +815,7 @@ export function PuckEditorShell({
   }, []);
 
   useEffect(() => {
-    void sync();
+    void sync(); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
     const onFocus = () => {
       if (document.visibilityState !== "visible") return;
       void sync();

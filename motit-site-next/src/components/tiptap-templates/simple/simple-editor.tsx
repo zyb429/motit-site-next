@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect -- vendored tiptap-ui: синхронизация состояния с редактором */
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -240,10 +241,8 @@ const MainToolbarContent = ({
 };
 
 const MobileToolbarContent = ({
-  type,
   onBack,
 }: {
-  type: "highlighter";
   onBack: () => void;
 }) => (
   <>
@@ -300,7 +299,7 @@ export function SimpleEditor({
       if (stored === "light" || stored === "dark") {
         setEditorTheme(stored);
       }
-    } catch (e) {}
+    } catch {}
     setIsThemeInitialized(true);
   }, []);
 
@@ -310,7 +309,7 @@ export function SimpleEditor({
       const next: EditorTheme = prev === "dark" ? "light" : "dark";
       try {
         localStorage.setItem(THEME_STORAGE_KEY, next);
-      } catch (e) {}
+      } catch {}
       return next;
     });
     requestAnimationFrame(() => {
@@ -319,9 +318,7 @@ export function SimpleEditor({
   }, []);
 
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
-  const linkPopoverRef = useRef<ReturnType<
-    typeof useLinkPopoverFloating
-  > | null>(null);
+  const linkPopoverRef = useRef<{ open: () => void } | null>(null);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -427,7 +424,12 @@ export function SimpleEditor({
     },
   });
 
-  const linkPopover = useLinkPopoverFloating({ editor });
+  const {
+    isOpen: linkPopoverOpen,
+    open: openLinkPopover,
+    setFloatingRef: linkPopoverFloatingRef,
+    floatingStyles: linkPopoverStyles,
+  } = useLinkPopoverFloating({ editor });
 
   useEffect(() => {
     if (!editor) return;
@@ -473,8 +475,8 @@ export function SimpleEditor({
   }, [editor]);
 
   useEffect(() => {
-    linkPopoverRef.current = linkPopover;
-  }, [linkPopover]);
+    linkPopoverRef.current = { open: openLinkPopover };
+  }, [openLinkPopover]);
 
   useEffect(() => {
     if (editor) editor.setEditable(editable);
@@ -513,8 +515,8 @@ export function SimpleEditor({
 
   const handleLinkClick = useCallback(() => {
     setMobileView("main");
-    linkPopover.open();
-  }, [linkPopover]);
+    openLinkPopover();
+  }, [openLinkPopover]);
 
   const wrapperClassName = [
     "simple-editor-wrapper",
@@ -552,7 +554,6 @@ export function SimpleEditor({
             />
           ) : (
             <MobileToolbarContent
-              type="highlighter"
               onBack={() => setMobileView("main")}
             />
           )}
@@ -571,11 +572,11 @@ export function SimpleEditor({
             scrollIntoViewOptions={SEARCH_AND_REPLACE_SCROLL_OPTIONS}
           />
 
-          {linkPopover.isOpen && (
+          {linkPopoverOpen && (
             <div
-              ref={linkPopover.setFloatingRef}
+              ref={linkPopoverFloatingRef}
               className={isEditorDark ? "dark" : "light"}
-              style={{ ...linkPopover.floatingStyles, zIndex: 50 }}
+              style={{ ...linkPopoverStyles, zIndex: 50 }}
             >
               <LinkContent editor={editor} />
             </div>

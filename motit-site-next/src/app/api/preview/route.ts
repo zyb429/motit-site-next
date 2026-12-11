@@ -11,15 +11,6 @@ export const GET = async (request: Request) => {
   const locale = searchParams.get("locale");
   const status = searchParams.get("status");
 
-  console.log("🔍 ===== PREVIEW REQUEST =====");
-  console.log("🔍 Secret from URL:", secret);
-  console.log("🔍 Expected secret:", process.env.PREVIEW_SECRET);
-  console.log("🔍 Secret match:", secret === process.env.PREVIEW_SECRET);
-  console.log("🔍 Slug:", slug);
-  console.log("🔍 UID:", uid);
-  console.log("🔍 Status:", status);
-  console.log("🔍 ===========================");
-
   // ✅ Проверяем, что секрет существует
   if (!process.env.PREVIEW_SECRET) {
     console.error("❌ PREVIEW_SECRET is not defined in .env.local");
@@ -28,11 +19,8 @@ export const GET = async (request: Request) => {
 
   // Проверка секрета
   if (secret !== process.env.PREVIEW_SECRET) {
-    console.error("❌ Invalid token!");
     return new Response("Invalid token", { status: 401 });
   }
-
-  console.log("✅ Token valid!");
 
   // Определяем тип контента
   const contentType = uid?.split(".").pop();
@@ -41,10 +29,8 @@ export const GET = async (request: Request) => {
   const draft = await draftMode();
   if (status === "draft") {
     draft.enable();
-    console.log("✅ Draft mode enabled");
   } else {
     draft.disable();
-    console.log("✅ Draft mode disabled");
   }
 
   // Определяем путь для перенаправления
@@ -61,6 +47,5 @@ export const GET = async (request: Request) => {
     redirectPath = `/${locale}${redirectPath}`;
   }
 
-  console.log("🔍 Redirecting to:", redirectPath);
   redirect(redirectPath);
 };

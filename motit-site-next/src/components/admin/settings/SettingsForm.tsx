@@ -226,7 +226,7 @@ function ScheduleWidget({
   );
 
   useEffect(() => {
-    setDays(parseSchedule(defaultValue || ""));
+    setDays(parseSchedule(defaultValue || "")); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
   }, [defaultValue]);
 
   const toggleDay = (day: string, checked: boolean) => {
@@ -355,6 +355,18 @@ const SOCIAL_OPTIONS = [
   { label: "Поддержка", value: "support" },
 ] as const;
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function getString(value: unknown, key: string): string {
+  const record = asRecord(value);
+  const field = record?.[key];
+  return typeof field === "string" ? field : "";
+}
+
 function parseSocial(raw: unknown): SocialItem[] {
   if (!raw) return [];
 
@@ -365,18 +377,11 @@ function parseSocial(raw: unknown): SocialItem[] {
   }
 
   if (Array.isArray(raw)) {
-    return raw
-      .filter(
-        (o) =>
-          o &&
-          typeof o === "object" &&
-          typeof (o as any).name === "string" &&
-          typeof (o as any).href === "string",
-      )
-      .map((o) => ({
-        name: (o as any).name as string,
-        href: (o as any).href as string,
-      }));
+    return raw.flatMap((o) => {
+      const name = getString(o, "name");
+      const href = getString(o, "href");
+      return name && href ? [{ name, href }] : [];
+    });
   }
 
   return [];
@@ -403,7 +408,7 @@ function SocialWidget({
   );
 
   useEffect(() => {
-    setItems(parseSocial(defaultValue));
+    setItems(parseSocial(defaultValue)); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
   }, [defaultValue]);
 
   const datalistId = `social-options-${name}`;
@@ -493,18 +498,10 @@ type PhoneItem = { phone: string; comment: string };
 
 function parsePhones(raw: unknown): PhoneItem[] {
   if (!Array.isArray(raw)) return [];
-  return raw
-    .filter(
-      (o) =>
-        o &&
-        typeof o === "object" &&
-        typeof (o as any).phone === "string" &&
-        (o as any).phone.trim(),
-    )
-    .map((o) => ({
-      phone: (o as any).phone.trim(),
-      comment: typeof (o as any).comment === "string" ? (o as any).comment : "",
-    }));
+  return raw.flatMap((o) => {
+    const phone = getString(o, "phone").trim();
+    return phone ? [{ phone, comment: getString(o, "comment") }] : [];
+  });
 }
 
 function PhonesWidget({
@@ -519,7 +516,7 @@ function PhonesWidget({
   );
 
   useEffect(() => {
-    setItems(parsePhones(defaultValue));
+    setItems(parsePhones(defaultValue)); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
   }, [defaultValue]);
 
   const addItem = () =>
@@ -607,18 +604,10 @@ type EmailItem = { email: string; comment: string };
 
 function parseEmails(raw: unknown): EmailItem[] {
   if (!Array.isArray(raw)) return [];
-  return raw
-    .filter(
-      (o) =>
-        o &&
-        typeof o === "object" &&
-        typeof (o as any).email === "string" &&
-        (o as any).email.trim(),
-    )
-    .map((o) => ({
-      email: (o as any).email.trim(),
-      comment: typeof (o as any).comment === "string" ? (o as any).comment : "",
-    }));
+  return raw.flatMap((o) => {
+    const email = getString(o, "email").trim();
+    return email ? [{ email, comment: getString(o, "comment") }] : [];
+  });
 }
 
 function EmailsWidget({
@@ -633,7 +622,7 @@ function EmailsWidget({
   );
 
   useEffect(() => {
-    setItems(parseEmails(defaultValue));
+    setItems(parseEmails(defaultValue)); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
   }, [defaultValue]);
 
   const addItem = () =>
@@ -721,18 +710,10 @@ type AddressItem = { address: string; comment: string };
 
 function parseAddresses(raw: unknown): AddressItem[] {
   if (!Array.isArray(raw)) return [];
-  return raw
-    .filter(
-      (o) =>
-        o &&
-        typeof o === "object" &&
-        typeof (o as any).address === "string" &&
-        (o as any).address.trim(),
-    )
-    .map((o) => ({
-      address: (o as any).address.trim(),
-      comment: typeof (o as any).comment === "string" ? (o as any).comment : "",
-    }));
+  return raw.flatMap((o) => {
+    const address = getString(o, "address").trim();
+    return address ? [{ address, comment: getString(o, "comment") }] : [];
+  });
 }
 
 function AddressesWidget({
@@ -747,7 +728,7 @@ function AddressesWidget({
   );
 
   useEffect(() => {
-    setItems(parseAddresses(defaultValue));
+    setItems(parseAddresses(defaultValue)); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
   }, [defaultValue]);
 
   const addItem = () =>
@@ -835,7 +816,7 @@ export function SettingsForm({
   fields,
   action,
 }: {
-  settings: any;
+  settings: Record<string, unknown>;
   fields: Field[];
   action: (prev: ActionState, fd: FormData) => Promise<ActionState>;
 }) {

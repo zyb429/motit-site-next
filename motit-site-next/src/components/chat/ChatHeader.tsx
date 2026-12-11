@@ -65,7 +65,6 @@ export function ChatHeader({
   onOpenAttachmentsAction,
   attachmentsOpen = false,
 }: ChatHeaderProps) {
-  console.log("[ChatHeader] chat.ticket =", chat.ticket, "kind =", chat.kind);
   const router = useRouter();
   const pathname = usePathname();
   const basePath = pathname.split("/").slice(0, -1).join("/");

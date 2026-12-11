@@ -83,10 +83,12 @@ export default function Hero({
     return () => ctx.revert();
   }, []);
 
-  const handleCtaClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    const el = document.getElementById("directions");
-    if (el) el.scrollIntoView({ behavior: "smooth" });
+  const handleCtaClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!ctaHref) return;
+    if (ctaHref.startsWith("#")) {
+      e.preventDefault();
+      document.querySelector(ctaHref)?.scrollIntoView({ behavior: "smooth" });
+    }
   };
 
   return (
@@ -125,9 +127,13 @@ export default function Hero({
         </p>
         <div className="hero-cta mt-10 flex flex-wrap gap-4">
           {ctaLabel && (
-            <button onClick={handleCtaClick} className="btn-primary">
+            <a
+              href={ctaHref || "#directions"}
+              onClick={handleCtaClick}
+              className="btn-primary"
+            >
               {ctaLabel}
-            </button>
+            </a>
           )}
           <a
             href="https://help.motit.by"

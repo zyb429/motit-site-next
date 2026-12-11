@@ -170,6 +170,7 @@ export function Tooltip({ children, ...props }: TooltipProviderProps) {
 export const TooltipTrigger = forwardRef<HTMLElement, TooltipTriggerProps>(
   function TooltipTrigger({ children, asChild = false, ...props }, propRef) {
     const context = useTooltipContext();
+    const { open, getReferenceProps } = context;
     const childrenRef = isValidElement(children)
       ? parseInt(version, 10) >= 19
         ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -181,12 +182,13 @@ export const TooltipTrigger = forwardRef<HTMLElement, TooltipTriggerProps>(
 
     if (asChild && isValidElement(children)) {
       const dataAttributes = {
-        "data-tooltip-state": context.open ? "open" : "closed",
+        "data-tooltip-state": open ? "open" : "closed",
       };
 
       return cloneElement(
         children,
-        context.getReferenceProps({
+        // eslint-disable-next-line react-hooks/refs -- getReferenceProps принимает ref, но не читает его во время рендера
+        getReferenceProps({
           ref,
           ...props,
           ...(typeof children.props === "object" ? children.props : {}),

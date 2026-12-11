@@ -1,6 +1,6 @@
 // src/app/(cabinet)/cabinet/tickets/[uuid]/page.tsx
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   MessageSquare,

@@ -46,7 +46,7 @@ export default async function NotificationsSettingsPage() {
             ]}
           />
           <p className="text-xs text-(--text-muted) mt-3">
-            Пример: ["info@motit.by", "sales@motit.by"]
+            Пример: {'["info@motit.by", "sales@motit.by"]'}
           </p>
         </div>
       </main>

@@ -39,18 +39,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const isIndex = robotsParts.includes("index");
   const isFollow = robotsParts.includes("follow");
 
-  // --- Диагностика favicon (временно) ---
-  console.log("[layout] id:", s?.id);
-  console.log("[layout] typeof faviconSvg:", typeof s?.faviconSvg);
-  console.log(
-    "[layout] faviconSvg first 80:",
-    JSON.stringify(s?.faviconSvg?.slice(0, 80)),
-  );
-  console.log("[layout] charCodeAt(0):", s?.faviconSvg?.charCodeAt(0));
-
   // Favicon: inline SVG (приоритет) → файл → /favicon.ico
   const svgDataUrl = toSvgDataUrl(s?.faviconSvg);
-  console.log("[layout] svgDataUrl:", svgDataUrl ? "OK" : "NULL");
 
   const fileIcon = s?.faviconUrl?.trim() || "/favicon.ico";
 

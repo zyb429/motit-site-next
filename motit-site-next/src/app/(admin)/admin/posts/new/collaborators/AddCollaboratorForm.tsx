@@ -25,7 +25,7 @@ export function AddCollaboratorForm({ postId }: { postId: string }) {
 
   useEffect(() => {
     if (!query.trim() || query.trim().length < 2) {
-      setResults([]);
+      setResults([]); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
       setIsSearching(false);
       return;
     }

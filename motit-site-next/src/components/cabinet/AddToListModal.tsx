@@ -2,8 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { X, Loader2, Check, Plus } from "lucide-react";
+import { X, Loader2, Check } from "lucide-react";
 
 interface List {
   id: number;
@@ -20,16 +19,14 @@ export function AddToListModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  const router = useRouter();
   const [lists, setLists] = useState<List[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
   // Загрузка списков пользователя
   useEffect(() => {
     if (!isOpen) return;
-    setLoading(true);
+    setLoading(true); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
     fetch("/api/lists", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : []))
       .then((data: List[]) => setLists(data))

@@ -114,19 +114,21 @@ export default function WhyChooseUs({
                   }}
                 >
                   <div className="px-5 md:px-6 pb-5 md:pb-6 flex flex-col md:flex-row gap-5">
-                    <div className="md:w-[38%]">
-                      <div className="relative w-full aspect-video">
-                        <Image
-                          src={item.image || "/images/placeholder.jpg"}
-                          alt={item.title}
-                          fill
-                          sizes="(max-width: 768px) 100vw, 38vw"
-                          className="object-cover rounded-xl"
-                          loading="lazy"
-                        />
+                    {item.image && (
+                      <div className="md:w-[38%]">
+                        <div className="relative w-full aspect-video">
+                          <Image
+                            src={item.image}
+                            alt={item.title}
+                            fill
+                            sizes="(max-width: 768px) 100vw, 38vw"
+                            className="object-cover rounded-xl"
+                            loading="lazy"
+                          />
+                        </div>
                       </div>
-                    </div>
-                    <div className="md:w-[62%]">
+                    )}
+                    <div className={item.image ? "md:w-[62%]" : "w-full"}>
                       <h5
                         className="font-semibold mb-2 text-(--accent)"
                         style={{ fontSize: "1.05rem" }}
