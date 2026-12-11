@@ -209,21 +209,11 @@ body {
   white-space: nowrap;
 }
 
-/* Стрелка как у Stripe: появляется и сдвигается при наведении */
-.btn-primary::after {
-  content: "→";
-  font-weight: 700;
-  transition: transform 0.2s ease-out;
-}
-
-.btn-primary:hover {
-  background-color: var(--accent-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px var(--accent-dim);
-}
-
-.btn-primary:hover::after {
-  transform: translateX(3px);
+/* Убираем стрелки из кнопок */
+.btn-primary::after,
+.btn-secondary::after {
+  content: none;
+  display: none;
 }
 
 .btn-secondary {
