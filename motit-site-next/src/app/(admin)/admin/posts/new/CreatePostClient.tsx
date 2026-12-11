@@ -623,7 +623,7 @@ export default memo(function CreatePostClient({
                 {...register("title")}
                 disabled={isDisabled}
                 placeholder="Заголовок поста..."
-                className="w-full rounded-xl border border-[#1b3a44] bg-[#0b1f26] px-3 py-2 text-lg font-bold text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-muted)]/50 focus:border-[var(--accent)] sm:px-6 sm:py-4 sm:text-2xl md:text-4xl"
+                className="w-full rounded-xl border border-[#1f3a32] bg-[#0a1210] px-3 py-2 text-lg font-bold text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-muted)]/50 focus:border-[var(--accent)] sm:px-6 sm:py-4 sm:text-2xl md:text-4xl"
               />
 
               {errors.title && (

@@ -864,7 +864,7 @@ export function SettingsForm({
         <ColorPicker
           key={`color-${val ?? ""}`}
           name={f.name}
-          defaultValue={val ?? "#6366f1"}
+          defaultValue={val ?? "#0b8f86"}
         />
       );
     }

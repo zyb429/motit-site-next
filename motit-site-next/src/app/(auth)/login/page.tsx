@@ -4,7 +4,7 @@ import { LoginForm } from "@/components/auth/LoginForm";
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#0a1920]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#060b09]" />}>
       <LoginForm />
     </Suspense>
   );

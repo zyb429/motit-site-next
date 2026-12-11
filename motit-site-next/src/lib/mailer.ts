@@ -24,7 +24,7 @@ export async function sendEmailChangeConfirmation(to: string, confirmUrl: string
         <h2>Смена email</h2>
         <p>Вы запросили смену email на этот адрес. Подтвердите действие:</p>
         <p><a href="${confirmUrl}"
-              style="display:inline-block;padding:10px 20px;background:#6366f1;color:#fff;border-radius:8px;text-decoration:none;">
+              style="display:inline-block;padding:10px 20px;background:#0b8f86;color:#fff;border-radius:8px;text-decoration:none;">
           Подтвердить email
         </a></p>
         <p style="color:#888;font-size:12px;">

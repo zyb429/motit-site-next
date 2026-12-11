@@ -18,11 +18,11 @@ export function StatsSidebar({ user }: { user: CurrentUser }) {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden lg:flex w-56 shrink-0 border-r border-[rgba(45,212,191,0.08)] bg-[#0f2832] flex-col">
+    <aside className="hidden lg:flex w-56 shrink-0 border-r border-[rgba(45,212,191,0.08)] bg-[#0e1815] flex-col">
       <div className="p-4 border-b border-[rgba(45,212,191,0.08)]">
         <Link
           href="/"
-          className="text-sm font-semibold text-[#e0f7fa] hover:text-[#2dd4bf]"
+          className="text-sm font-semibold text-[#f3fbf8] hover:text-[#2dd4bf]"
         >
           ← Motit
         </Link>
@@ -41,7 +41,7 @@ export function StatsSidebar({ user }: { user: CurrentUser }) {
               className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${
                 active
                   ? "bg-[#2dd4bf]/10 text-[#2dd4bf]"
-                  : "text-gray-400 hover:text-[#e0f7fa] hover:bg-[#2dd4bf]/5"
+                  : "text-gray-400 hover:text-[#f3fbf8] hover:bg-[#2dd4bf]/5"
               }`}
             >
               <Icon size={16} />

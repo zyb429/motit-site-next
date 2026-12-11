@@ -4,15 +4,15 @@ import { useState, useRef, useEffect } from "react";
 import { HexColorPicker } from "react-colorful";
 
 const PRESETS = [
-  "#6366f1",
+  "#0b8f86",
+  "#14b8a6",
   "#2dd4bf",
+  "#7dfff0",
+  "#22c55e",
+  "#34d399",
   "#f59e0b",
   "#ef4444",
-  "#ec4899",
-  "#8b5cf6",
-  "#06b6d4",
-  "#22c55e",
-  "#0a1920",
+  "#060b09",
   "#111827",
 ];
 
@@ -54,8 +54,8 @@ export function ColorPicker({
   name: string;
   defaultValue?: string;
 }) {
-  const initialHex = defaultValue ?? "#6366f1";
-  const initialRgba = hexToRgba(initialHex) ?? { r: 99, g: 102, b: 241, a: 1 };
+  const initialHex = defaultValue ?? "#0b8f86";
+  const initialRgba = hexToRgba(initialHex) ?? { r: 11, g: 143, b: 134, a: 1 };
 
   const [mode, setMode] = useState<"hex" | "rgba">("hex");
   const [color, setColor] = useState(initialHex);
@@ -92,7 +92,7 @@ export function ColorPicker({
   };
 
   const isValidHex = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(color);
-  const safeColor = isValidHex ? color : "#6366f1";
+  const safeColor = isValidHex ? color : "#0b8f86";
   const safeRgba = isValidHex ? rgba : initialRgba;
 
   // Значение для скрытого поля (HEX, если альфа = 1, иначе RGBA-строка)
@@ -147,7 +147,7 @@ export function ColorPicker({
               value={color}
               onChange={(e) => handleHexChange(e.target.value)}
               className="w-32 px-3 py-2 rounded-lg text-sm bg-(--bg-primary) text-(--text-primary) border border-(--border) focus:border-(--accent) outline-none font-mono"
-              placeholder="#6366f1"
+              placeholder="#0b8f86"
             />
             {!isValidHex && color && (
               <span className="text-xs text-red-400">Неверный HEX</span>
@@ -187,11 +187,11 @@ export function ColorPicker({
           </div>
         )}
 
-        {color !== (defaultValue ?? "#6366f1") && (
+        {color !== (defaultValue ?? "#0b8f86") && (
           <button
             type="button"
             onClick={() => {
-              handleHexChange(defaultValue ?? "#6366f1");
+              handleHexChange(defaultValue ?? "#0b8f86");
             }}
             className="text-xs text-(--text-muted) hover:text-(--text-primary)"
           >

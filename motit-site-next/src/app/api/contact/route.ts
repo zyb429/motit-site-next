@@ -332,7 +332,7 @@ function buildHtml(d: {
     <html><head><style>
       body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
       .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-      .header { background: #0a2540; color: #ffffff; padding: 20px; border-radius: 8px 8px 0 0; border-bottom: 3px solid #635bff; }
+      .header { background: #081410; color: #ffffff; padding: 20px; border-radius: 8px 8px 0 0; border-bottom: 3px solid #0b8f86; }
       .content { background: #f8fafc; padding: 20px; border-radius: 0 0 8px 8px; }
       .field { margin-bottom: 15px; }
       .label { font-weight: bold; color: #475569; }

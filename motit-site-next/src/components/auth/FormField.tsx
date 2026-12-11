@@ -18,7 +18,7 @@ export function FormField({ label, id, ...inputProps }: FormFieldProps) {
       <input
         id={id}
         {...inputProps}
-        className="w-full px-4 py-2.5 rounded-lg bg-[#0d2029] border border-[rgba(45,212,191,0.08)] text-[#e0f7fa] placeholder:text-gray-600 text-sm focus:border-[#2dd4bf] focus:outline-none transition-colors disabled:opacity-50"
+        className="w-full px-4 py-2.5 rounded-lg bg-[#0a1210] border border-[rgba(45,212,191,0.08)] text-[#f3fbf8] placeholder:text-gray-600 text-sm focus:border-[#2dd4bf] focus:outline-none transition-colors disabled:opacity-50"
       />
     </div>
   );

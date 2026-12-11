@@ -531,7 +531,7 @@ export function SimpleEditor({
     return (
       <div
         className="simple-editor-wrapper dark"
-        style={{ minHeight: "400px", backgroundColor: "#0b1f26" }}
+        style={{ minHeight: "400px", backgroundColor: "#0a1210" }}
       />
     );
   }

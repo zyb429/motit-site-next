@@ -80,10 +80,7 @@ export default function CallToAction({
               </div>
             )}
             <div className="cta-content">
-              <span
-                className="section-label gradient-text block mb-3"
-                style={{ opacity: 1 }}
-              >
+              <span className="section-label block mb-3" style={{ opacity: 1 }}>
                 {label}
               </span>
               <h2
@@ -93,7 +90,7 @@ export default function CallToAction({
                 {title}
               </h2>
               <p
-                className="text-base md:text-lg leading-relaxed mb-6 text-[#adbdcc]"
+                className="text-base md:text-lg leading-relaxed mb-6 text-white/70"
                 style={{ opacity: 1 }}
               >
                 {desc}
@@ -103,7 +100,7 @@ export default function CallToAction({
                   {listItems.map((item, i) => (
                     <li
                       key={i}
-                      className="flex items-center gap-2 text-sm md:text-base text-[#adbdcc]"
+                      className="flex items-center gap-2 text-sm md:text-base text-white/70"
                     >
                       <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-(--accent-hover)" />
                       {item.text}

@@ -53,12 +53,12 @@ export async function POST(request: NextRequest) {
       subject: "Сброс пароля — Motit",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-          <h2 style="color: #0a1920;">Сброс пароля</h2>
+          <h2 style="color: #060b09;">Сброс пароля</h2>
           <p>Вы запросили сброс пароля для аккаунта Motit.</p>
           <p>Перейдите по ссылке, чтобы установить новый пароль:</p>
           <p>
             <a href="${resetUrl}"
-               style="display:inline-block;padding:12px 24px;background:#2dd4bf;color:#0a1920;text-decoration:none;border-radius:8px;font-weight:bold;">
+               style="display:inline-block;padding:12px 24px;background:#2dd4bf;color:#060b09;text-decoration:none;border-radius:8px;font-weight:bold;">
               Сбросить пароль
             </a>
           </p>

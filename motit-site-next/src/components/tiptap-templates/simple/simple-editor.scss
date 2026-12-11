@@ -32,20 +32,20 @@
 
   /* Тёмная тема */
   &.dark {
-    --tt-theme-text: #e0f7fa;
-    --tt-bg-color: #0b1f26;
-    --tt-toolbar-bg-color: #0b1f26;
-    --tt-toolbar-border-color: #1b3a44;
+    --tt-theme-text: #f3fbf8;
+    --tt-bg-color: #0a1210;
+    --tt-toolbar-bg-color: #0a1210;
+    --tt-toolbar-border-color: #1f3a32;
 
     --tt-checkbox-border: #2dd4bf;
-    --tt-checkbox-bg: #123039;
+    --tt-checkbox-bg: #14231e;
     --tt-checkbox-checked-bg: #2dd4bf;
 
-    --tt-table-border: #2a5560;
-    --tt-table-header-bg: #123039;
-    --tt-table-header-color: #e0f7fa;
+    --tt-table-border: #2a4f46;
+    --tt-table-header-bg: #14231e;
+    --tt-table-header-color: #f3fbf8;
 
-    --tt-image-upload-text: #7fb3bd;
+    --tt-image-upload-text: #8aa79c;
   }
 }
 

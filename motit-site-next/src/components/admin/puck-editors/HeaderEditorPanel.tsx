@@ -185,7 +185,7 @@ export function HeaderEditorPanel() {
           </Field>
 
           <Field label="Для тёмной темы">
-            <div className="rounded-lg border border-(--puck-color-border) bg-[#0a1920] p-2">
+            <div className="rounded-lg border border-(--puck-color-border) bg-[#060b09] p-2">
               <ImageUploadInput
                 value={props.logoDarkUrl ?? null}
                 onChange={(value) => patch({ logoDarkUrl: value })}

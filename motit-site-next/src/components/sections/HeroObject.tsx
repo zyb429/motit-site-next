@@ -25,7 +25,7 @@ function supportsWebGL2(): boolean {
 
 /**
  * Анимированный 3D-объект для hero: иридицирующий тор-узел с орбитальными
- * цветными источниками света (палитра Stripe), кольцами и частицами.
+ * источниками света в фирменной черно-зеленой палитре, кольцами и частицами.
  * Рендерится в прозрачный canvas, пауза вне вьюпорта и в скрытой вкладке,
  * статичный кадр при prefers-reduced-motion.
  *
@@ -111,7 +111,7 @@ function initScene(host: HTMLDivElement): () => void {
   // Основной объект — иридицирующий тор-узел высокой детализации
   const knotGeo = new THREE.TorusKnotGeometry(2.1, 0.6, 420, 72);
   const knotMat = new THREE.MeshPhysicalMaterial({
-    color: 0x635bff,
+    color: 0x14b8a6,
     metalness: 0.75,
     roughness: 0.18,
     clearcoat: 1,
@@ -125,7 +125,7 @@ function initScene(host: HTMLDivElement): () => void {
 
   // Тонкие кольца вокруг
   const ringMat = new THREE.MeshBasicMaterial({
-    color: 0x635bff,
+    color: 0x2dd4bf,
     transparent: true,
     opacity: 0.3,
   });
@@ -142,7 +142,7 @@ function initScene(host: HTMLDivElement): () => void {
 
   // Металлические спутники на орбитах
   const satelliteGeo = new THREE.SphereGeometry(0.16, 32, 32);
-  const satellites = [0xff5a8a, 0x90e0ff, 0xffcb57, 0x7a73ff].map(
+  const satellites = [0x2dd4bf, 0x34d399, 0x7dfff0, 0x0b8f86].map(
     (color, i) => {
       const mat = new THREE.MeshPhysicalMaterial({
         color,
@@ -173,7 +173,7 @@ function initScene(host: HTMLDivElement): () => void {
     new THREE.BufferAttribute(positions, 3),
   );
   const particleMat = new THREE.PointsMaterial({
-    color: 0x7a73ff,
+    color: 0x5eead4,
     size: 0.06,
     transparent: true,
     opacity: 0.55,
@@ -181,16 +181,16 @@ function initScene(host: HTMLDivElement): () => void {
   const particles = new THREE.Points(particleGeo, particleMat);
   group.add(particles);
 
-  // Свет: базовый + три цветных орбитальных (палитра Stripe)
+  // Свет: базовый + три зеленых орбитальных источника (фирменная палитра)
   scene.add(new THREE.AmbientLight(0xffffff, 0.25));
   const key = new THREE.DirectionalLight(0xffffff, 1.1);
   key.position.set(4, 6, 8);
   scene.add(key);
 
   const orbitLights: Array<{ light: THREE.PointLight; phase: number }> = [
-    { light: new THREE.PointLight(0xff5a8a, 60, 30), phase: 0 },
-    { light: new THREE.PointLight(0x90e0ff, 60, 30), phase: (Math.PI * 2) / 3 },
-    { light: new THREE.PointLight(0xffcb57, 60, 30), phase: (Math.PI * 4) / 3 },
+    { light: new THREE.PointLight(0x14b8a6, 60, 30), phase: 0 },
+    { light: new THREE.PointLight(0x34d399, 60, 30), phase: (Math.PI * 2) / 3 },
+    { light: new THREE.PointLight(0x7dfff0, 60, 30), phase: (Math.PI * 4) / 3 },
   ];
   orbitLights.forEach(({ light }) => scene.add(light));
 

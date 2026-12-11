@@ -137,7 +137,7 @@ export function LoginForm() {
             disabled={loading}
             autoComplete="current-password"
             placeholder="••••••••"
-            inputClassName="w-full px-4 py-2.5 pr-10 rounded-lg bg-[#0d2029] border border-[rgba(45,212,191,0.08)] text-[#e0f7fa] placeholder:text-gray-600 text-sm focus:border-[#2dd4bf] focus:outline-none transition-colors disabled:opacity-50"
+            inputClassName="w-full px-4 py-2.5 pr-10 rounded-lg bg-[#0a1210] border border-[rgba(45,212,191,0.08)] text-[#f3fbf8] placeholder:text-gray-600 text-sm focus:border-[#2dd4bf] focus:outline-none transition-colors disabled:opacity-50"
             buttonClassName="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-gray-500 hover:text-[#2dd4bf] transition-colors disabled:opacity-50"
           />
         </div>
@@ -159,7 +159,7 @@ export function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2.5 bg-[#2dd4bf] text-[#0a1920] rounded-lg font-medium hover:bg-[#14b8a6] focus:ring-4 focus:ring-[#2dd4bf]/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="w-full py-2.5 bg-[#2dd4bf] text-[#060b09] rounded-lg font-medium hover:bg-[#14b8a6] focus:ring-4 focus:ring-[#2dd4bf]/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           {loading ? "Вход..." : "Войти"}
         </button>
