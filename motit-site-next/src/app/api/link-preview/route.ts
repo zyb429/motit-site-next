@@ -1,8 +1,57 @@
 // src/app/api/link-preview/route.ts
 export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
+import net from "node:net";
 
 export const runtime = "nodejs";
+
+function isPrivateIPv4(ip: string): boolean {
+  const parts = ip.split(".").map((p) => Number(p));
+  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
+    return true;
+  }
+
+  const [a, b] = parts;
+  return (
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    a === 0
+  );
+}
+
+function isPrivateIPv6(ip: string): boolean {
+  const normalized = ip.toLowerCase();
+  return (
+    normalized === "::1" ||
+    normalized === "::" ||
+    normalized.startsWith("fc") ||
+    normalized.startsWith("fd") ||
+    normalized.startsWith("fe80:")
+  );
+}
+
+function isDisallowedTarget(target: URL): boolean {
+  const hostname = target.hostname.toLowerCase();
+  if (!hostname) return true;
+
+  if (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname.endsWith(".local") ||
+    !hostname.includes(".")
+  ) {
+    return true;
+  }
+
+  const ipType = net.isIP(hostname);
+  if (ipType === 4) return isPrivateIPv4(hostname);
+  if (ipType === 6) return isPrivateIPv6(hostname);
+
+  return false;
+}
 
 export async function GET(req: NextRequest) {
   const url = req.nextUrl.searchParams.get("url");
@@ -14,6 +63,9 @@ export async function GET(req: NextRequest) {
     const target = new URL(url);
     if (!["http:", "https:"].includes(target.protocol)) {
       return NextResponse.json({ error: "invalid protocol" }, { status: 400 });
+    }
+    if (isDisallowedTarget(target)) {
+      return NextResponse.json({ error: "disallowed target" }, { status: 400 });
     }
 
     const res = await fetch(target.toString(), {
