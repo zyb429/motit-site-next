@@ -1,9 +1,28 @@
-// src/app/(admin)/admin/announcements/page.tsx
+
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+
+const AUDIENCE_LABELS: Record<string, string> = {
+  all: "Все пользователи",
+  admin: "Администраторы",
+  worker: "Сотрудники",
+  client: "Клиенты",
+  statistics: "Статистика",
+};
+
+function formatAudience(audience: string) {
+  if (audience === "all") {
+    return AUDIENCE_LABELS.all;
+  }
+
+  return audience
+    .split(",")
+    .map((item) => AUDIENCE_LABELS[item] ?? item)
+    .join(", ");
+}
 
 export default async function AnnouncementsPage() {
   const user = await getCurrentUser();
@@ -72,21 +91,19 @@ export default async function AnnouncementsPage() {
                     </p>
                   </div>
 
-                  <span className="shrink-0 rounded-full bg-(--accent-dim) px-3 py-1 text-xs text-(--accent)">
-                    {announcement.audience === "all"
-                      ? "Все"
-                      : announcement.audience}
+                  <span className="shrink-0 max-w-[50%] rounded-full bg-(--accent-dim) px-3 py-1 text-xs text-(--accent) text-right">
+                    {formatAudience(announcement.audience)}
                   </span>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between text-xs text-(--text-muted)">
-                  <span>
+                <div className="mt-3 flex items-center justify-between gap-3 text-xs text-(--text-muted)">
+                  <span className="min-w-0 truncate">
                     {announcement.created_by?.full_name ||
                       announcement.created_by?.username ||
                       "Система"}
                   </span>
 
-                  <span>
+                  <span className="shrink-0">
                     {new Date(announcement.created_at).toLocaleString("ru-RU")}
                   </span>
                 </div>
