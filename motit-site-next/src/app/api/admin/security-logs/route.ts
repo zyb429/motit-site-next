@@ -4,6 +4,42 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import type { Prisma } from "@generated/prisma";
 
+const CATEGORY_EVENTS = {
+  authentication: [
+    "login_success",
+    "login_failed",
+    "logout",
+  ],
+  passwords: [
+    "password_changed",
+    "password_changed_by_admin",
+    "password_reset",
+    "password_reset_requested",
+    "password_reset_failed",
+    "password_reset_completed",
+  ],
+  accounts: [
+    "user_created",
+    "user_deleted",
+    "user_blocked",
+    "user_unblocked",
+    "account_blocked",
+    "account_unblocked",
+  ],
+  access: [
+    "role_changed",
+    "access_denied",
+    "role_change_denied",
+    "user_block_denied",
+    "user_delete_denied",
+  ],
+  sessions: [
+    "session_revoked",
+  ],
+} as const;
+
+type SecurityLogCategory = keyof typeof CATEGORY_EVENTS;
+
 function parseDate(value: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
 
@@ -51,6 +87,7 @@ export async function GET(request: NextRequest) {
       100,
     );
 
+    const category = params.get("category") || undefined;
     const event = params.get("event") || undefined;
     const status = params.get("status") || undefined;
     const severity = params.get("severity") || undefined;
@@ -61,6 +98,24 @@ export async function GET(request: NextRequest) {
     const dateToValue = params.get("dateTo");
 
     const conditions: Prisma.SecurityLogWhereInput[] = [];
+
+    if (category) {
+      if (!(category in CATEGORY_EVENTS)) {
+        return NextResponse.json(
+          { error: "Неизвестная категория событий" },
+          { status: 400 },
+        );
+      }
+
+      const categoryEvents =
+        CATEGORY_EVENTS[category as SecurityLogCategory];
+
+      conditions.push({
+        event: {
+          in: [...categoryEvents],
+        },
+      });
+    }
 
     if (event) conditions.push({ event });
     if (status) conditions.push({ status });
