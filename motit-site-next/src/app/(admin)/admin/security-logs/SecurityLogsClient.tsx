@@ -475,11 +475,14 @@ export function SecurityLogsClient() {
   );
 }
 
+
 function SecurityLogRow({ item }: { item: SecurityLogItem }) {
   const Icon = EVENT_ICONS[item.event] ?? ShieldAlert;
   const meta = formatMeta(item.meta);
 
-  const actor = displayUser(item.actor);
+  const showActor = item.event !== "login_failed" && item.actor !== null;
+  const actor = showActor ? displayUser(item.actor) : null;
+
   const subject = item.subject
     ? displayUser(item.subject)
     : null;
@@ -516,9 +519,11 @@ function SecurityLogRow({ item }: { item: SecurityLogItem }) {
             </span>
           </div>
 
-          <p className="text-xs text-(--text-secondary) mt-1">
-            Инициатор: {actor}
-          </p>
+          {showActor && actor && (
+            <p className="text-xs text-(--text-secondary) mt-1">
+              Инициатор: {actor}
+            </p>
+          )}
 
           {subject && subject !== actor && (
             <p className="text-xs text-(--text-secondary)">
