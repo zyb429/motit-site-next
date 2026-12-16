@@ -288,7 +288,7 @@ export function TicketFilters({
               }
             }}
             placeholder="Поиск по тикетам…"
-            className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-(--bg-card) border border-(--border) text-(--text-primary) text-sm focus:border-(--accent) focus:ring-1 focus:ring-(--accent-dim) outline-none transition-all"
+            className="w-full pl-9 pr-9 py-2.5 bg-(--bg-card) border border-(--border) text-(--text-primary) text-sm focus:border-(--accent) focus:ring-1 focus:ring-(--accent-dim) outline-none transition-all"
           />
 
           {searchParams.get("search") && (

@@ -84,7 +84,7 @@ export default async function AdminTicketsPage({
           "created" | "updated" | "priority" | "deadline" | undefined,
         dir: params.dir as "asc" | "desc" | undefined,
         page,
-        pageSize: 20,
+        pageSize: 10,
       }),
     ]);
 
@@ -342,7 +342,12 @@ export default async function AdminTicketsPage({
         </ul>
       )}
 
-      <TicketPagination page={page} totalPages={totalPages} />
+      <TicketPagination
+        page={page}
+        totalPages={result.totalPages}
+        total={result.total}
+        pageSize={10}
+      />
     </div>
   );
 }
