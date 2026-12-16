@@ -1,4 +1,4 @@
-// src/app/(admin)/admin/page.tsx
+
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
@@ -15,12 +15,17 @@ import {
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { getRecentActivity } from "@/lib/db/activity";
+import {
+  buildAudienceConditions,
+  getAudiencesForRole,
+} from "@/lib/announcement-audience";
 
 async function getCounts() {
   const [posts, categories] = await Promise.all([
     prisma.posts.count(),
     prisma.categories.count(),
   ]);
+
   return { posts, categories };
 }
 
@@ -67,20 +72,22 @@ const ACTION_LABEL: Record<string, string> = {
 
 export default async function AdminPage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login?from=/admin");
+
+  if (!user) {
+    redirect("/login?from=/admin");
+  }
 
   const [{ posts, categories }, recentActivity] = await Promise.all([
     getCounts(),
     getRecentActivity(user, { take: 10 }),
   ]);
 
+  const roles = getAudiencesForRole(user.role);
+
   const announcements = await prisma.announcements.findMany({
     where: {
       is_active: true,
-      OR: [
-        { audience: "all" },
-        ...(user.role ? [{ audience: user.role }] : []),
-      ],
+      OR: buildAudienceConditions(roles),
     },
     include: {
       created_by: {
@@ -105,10 +112,12 @@ export default async function AdminPage() {
               <div className="w-10 h-10 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
                 <PenSquare className="w-5 h-5 text-(--accent)" />
               </div>
+
               <div className="min-w-0">
                 <h1 className="text-base sm:text-xl font-bold text-(--text-primary) truncate">
                   Админ панель
                 </h1>
+
                 <p className="text-xs sm:text-sm text-(--text-secondary) truncate">
                   Добро пожаловать, {user.full_name || user.username}!
                 </p>
@@ -139,6 +148,7 @@ export default async function AdminPage() {
                     {posts}
                   </p>
                 </div>
+
                 <div className="w-12 h-12 bg-(--accent-dim) rounded-lg flex items-center justify-center">
                   <FileText className="w-6 h-6 text-(--accent)" />
                 </div>
@@ -155,6 +165,7 @@ export default async function AdminPage() {
                     {categories}
                   </p>
                 </div>
+
                 <div className="w-12 h-12 bg-(--accent-dim) rounded-lg flex items-center justify-center">
                   <FolderTree className="w-6 h-6 text-(--accent)" />
                 </div>
@@ -166,6 +177,7 @@ export default async function AdminPage() {
             <h2 className="text-lg font-semibold text-(--text-primary) mb-4">
               Быстрые действия
             </h2>
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {[
                 {
@@ -202,6 +214,7 @@ export default async function AdminPage() {
                     <div className="w-12 h-12 bg-(--accent-dim) rounded-lg flex items-center justify-center group-hover:bg-(--accent)/20 transition-colors shrink-0">
                       <Icon className="w-6 h-6 text-(--accent)" />
                     </div>
+
                     <div className="min-w-0">
                       <h3 className="font-medium text-(--text-primary) truncate">
                         {title}
@@ -229,6 +242,7 @@ export default async function AdminPage() {
                 Вся активность
               </Link>
             </div>
+
             {recentActivity.length === 0 ? (
               <p className="text-center py-8 text-(--text-secondary) text-sm">
                 Пока нет событий
@@ -252,6 +266,7 @@ export default async function AdminPage() {
                       : null;
 
                   const actionLabel = ACTION_LABEL[a.action] ?? a.action;
+
                   const subject =
                     a.target_type === "ticket"
                       ? (a.ticket?.title ?? "заявку")
@@ -270,6 +285,7 @@ export default async function AdminPage() {
                     hour: "2-digit",
                     minute: "2-digit",
                   });
+
                   return (
                     <li key={a.uuid} className="py-3">
                       <Link
@@ -279,6 +295,7 @@ export default async function AdminPage() {
                         <div className="w-8 h-8 rounded-lg bg-(--accent-dim) flex items-center justify-center shrink-0">
                           <Icon className="w-4 h-4 text-(--accent)" />
                         </div>
+
                         <div className="min-w-0 flex-1">
                           <p className="text-sm text-(--text-primary) truncate">
                             <span className="font-medium">{actor}</span>{" "}
@@ -287,6 +304,7 @@ export default async function AdminPage() {
                             </span>
                           </p>
                         </div>
+
                         <span className="text-xs text-(--text-muted) shrink-0">
                           {date}
                         </span>
@@ -338,10 +356,11 @@ export default async function AdminPage() {
                       <h3 className="font-medium text-(--text-primary)">
                         {announcement.title}
                       </h3>
-                      <span className="text-xs text-(--text-muted)">
-                        {new Date(announcement.created_at).toLocaleDateString(
-                          "ru-RU",
-                        )}
+
+                      <span className="text-xs text-(--text-muted) shrink-0">
+                        {new Date(
+                          announcement.created_at,
+                        ).toLocaleDateString("ru-RU")}
                       </span>
                     </div>
 
