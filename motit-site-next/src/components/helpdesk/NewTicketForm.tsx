@@ -130,9 +130,9 @@ export function NewTicketForm({
 
   const organizationUuid =
     customOrganizationUuid ??
-    (isAdmin && selectedClient
-      ? (selectedClient.organizationUuid ?? null)
-      : null) ??
+    (isAdmin
+      ? selectedClient?.organizationUuid
+      : undefined) ??
     organizations.find((o) => o.isPrimary)?.uuid ??
     organizations[0]?.uuid ??
     null;
