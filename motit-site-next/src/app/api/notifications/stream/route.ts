@@ -1,17 +1,20 @@
-// src/app/api/notifications/stream/route.ts
+
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  buildAudienceConditions,
+  getAudiencesForRole,
+} from "@/lib/announcement-audience";
 
 export const dynamic = "force-dynamic";
 
-const AUDIENCE_BY_ROLE: Record<string, string[]> = {
-  admin: ["all", "admin", "worker", "client", "statistics"],
-  worker: ["all", "worker"],
-  client: ["all", "client"],
-};
-
 type JsonValue =
-  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
 
 function toPlainJson(value: unknown): JsonValue {
   if (typeof value === "bigint") {
@@ -38,6 +41,31 @@ function toPlainJson(value: unknown): JsonValue {
   return value as JsonValue;
 }
 
+function parseResumeId(value: string | null) {
+  if (!value) {
+    return {
+      chatCursor: null as bigint | null,
+      announcementCursor: null as number | null,
+    };
+  }
+
+  // Новый формат: chatId:announcementId
+  // Старый формат: chatId
+  const match = /^(\d+)(?::(\d+))?$/.exec(value);
+
+  if (!match) {
+    return {
+      chatCursor: null,
+      announcementCursor: null,
+    };
+  }
+
+  return {
+    chatCursor: BigInt(match[1]),
+    announcementCursor: match[2] ? Number(match[2]) : null,
+  };
+}
+
 export async function GET(req: Request) {
   const user = await getCurrentUser();
 
@@ -46,14 +74,21 @@ export async function GET(req: Request) {
   }
 
   const userUuid = user.uuid;
+
   const resumeId =
     req.headers.get("last-event-id") ??
     new URL(req.url).searchParams.get("since");
 
-  const audiences = AUDIENCE_BY_ROLE[user.role ?? "client"] ?? [
-    "all",
-    "client",
-  ];
+  const initialCursors = parseResumeId(resumeId);
+
+  const audienceConditions = buildAudienceConditions(
+    getAudiencesForRole(user.role),
+  );
+
+  const announcementWhere = {
+    is_active: true,
+    OR: audienceConditions,
+  };
 
   const encoder = new TextEncoder();
 
@@ -63,11 +98,12 @@ export async function GET(req: Request) {
 
   const stream = new ReadableStream({
     start(controller) {
-      let lastAnnouncementId = 0;
+      let chatCursor = initialCursors.chatCursor;
+      let announcementCursor = initialCursors.announcementCursor;
+
       let lastMessageId = "0";
       let isFirstLoad = true;
-      let chatCursor: bigint | null =
-        resumeId && /^\d+$/.test(resumeId) ? BigInt(resumeId) : null;
+      let isLoading = false;
 
       const close = () => {
         if (isClosed) return;
@@ -120,7 +156,10 @@ export async function GET(req: Request) {
           },
         });
 
-        const memberships = allMemberships.filter((item) => !item.is_muted);
+        const memberships = allMemberships.filter(
+          (item) => !item.is_muted,
+        );
+
         const chatUuids = memberships.map((item) => item.chat_uuid);
 
         const unreadFilters = memberships.map((membership) => ({
@@ -176,12 +215,9 @@ export async function GET(req: Request) {
                 take: 30,
               });
 
+        // Последние активные объявления для списка уведомлений.
         const announcements = await prisma.announcements.findMany({
-          where: {
-            audience: {
-              in: audiences,
-            },
-          },
+          where: announcementWhere,
           orderBy: {
             created_at: "desc",
           },
@@ -198,39 +234,87 @@ export async function GET(req: Request) {
 
         if (isClosed) return;
 
-        const newestAnnouncementId = announcements[0]?.id ?? 0;
-        const newestMessageId = unreadMessages[0]?.id?.toString() ?? "0";
+        // При первом подключении фиксируем существующие объявления,
+        // чтобы не уведомлять пользователя о старых публикациях.
+        if (announcementCursor === null) {
+          announcementCursor = announcements[0]?.id ?? 0;
+        }
 
-        const newAnnouncements =
-          lastAnnouncementId === 0
-            ? []
-            : announcements.filter((item) => item.id > lastAnnouncementId);
+        // Получаем все новые объявления после сохранённого курсора.
+        // Отдельный запрос нужен, чтобы не терять объявления,
+        // если их появилось больше 30 за время отключения.
+        const newAnnouncements = await prisma.announcements.findMany({
+          where: {
+            AND: [
+              announcementWhere,
+              {
+                id: {
+                  gt: announcementCursor,
+                },
+              },
+            ],
+          },
+          orderBy: {
+            id: "asc",
+          },
+          include: {
+            created_by: {
+              select: {
+                username: true,
+                full_name: true,
+              },
+            },
+          },
+          take: 50,
+        });
 
-        const allChatUuids = allMemberships.map((item) => item.chat_uuid);
+        if (isClosed) return;
+
+        if (newAnnouncements.length > 0) {
+          announcementCursor =
+            newAnnouncements[newAnnouncements.length - 1].id;
+        }
+
+        const allChatUuids = allMemberships.map(
+          (item) => item.chat_uuid,
+        );
+
         const notifiableChatUuids = new Set(chatUuids);
 
+        // При первом подключении фиксируем последнее сообщение,
+        // чтобы не показывать старые сообщения как новые.
         if (chatCursor === null) {
           const latest =
             allChatUuids.length === 0
               ? null
               : await prisma.chat_messages.findFirst({
-                  where: { chat_uuid: { in: allChatUuids } },
-                  orderBy: { id: "desc" },
-                  select: { id: true },
+                  where: {
+                    chat_uuid: {
+                      in: allChatUuids,
+                    },
+                  },
+                  orderBy: {
+                    id: "desc",
+                  },
+                  select: {
+                    id: true,
+                  },
                 });
 
           chatCursor = latest?.id ?? BigInt(0);
         }
-
-        const cursor = chatCursor;
 
         const freshMessages =
           allChatUuids.length === 0
             ? []
             : await prisma.chat_messages.findMany({
                 where: {
-                  chat_uuid: { in: allChatUuids },
-                  id: { gt: cursor },
+                  chat_uuid: {
+                    in: allChatUuids,
+                  },
+                  id: {
+                    gt: chatCursor,
+                  },
                 },
                 orderBy: {
                   id: "asc",
@@ -260,7 +344,7 @@ export async function GET(req: Request) {
         if (freshMessages.length > 0) {
           const lastId = freshMessages[freshMessages.length - 1].id;
 
-          if (lastId > (chatCursor ?? BigInt(0))) {
+          if (lastId > chatCursor) {
             chatCursor = lastId;
           }
         }
@@ -273,19 +357,22 @@ export async function GET(req: Request) {
             item.kind !== "system",
         );
 
-        // Отправляем только если это первый запуск или появились новые элементы
+        const newestMessageId =
+          unreadMessages[0]?.id?.toString() ?? "0";
+
         const shouldSend =
           isFirstLoad ||
           newAnnouncements.length > 0 ||
           newMessages.length > 0 ||
-          newestAnnouncementId !== lastAnnouncementId ||
           newestMessageId !== lastMessageId;
 
-        lastAnnouncementId = newestAnnouncementId;
         lastMessageId = newestMessageId;
         isFirstLoad = false;
 
         if (!shouldSend) return;
+
+        // Два независимых курсора в одном SSE ID.
+        const eventId = `${chatCursor}:${announcementCursor}`;
 
         send(
           "notifications",
@@ -295,27 +382,35 @@ export async function GET(req: Request) {
             newAnnouncements,
             newMessages,
           },
-          String(chatCursor),
+          eventId,
         );
       };
 
       const run = async () => {
+        if (isLoading || isClosed) return;
+
+        isLoading = true;
+
         try {
           await load();
         } catch (error) {
           console.error("[notifications stream] load error:", error);
+        } finally {
+          isLoading = false;
         }
       };
 
       void run();
 
-      interval = setInterval(run, 3000);
+      interval = setInterval(() => {
+        void run();
+      }, 3000);
 
-      // SSE живёт 5 минут, затем браузер автоматически переподключается
+      // SSE живёт 5 минут, затем браузер переподключается.
       timeout = setTimeout(close, 5 * 60 * 1000);
     },
+
     cancel() {
-      // Вызывается, когда браузер закрыл соединение
       isClosed = true;
 
       if (interval) {
