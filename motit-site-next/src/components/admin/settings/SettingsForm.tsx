@@ -367,6 +367,34 @@ function getString(value: unknown, key: string): string {
   return typeof field === "string" ? field : "";
 }
 
+function toInputString(value: unknown, fallback = ""): string {
+  if (value === null || value === undefined) {
+    return fallback;
+  }
+
+  if (typeof value === "string") {
+    return value;
+  }
+
+  if (
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    typeof value === "bigint"
+  ) {
+    return String(value);
+  }
+
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  return fallback;
+}
+
 function parseSocial(raw: unknown): SocialItem[] {
   if (!raw) return [];
 
@@ -834,14 +862,14 @@ export function SettingsForm({
 
   const renderField = (f: Field) => {
     const val = settings?.[f.name];
+    const value = toInputString(val);
 
-    // Новый тип: "svg" — textarea с моноширинным шрифтом
     if (f.kind === "svg") {
       return (
         <textarea
           name={f.name}
           rows={f.rows ?? 8}
-          defaultValue={val ?? ""}
+          defaultValue={value}
           className={`${inputCls} font-mono`}
           placeholder="<svg ...>...</svg>"
         />
@@ -853,7 +881,9 @@ export function SettingsForm({
         <textarea
           name={f.name}
           rows={6}
-          defaultValue={val ? JSON.stringify(val, null, 2) : "{}"}
+          defaultValue={
+            val ? JSON.stringify(val, null, 2) : "{}"
+          }
           className={`${inputCls} font-mono`}
         />
       );
@@ -862,9 +892,9 @@ export function SettingsForm({
     if (f.kind === "color") {
       return (
         <ColorPicker
-          key={`color-${val ?? ""}`}
+          key={`color-${value}`}
           name={f.name}
-          defaultValue={val ?? "#0b8f86"}
+          defaultValue={value || "#0b8f86"}
         />
       );
     }
@@ -872,10 +902,10 @@ export function SettingsForm({
     if (f.kind === "image") {
       return (
         <ImageField
-          key={`image-${val ?? ""}`}
+          key={`image-${value}`}
           name={f.name}
           label={f.label}
-          defaultValue={val ?? ""}
+          defaultValue={value}
           accept={f.accept}
           uploadEndpoint={f.uploadEndpoint}
         />
@@ -899,9 +929,9 @@ export function SettingsForm({
     if (f.kind === "schedule") {
       return (
         <ScheduleWidget
-          key={`schedule-${val ?? ""}`}
+          key={`schedule-${value}`}
           name={f.name}
-          defaultValue={val ?? ""}
+          defaultValue={value}
         />
       );
     }
@@ -949,17 +979,22 @@ export function SettingsForm({
     if (f.kind === "select") {
       return (
         <select
-          key={`select-${val ?? ""}`}
+          key={`select-${value}`}
           name={f.name}
-          defaultValue={val ?? ""}
+          defaultValue={value}
           className={inputCls}
         >
           <option value="" disabled>
             — выберите —
           </option>
-          {val && !f.options.some((o) => o.value === val) && (
-            <option value={val}>{val} (текущее)</option>
-          )}
+
+          {value !== "" &&
+            !f.options.some((o) => o.value === value) && (
+              <option value={value}>
+                {value} (текущее)
+              </option>
+            )}
+
           {f.options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -973,7 +1008,7 @@ export function SettingsForm({
       return (
         <textarea
           name={f.name}
-          defaultValue={val ?? ""}
+          defaultValue={value}
           rows={4}
           className={inputCls}
         />
@@ -984,7 +1019,7 @@ export function SettingsForm({
       <input
         name={f.name}
         type={f.type ?? "text"}
-        defaultValue={val ?? ""}
+        defaultValue={value}
         className={inputCls}
       />
     );
@@ -992,7 +1027,11 @@ export function SettingsForm({
 
   return (
     <form action={formAction} className="space-y-4 max-w-2xl">
-      <input type="hidden" name="id" value={settings?.id ?? 1} />
+      <input
+        type="hidden"
+        name="id"
+        value={toInputString(settings?.id, "1")}
+      />
 
       {fields.map((f) => (
         <div key={f.name}>
