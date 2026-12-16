@@ -1,9 +1,9 @@
-// src/lib/auth.ts
+
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-
+import { logSecurityEvent } from "@/lib/security-log";
 import { CredentialsSignin } from "next-auth";
 
 class UserNotFoundError extends CredentialsSignin {
@@ -38,63 +38,212 @@ export type CurrentUser = {
 
 function parseRole(rawType: string | null | undefined): UserRole | null {
   if (!rawType) return null;
+
   const t = rawType.toLowerCase();
+
   if (t === "admin") return "admin";
   if (t === "client" || t === "authenticated") return "client";
   if (t === "worker" || t === "support") return "worker";
   if (t === "statistics") return "statistics";
+
   return null;
+}
+
+function getRequestMetadata(request: Request) {
+  const forwardedFor = request.headers.get("x-forwarded-for");
+
+  return {
+    ipAddress:
+      forwardedFor?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip") ||
+      null,
+    userAgent: request.headers.get("user-agent"),
+    requestId:
+      request.headers.get("x-request-id") ||
+      request.headers.get("x-correlation-id"),
+  };
+}
+
+async function safeLogSecurityEvent(
+  data: Parameters<typeof logSecurityEvent>[0],
+) {
+  try {
+    const result = await logSecurityEvent(data);
+
+    console.info("[SecurityLog] Event saved:", {
+      event: data.event,
+      status: data.status,
+      uuid: result.uuid,
+    });
+
+    return true;
+  } catch (error) {
+    console.error("[SecurityLog] Failed to write event:", {
+      event: data.event,
+      status: data.status,
+      error,
+    });
+
+    return false;
+  }
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: process.env.AUTH_SECRET,
-  session: { strategy: "jwt" },
-  pages: { signIn: "/login" },
+
+  session: {
+    strategy: "jwt",
+  },
+
+  pages: {
+    signIn: "/login",
+  },
+
   trustHost: true,
   debug: process.env.NODE_ENV === "development",
 
   providers: [
     Credentials({
       credentials: {
-        identifier: { label: "Email или username", type: "text" },
-        password: { label: "Пароль", type: "password" },
+        identifier: {
+          label: "Email или username",
+          type: "text",
+        },
+        password: {
+          label: "Пароль",
+          type: "password",
+        },
       },
 
-      async authorize(credentials) {
-        const identifier = String(credentials?.identifier ?? "").trim();
+      async authorize(credentials, request) {
+        console.log("[AUTH] authorize() CALLED");
+        const identifier = String(
+          credentials?.identifier ?? "",
+        ).trim();
+
         const password = String(credentials?.password ?? "");
 
+        const requestMetadata = getRequestMetadata(request);
+
+        // Пустые данные
         if (!identifier || !password) {
+          await safeLogSecurityEvent({
+            event: "login_failed",
+            status: "failure",
+            severity: "warning",
+            ...requestMetadata,
+            meta: {
+              reason: "missing_credentials",
+            },
+          });
+
           return null;
         }
 
+        // Поиск пользователя
         const user = await prisma.users.findFirst({
           where: {
-            OR: [{ email: identifier }, { username: identifier }],
+            OR: [
+              { email: identifier },
+              { username: identifier },
+            ],
           },
           include: {
-            users_role_lnk: { include: { roles: true } },
+            users_role_lnk: {
+              include: {
+                roles: true,
+              },
+            },
           },
         });
 
+        // Пользователь не найден
         if (!user) {
+          await safeLogSecurityEvent({
+            event: "login_failed",
+            status: "failure",
+            severity: "warning",
+            ...requestMetadata,
+            meta: {
+              reason: "user_not_found",
+            },
+          });
+
           throw new UserNotFoundError();
         }
+
+        // Аккаунт заблокирован
         if (user.blocked) {
+          await safeLogSecurityEvent({
+            subjectUuid: user.uuid,
+            event: "login_failed",
+            status: "blocked",
+            severity: "warning",
+            ...requestMetadata,
+            meta: {
+              reason: "account_blocked",
+            },
+          });
+
           throw new UserBlockedError();
         }
+
+        // У пользователя нет пароля
         if (!user.password_hash) {
+          await safeLogSecurityEvent({
+            subjectUuid: user.uuid,
+            event: "login_failed",
+            status: "failure",
+            severity: "warning",
+            ...requestMetadata,
+            meta: {
+              reason: "password_not_set",
+            },
+          });
+
           throw new InvalidPasswordError();
         }
 
-        const ok = await bcrypt.compare(password, user.password_hash);
+        // Проверка пароля
+        const ok = await bcrypt.compare(
+          password,
+          user.password_hash,
+        );
 
         if (!ok) {
+          await safeLogSecurityEvent({
+            subjectUuid: user.uuid,
+            event: "login_failed",
+            status: "failure",
+            severity: "warning",
+            ...requestMetadata,
+            meta: {
+              reason: "invalid_password",
+            },
+          });
+
           throw new InvalidPasswordError();
         }
 
-        const roleType = user.users_role_lnk?.[0]?.roles?.name ?? null;
+        // Определение роли
+        const roleType =
+          user.users_role_lnk?.[0]?.roles?.name ?? null;
+
         const role = parseRole(roleType);
+
+        // Успешная авторизация
+        await safeLogSecurityEvent({
+          actorUuid: user.uuid,
+          subjectUuid: user.uuid,
+          event: "login_success",
+          status: "success",
+          severity: "info",
+          ...requestMetadata,
+          meta: {
+            username: user.username,
+            role: roleType,
+          },
+        });
 
         return {
           id: String(user.id),
@@ -194,23 +343,33 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     const session = await auth();
 
     const u = session?.user;
+
     if (!u || !u.id) return null;
 
     const dbUser = await prisma.users.findUnique({
-      where: { id: u.id },
+      where: {
+        id: u.id,
+      },
       include: {
-        users_role_lnk: { include: { roles: true } },
+        users_role_lnk: {
+          include: {
+            roles: true,
+          },
+        },
       },
     });
 
     if (!dbUser) {
       return null;
     }
+
     if (dbUser.blocked) {
       return null;
     }
 
-    const roleType = dbUser.users_role_lnk?.[0]?.roles?.name ?? null;
+    const roleType =
+      dbUser.users_role_lnk?.[0]?.roles?.name ?? null;
+
     const role = parseRole(roleType);
 
     return {

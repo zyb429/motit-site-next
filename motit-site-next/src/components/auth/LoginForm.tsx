@@ -47,7 +47,7 @@ export function LoginForm() {
     try {
       const res = await signIn("credentials", {
         identifier: identifier.trim(),
-        password: password.trim(),
+        password,
         redirect: false,
       });
 
@@ -76,18 +76,12 @@ export function LoginForm() {
         }
       }
 
-      setSuccessMessage("Вход выполнен успешно!");
+      const target =
+        from && from.startsWith("/") && !from.startsWith("//")
+          ? from
+          : "/cabinet";
 
-      // Если есть from — уважаем его, но только если он соответствует роли
-      let target: string;
-      if (from && from.startsWith("/") && !from.startsWith("//")) {
-        target = from;
-      } else {
-        target = "/cabinet";
-      }
-
-      router.refresh();
-      router.push(target);
+      router.replace(target);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ошибка входа");
       setLoading(false);
