@@ -22,7 +22,8 @@
     "backfill:status-history": "npx tsx scripts/backfill-status-history.ts",
     "backfill:chats": "npx tsx scripts/backfill-chats.ts",
     "seed:languages": "npx tsx scripts/seed-languages.ts",
-    "ws": "npx tsx server.ts"
+    "ws": "npx tsx server.ts",
+    "render:hero": "bun run scripts/hero-object/render.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1135.0",

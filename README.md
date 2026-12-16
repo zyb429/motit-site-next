@@ -350,6 +350,7 @@ HEALTH_DETAILS="0"
 | `npm run db:migrate` | `bun run db:migrate` | Prisma migrate dev |
 | `npm run db:seed` | `bun run db:seed` | Сиды (справочники + admin) |
 | `npm run ws` | `bun run ws` | WebSocket-сервер (`npx tsx server.ts`) |
+| `npm run render:hero` | `bun run render:hero` | Пересобрать серверный рендер 3D-объекта hero (`public/hero/*.webm`) |
 | `npm run backfill:chats` | `bun run backfill:chats` | Бэкфилл чатов (`npx tsx scripts/backfill-chats.ts`) |
 | `npm run backfill:status-history` | `bun run backfill:status-history` | Бэкфилл истории статусов (`npx tsx scripts/backfill-status-history.ts`) |
 | `docker compose exec app npx prisma db seed` | — | Справочники + admin-пользователь (в Docker) |
@@ -361,6 +362,18 @@ HEALTH_DETAILS="0"
 - **Если Bun не установлен** — те же скрипты работают через `npm` (`npm install`, `npm run dev:turbopack`).
 
 > Скрипты в `package.json` используют `npm` / `npx` внутри (`"build:turbopack": "prisma generate && next build --turbopack"`), но Bun умеет их запускать (`bun run build:turbopack` = `npm run build:turbopack`). На сервере — только npm (см. Dockerfile).
+
+### 3D-объект hero: рендер на сервере
+
+Первый экран раньше крутил WebGL на клиенте (`three.js` + `requestAnimationFrame`) и заметно грузил слабые устройства. Теперь сцена рендерится заранее в `public/hero/hero-object-<hash>.webm` (VP9 с альфа-каналом, ~1 МБ, бесшовный луп) и постер `…-<hash>.webp`. Клиент только декодирует видео (аппаратно), `three.js` в клиентский бандл не попадает, а разметка приходит из SSR.
+
+- Пересобрать: `bun run render:hero` (нужны Chrome/Chromium и `ffmpeg` в `PATH`, можно задать `CHROME_PATH` / `FFMPEG_PATH`).
+- По умолчанию: 1280×1280, 60 fps, цикл 32 с, CRF 38 — ≈19 МБ, темп движения как в исходной WebGL-версии (≈0.2–0.4 рад/с). Для лёгкого варианта: `SIZE=1024 FPS=30 LOOP=16 CRF=46` (в разы меньше) или `SIZE=768 FPS=30 LOOP=16 CRF=46`.
+- Рендер идёт через headless Chrome на реальной видеокарте (`GL=software` — принудительный программный SwiftShader, если GPU нет).
+- Скрипт: `scripts/hero-object/` — сцена (`scene.ts`), обёртка для браузера (`render-entry.ts`) и офлайн-рендер через CDP (`render.ts`).
+- Имя файла содержит хеш, а ссылки на него берутся из `src/components/sections/hero-object.generated.ts` — после пересборки клиент не получит старую версию из кэша.
+- На хостинге ничего рендерить не нужно: файлы статичные, отдаются с `Cache-Control` на сутки.
+
 
 ## Архитектура
 

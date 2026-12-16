@@ -47,3 +47,6 @@ next-env.d.ts
 *.swp
 *.swo
 motit-state-*.txt
+
+# временные файлы офлайн-рендера hero-объекта
+/.cache/

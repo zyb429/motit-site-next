@@ -29,6 +29,21 @@ const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
 
+  // Отрендеренный на сервере объект hero — статичный файл, кэшируем надолго.
+  async headers() {
+    return [
+      {
+        source: "/hero/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+    ];
+  },
+
   images: {
     formats: ["image/avif", "image/webp"],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],
