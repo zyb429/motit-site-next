@@ -1,4 +1,4 @@
-// src/app/(admin)/admin/users/page.tsx
+
 import Link from "next/link";
 import { ArrowLeft, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -22,6 +22,7 @@ async function getUsers() {
 
   return rows.map((u) => {
     const role = u.users_role_lnk?.[0]?.roles ?? null;
+
     return {
       id: u.id,
       documentId: u.document_id ?? null,
@@ -58,7 +59,10 @@ async function getUsers() {
 }
 
 async function getRoles() {
-  const rows = await prisma.roles.findMany({ orderBy: { name: "asc" } });
+  const rows = await prisma.roles.findMany({
+    orderBy: { name: "asc" },
+  });
+
   return rows.map((r) => ({
     id: r.id,
     name: r.name ?? "",
@@ -73,6 +77,7 @@ async function getAllOrganizations() {
     orderBy: { name: "asc" },
     take: 500,
   });
+
   return rows.map((o) => ({
     uuid: o.uuid,
     name: o.name,
@@ -92,26 +97,28 @@ export default async function UsersPage() {
   const locale = (settings?.adminLocale ?? "ru") as AdminLanguageCode;
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-(--bg-primary)">
-      <header className="shrink-0 bg-(--bg-card) border-b border-(--border)">
-        <div className="h-20 px-4 sm:px-6 max-w-6xl mx-auto w-full flex items-center">
-          <div className="flex items-center justify-between gap-3 w-full min-w-0">
-            <div className="flex items-center gap-3 min-w-0">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-(--bg-primary)">
+      <header className="z-10 shrink-0 border-b border-(--border) bg-(--bg-card)">
+        <div className="mx-auto flex min-h-14 w-full max-w-6xl items-center px-3 py-2 sm:min-h-20 sm:px-6 sm:py-0">
+          <div className="flex w-full min-w-0 items-center justify-between gap-2 sm:gap-3">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <Link
                 href="/admin"
-                className="text-(--text-muted) hover:text-(--text-primary) transition-colors shrink-0"
+                className="shrink-0 rounded-lg p-2 text-(--text-muted) transition-colors hover:bg-(--bg-secondary) hover:text-(--text-primary)"
                 aria-label="Назад"
               >
-                <ArrowLeft className="w-5 h-5" />
+                <ArrowLeft className="h-5 w-5" />
               </Link>
-              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
-                <Users className="w-5 h-5 sm:w-6 sm:h-6 text-(--accent)" />
+
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-(--accent-dim) sm:h-11 sm:w-11">
+                <Users className="h-5 w-5 text-(--accent) sm:h-6 sm:w-6" />
               </div>
+
               <div className="min-w-0">
-                <h1 className="text-base sm:text-xl font-bold text-(--text-primary) truncate">
+                <h1 className="truncate text-sm font-bold text-(--text-primary) sm:text-xl">
                   Пользователи
                 </h1>
-                <p className="text-xs sm:text-sm text-(--text-secondary) truncate">
+                <p className="truncate text-[10px] text-(--text-secondary) sm:text-sm">
                   {users.length} пользователей
                 </p>
               </div>
@@ -124,8 +131,19 @@ export default async function UsersPage() {
         </div>
       </header>
 
-      <main className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-6 sm:py-8">
-        <div className="max-w-6xl mx-auto w-full">
+      <main
+        className="
+          min-h-0 flex-1
+          overflow-x-hidden overflow-y-auto
+          overscroll-y-contain
+          touch-pan-y
+          px-3 py-4
+          sm:px-6 sm:py-6
+          lg:py-8
+          [-webkit-overflow-scrolling:touch]
+        "
+      >
+        <div className="mx-auto w-full max-w-6xl min-w-0">
           <UsersTable
             users={users}
             roles={roles}
