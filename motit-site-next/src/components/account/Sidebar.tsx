@@ -233,13 +233,6 @@ export function AccountSidebar({ user }: SidebarProps) {
             collapsed ? "px-1" : "px-2"
           }`}
         >
-          {collapsed ? (
-            <div className="flex flex-col items-center gap-1">
-              <NotificationBell />
-              <ThemeToggle />
-              <LogoutButton variant="icon" />
-            </div>
-          ) : (
             <>
               <div className="mb-2 truncate px-3">
                 <div className="truncate text-xs text-(--text-muted)">
@@ -261,7 +254,6 @@ export function AccountSidebar({ user }: SidebarProps) {
                 <ThemeToggle />
               </div>
             </>
-          )}
         </div>
       </aside>
     </>
