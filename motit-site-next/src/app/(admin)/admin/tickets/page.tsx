@@ -156,7 +156,7 @@ export default async function AdminTicketsPage({
       </div>
 
       {/* Счётчики по статусам */}
-      {statuses.length > 0 && (
+      {/* {statuses.length > 0 && (
         <div className="flex flex-wrap gap-2 mb-4">
           {statuses.map((s) => {
             const count = s.code ? (statusCounts[s.code] ?? 0) : 0;
@@ -181,7 +181,7 @@ export default async function AdminTicketsPage({
             );
           })}
         </div>
-      )}
+      )} */}
 
       <TicketFilters
         basePath="/admin/tickets"
