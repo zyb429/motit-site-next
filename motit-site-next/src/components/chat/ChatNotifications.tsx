@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,9 +18,96 @@ type Toast = {
   visible: boolean;
 };
 
+type AnnouncementNotification = {
+  id?: string | number;
+  title?: string;
+  content?: string;
+  message?: string;
+  body?: string;
+};
+
 const MAX_TOASTS = 3;
 const TOAST_TTL_MS = 7000;
 const SEEN_LIMIT = 500;
+
+let audioContext: AudioContext | null = null;
+
+function getAudioContext() {
+  try {
+    const AudioContextClass =
+      window.AudioContext ||
+      (
+        window as Window & {
+          webkitAudioContext?: typeof AudioContext;
+        }
+      ).webkitAudioContext;
+
+    if (!AudioContextClass) return null;
+
+    if (!audioContext || audioContext.state === "closed") {
+      audioContext = new AudioContextClass();
+    }
+
+    return audioContext;
+  } catch {
+    return null;
+  }
+}
+
+function unlockAudio() {
+  const context = getAudioContext();
+
+  if (!context || context.state !== "suspended") return;
+
+  void context.resume().catch(() => {
+    // Браузер может запретить воспроизведение звука.
+  });
+}
+
+function playTone() {
+  const context = getAudioContext();
+
+  if (!context) return;
+
+  const play = () => {
+    if (context.state !== "running") return;
+
+    try {
+      const now = context.currentTime;
+
+      [880, 1174.66].forEach((frequency, index) => {
+        const start = now + index * 0.16;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(frequency, start);
+
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.16, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+
+        oscillator.start(start);
+        oscillator.stop(start + 0.3);
+      });
+    } catch {
+      // Звук не критичен.
+    }
+  };
+
+  if (context.state === "suspended") {
+    void context.resume().then(play).catch(() => {
+      // Воспроизведение может быть запрещено браузером.
+    });
+
+    return;
+  }
+
+  play();
+}
 
 function getChatBasePath(pathname: string) {
   return pathname.startsWith("/admin") ? "/admin/chat" : "/cabinet/chat";
@@ -43,74 +131,98 @@ function getChatLabel(message: ChatNotificationMessage) {
     : message.chat.name || "Чат";
 }
 
-function playTone() {
-  try {
-    const AudioContextClass =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
+function getAnnouncementId(value: unknown): string | null {
+  if (!value || typeof value !== "object") return null;
 
-    if (!AudioContextClass) return;
+  const announcement = value as AnnouncementNotification;
 
-    const context = new AudioContextClass();
-    const now = context.currentTime;
-
-    [880, 1174.66].forEach((frequency, index) => {
-      const start = now + index * 0.16;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(frequency, start);
-
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.16, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
-
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-
-      oscillator.start(start);
-      oscillator.stop(start + 0.3);
-    });
-
-    window.setTimeout(() => void context.close(), 800);
-  } catch {
-    // Звук не критичен
+  if (announcement.id === undefined || announcement.id === null) {
+    return null;
   }
+
+  return String(announcement.id);
+}
+
+function getAnnouncementTitle(value: unknown) {
+  if (!value || typeof value !== "object") {
+    return "Новое объявление";
+  }
+
+  const announcement = value as AnnouncementNotification;
+
+  return announcement.title?.trim() || "Новое объявление";
+}
+
+function getAnnouncementBody(value: unknown) {
+  if (!value || typeof value !== "object") {
+    return "Опубликовано новое объявление";
+  }
+
+  const announcement = value as AnnouncementNotification;
+
+  return (
+    announcement.content?.trim() ||
+    announcement.message?.trim() ||
+    announcement.body?.trim() ||
+    "Опубликовано новое объявление"
+  );
 }
 
 export function ChatNotifications() {
   const pathname = usePathname();
   const router = useRouter();
+
   const pathnameRef = useRef(pathname);
   const seenRef = useRef<Set<string>>(new Set());
+
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   useEffect(() => {
     pathnameRef.current = pathname;
   }, [pathname]);
 
+  // Разрешаем браузеру воспроизводить звук после действия пользователя.
   useEffect(() => {
-    const askOnce = () => {
+    const unlock = () => {
+      unlockAudio();
       requestNotificationPermission();
-      window.removeEventListener("pointerdown", askOnce);
-      window.removeEventListener("keydown", askOnce);
+
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
     };
 
-    window.addEventListener("pointerdown", askOnce);
-    window.addEventListener("keydown", askOnce);
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
 
     return () => {
-      window.removeEventListener("pointerdown", askOnce);
-      window.removeEventListener("keydown", askOnce);
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
     };
+  }, []);
+
+  const remember = useCallback((key: string) => {
+    if (seenRef.current.has(key)) return false;
+
+    seenRef.current.add(key);
+
+    if (seenRef.current.size > SEEN_LIMIT) {
+      const oldest = seenRef.current.values().next().value;
+
+      if (oldest) {
+        seenRef.current.delete(oldest);
+      }
+    }
+
+    return true;
   }, []);
 
   const dismiss = useCallback((key: string) => {
     setToasts((list) =>
-      list.map((item) => (item.key === key ? { ...item, visible: false } : item)),
+      list.map((item) =>
+        item.key === key ? { ...item, visible: false } : item,
+      ),
     );
+
     window.setTimeout(() => {
       setToasts((list) => list.filter((item) => item.key !== key));
     }, 300);
@@ -118,32 +230,36 @@ export function ChatNotifications() {
 
   useEffect(() => {
     return subscribeNotifications((data) => {
-      const fresh = (data.newMessages ?? []).filter((message) => {
-        const key = `message:${message.id}`;
+      // Новые сообщения.
+      const freshMessages = (data.newMessages ?? []).filter((message) =>
+        remember(`message:${message.id}`),
+      );
 
-        if (seenRef.current.has(key)) return false;
+      // Новые объявления.
+      const freshAnnouncements = (data.newAnnouncements ?? []).filter(
+        (announcement) => {
+          const id = getAnnouncementId(announcement);
 
-        seenRef.current.add(key);
+          // Без ID нельзя надёжно защититься от повторных событий.
+          if (!id) return false;
 
-        if (seenRef.current.size > SEEN_LIMIT) {
-          const oldest = seenRef.current.values().next().value;
-          if (oldest) seenRef.current.delete(oldest);
-        }
-
-        return true;
-      });
-
-      if (fresh.length === 0) return;
+          return remember(`announcement:${id}`);
+        },
+      );
 
       const incoming: Toast[] = [];
+      let hasNewNotification = freshAnnouncements.length > 0;
 
-      fresh.forEach((message) => {
+      freshMessages.forEach((message) => {
         const href = `${getChatBasePath(pathnameRef.current)}/${message.chat.uuid}`;
+
         const isChatOpenAndVisible =
           document.visibilityState === "visible" &&
           pathnameRef.current === href;
 
         if (isChatOpenAndVisible) return;
+
+        hasNewNotification = true;
 
         if (
           document.visibilityState === "hidden" &&
@@ -173,9 +289,37 @@ export function ChatNotifications() {
         });
       });
 
-      if (incoming.length === 0) return;
+      // Системные уведомления для новых объявлений.
+      if (
+        document.visibilityState === "hidden" &&
+        typeof Notification !== "undefined" &&
+        Notification.permission === "granted"
+      ) {
+        freshAnnouncements.forEach((announcement) => {
+          const id = getAnnouncementId(announcement);
 
-      playTone();
+          const notification = new Notification(
+            getAnnouncementTitle(announcement),
+            {
+              body: getAnnouncementBody(announcement),
+              tag: `announcement:${id}`,
+              icon: "/motit_logo-transparent.png",
+            },
+          );
+
+          notification.onclick = () => {
+            window.focus();
+            notification.close();
+          };
+        });
+      }
+
+      // Один звуковой сигнал на пакет новых уведомлений.
+      if (hasNewNotification) {
+        playTone();
+      }
+
+      if (incoming.length === 0) return;
 
       setToasts((list) => [...list, ...incoming].slice(-MAX_TOASTS));
 
@@ -191,26 +335,25 @@ export function ChatNotifications() {
         });
       });
 
-      const scheduleDismiss = (key: string) => {
+      incoming.forEach((toast) => {
         window.setTimeout(() => {
           if (document.visibilityState === "visible") {
-            dismiss(key);
+            dismiss(toast.key);
             return;
           }
 
           const onVisible = () => {
             if (document.visibilityState !== "visible") return;
+
             document.removeEventListener("visibilitychange", onVisible);
-            scheduleDismiss(key);
+            dismiss(toast.key);
           };
 
           document.addEventListener("visibilitychange", onVisible);
         }, TOAST_TTL_MS);
-      };
-
-      incoming.forEach((toast) => scheduleDismiss(toast.key));
+      });
     });
-  }, [dismiss, router]);
+  }, [dismiss, remember, router]);
 
   if (toasts.length === 0) return null;
 
