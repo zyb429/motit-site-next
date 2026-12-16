@@ -1,22 +1,44 @@
-// src/app/api/admin/users/route.ts
+
 export const dynamic = "force-dynamic";
+
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { logActivity } from "@/lib/activity";
+import {
+  logSecurityEvent,
+  getSecurityRequestMetadata,
+} from "@/lib/security-log";
 
 async function requireAdmin() {
   const user = await getCurrentUser();
-  if (!user || !user.isAdmin) return null;
+
+  if (!user || !user.isAdmin) {
+    return null;
+  }
+
   return user;
+}
+
+async function safeLogSecurityEvent(
+  params: Parameters<typeof logSecurityEvent>[0],
+) {
+  try {
+    await logSecurityEvent(params);
+  } catch (error) {
+    console.error("[api/admin/users] Security log error:", error);
+  }
 }
 
 export async function GET(request: NextRequest) {
   const admin = await requireAdmin();
+
   if (!admin) {
-    return NextResponse.json({ error: "Доступ запрещён" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Доступ запрещён" },
+      { status: 403 },
+    );
   }
 
   try {
@@ -24,7 +46,6 @@ export async function GET(request: NextRequest) {
     const q = (url.searchParams.get("q") ?? "").trim();
     const roleFilter = (url.searchParams.get("role") ?? "").trim();
 
-    // Формируем where
     const where: Prisma.usersWhereInput = {};
 
     if (q) {
@@ -37,7 +58,11 @@ export async function GET(request: NextRequest) {
 
     if (roleFilter) {
       where.users_role_lnk = {
-        some: { roles: { name: roleFilter } },
+        some: {
+          roles: {
+            name: roleFilter,
+          },
+        },
       };
     }
 
@@ -46,13 +71,18 @@ export async function GET(request: NextRequest) {
       orderBy: { created_at: "desc" },
       take: 100,
       include: {
-        users_role_lnk: { include: { roles: true } },
+        users_role_lnk: {
+          include: {
+            roles: true,
+          },
+        },
       },
     });
 
     return NextResponse.json({
       data: users.map((u) => {
         const role = u.users_role_lnk?.[0]?.roles ?? null;
+
         return {
           id: u.id,
           documentId: u.document_id ?? null,
@@ -65,13 +95,18 @@ export async function GET(request: NextRequest) {
           createdAt: u.created_at?.toISOString() ?? null,
           avatar: null,
           role: role
-            ? { id: role.id, name: role.name ?? "", type: role.type ?? "" }
+            ? {
+                id: role.id,
+                name: role.name ?? "",
+                type: role.type ?? "",
+              }
             : null,
         };
       }),
     });
   } catch (error) {
     console.error("[api/admin/users] GET error:", error);
+
     return NextResponse.json(
       { error: "Внутренняя ошибка сервера" },
       { status: 500 },
@@ -81,21 +116,35 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const admin = await requireAdmin();
+
   if (!admin) {
-    return NextResponse.json({ error: "Доступ запрещён" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Доступ запрещён" },
+      { status: 403 },
+    );
   }
 
   try {
     const body = await request.json();
-    const { username, email, password, full_name, phone, roleId } = body ?? {};
 
-    // ===== Валидация =====
+    const {
+      username,
+      email,
+      password,
+      full_name,
+      phone,
+      roleId,
+    } = body ?? {};
+
+    // Валидация username.
     if (typeof username !== "string" || username.trim().length < 3) {
       return NextResponse.json(
         { error: "Username должен быть не короче 3 символов" },
         { status: 400 },
       );
     }
+
+    // Валидация email.
     if (
       typeof email !== "string" ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
@@ -105,6 +154,8 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    // Валидация пароля.
     if (typeof password !== "string" || password.length < 6) {
       return NextResponse.json(
         { error: "Пароль должен быть не короче 6 символов" },
@@ -115,35 +166,57 @@ export async function POST(request: NextRequest) {
     const trimmedUsername = username.trim();
     const trimmedEmail = email.trim().toLowerCase();
 
-    // ===== Проверка занятости =====
+    // Проверка занятости username и email.
     const existing = await prisma.users.findFirst({
       where: {
-        OR: [{ username: trimmedUsername }, { email: trimmedEmail }],
+        OR: [
+          { username: trimmedUsername },
+          { email: trimmedEmail },
+        ],
       },
     });
+
     if (existing) {
-      const field = existing.email === trimmedEmail ? "Email" : "Username";
+      const field =
+        existing.email === trimmedEmail ? "Email" : "Username";
+
       return NextResponse.json(
         { error: `${field} уже занят` },
         { status: 409 },
       );
     }
 
-    // ===== Проверка роли =====
+    // Проверка роли.
     let roleIdNum: number | null = null;
+
     if (roleId !== undefined && roleId !== null && roleId !== "") {
-      const roleExists = await prisma.roles.findUnique({
-        where: { id: Number(roleId) },
-      });
-      if (!roleExists) {
-        return NextResponse.json({ error: "Роль не найдена" }, { status: 400 });
+      const numericRoleId = Number(roleId);
+
+      if (!Number.isInteger(numericRoleId) || numericRoleId <= 0) {
+        return NextResponse.json(
+          { error: "Некорректный ID роли" },
+          { status: 400 },
+        );
       }
-      roleIdNum = Number(roleId);
+
+      const roleExists = await prisma.roles.findUnique({
+        where: { id: numericRoleId },
+      });
+
+      if (!roleExists) {
+        return NextResponse.json(
+          { error: "Роль не найдена" },
+          { status: 400 },
+        );
+      }
+
+      roleIdNum = numericRoleId;
     }
 
-    // ===== Создание =====
+    // Хеширование пароля.
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    // Создание пользователя.
     const user = await prisma.$transaction(async (tx) => {
       const created = await tx.users.create({
         data: {
@@ -155,32 +228,43 @@ export async function POST(request: NextRequest) {
               ? full_name.trim()
               : null,
           phone:
-            typeof phone === "string" && phone.trim() ? phone.trim() : null,
-          confirmed: true, // в админке создаём сразу подтверждённым
+            typeof phone === "string" && phone.trim()
+              ? phone.trim()
+              : null,
+          confirmed: true,
           blocked: false,
           created_at: new Date(),
           updated_at: new Date(),
         },
       });
 
-      if (roleIdNum != null) {
+      if (roleIdNum !== null) {
         await tx.users_role_lnk.create({
-          data: { user_id: created.id, role_id: roleIdNum },
+          data: {
+            user_id: created.id,
+            role_id: roleIdNum,
+          },
         });
       }
 
       return created;
     });
 
-    const role = roleIdNum
-      ? await prisma.roles.findUnique({ where: { id: roleIdNum } })
-      : null;
+    const role =
+      roleIdNum !== null
+        ? await prisma.roles.findUnique({
+            where: { id: roleIdNum },
+          })
+        : null;
 
-    await safeLogActivity({
+    // Запись события безопасности.
+    await safeLogSecurityEvent({
       actorUuid: admin.uuid,
-      targetType: "user",
-      targetId: user.id,
-      action: "create",
+      subjectUuid: user.uuid,
+      event: "user_created",
+      status: "success",
+      severity: "warning",
+      ...getSecurityRequestMetadata(request),
       meta: {
         username: user.username,
         full_name: user.full_name,
@@ -201,7 +285,11 @@ export async function POST(request: NextRequest) {
         createdAt: user.created_at?.toISOString() ?? null,
         avatar: null,
         role: role
-          ? { id: role.id, name: role.name ?? "", type: role.type ?? "" }
+          ? {
+              id: role.id,
+              name: role.name ?? "",
+              type: role.type ?? "",
+            }
           : null,
       },
     });
@@ -211,30 +299,24 @@ export async function POST(request: NextRequest) {
       error.code === "P2002"
     ) {
       const target = (error.meta?.target as string[] | undefined) ?? [];
+
       const field = target.includes("email")
         ? "Email"
         : target.includes("username")
           ? "Username"
           : "Значение";
+
       return NextResponse.json(
         { error: `${field} уже занят` },
         { status: 409 },
       );
     }
+
     console.error("[api/admin/users] POST error:", error);
+
     return NextResponse.json(
       { error: "Внутренняя ошибка сервера" },
       { status: 500 },
     );
-  }
-}
-
-async function safeLogActivity(
-  params: Parameters<typeof logActivity>[0],
-) {
-  try {
-    await logActivity(params);
-  } catch (error) {
-    console.error("[api/admin/users] Activity log error:", error);
   }
 }

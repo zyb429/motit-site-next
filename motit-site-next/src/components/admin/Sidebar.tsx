@@ -22,6 +22,7 @@ import {
   Building2,
   User,
   ShieldCheck,
+  ShieldAlert,
   Bookmark,
   Bell,
   type LucideIcon,
@@ -85,8 +86,22 @@ const GROUPS: NavGroup[] = [
     title: "Система",
     items: [
       { href: "/admin/users", label: "Пользователи", icon: Users },
-      { href: "/admin/organizations", label: "Организации", icon: Building2 },
-      { href: "/admin/activity", label: "История активности", icon: Activity },
+      {
+        href: "/admin/organizations",
+        label: "Организации",
+        icon: Building2,
+      },
+      {
+        href: "/admin/activity",
+        label: "История активности",
+        icon: Activity,
+      },
+      {
+        href: "/admin/security-logs",
+        label: "Журнал безопасности",
+        icon: ShieldAlert,
+        adminOnly: true,
+      },
       {
         href: "/admin/settings",
         label: "Настройки",

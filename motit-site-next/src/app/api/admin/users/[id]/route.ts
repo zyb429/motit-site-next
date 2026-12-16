@@ -7,10 +7,18 @@ import { getCurrentUser } from "@/lib/auth";
 import { Prisma } from "@generated/prisma";
 import bcrypt from "bcryptjs";
 import { logActivity } from "@/lib/activity";
+import {
+  logSecurityEvent,
+  getSecurityRequestMetadata,
+} from "@/lib/security-log";
 
 async function requireAdmin() {
   const user = await getCurrentUser();
-  if (!user || !user.isAdmin) return null;
+
+  if (!user || !user.isAdmin) {
+    return null;
+  }
+
   return user;
 }
 
@@ -20,7 +28,17 @@ async function safeLogActivity(
   try {
     await logActivity(params);
   } catch (error) {
-    console.error("[api/admin/users] Activity log error:", error);
+    console.error("[api/admin/users/:id] Activity log error:", error);
+  }
+}
+
+async function safeLogSecurityEvent(
+  params: Parameters<typeof logSecurityEvent>[0],
+) {
+  try {
+    await logSecurityEvent(params);
+  } catch (error) {
+    console.error("[api/admin/users/:id] Security log error:", error);
   }
 }
 
@@ -53,7 +71,9 @@ export async function PATCH(
       where: { id: userId },
       include: {
         users_role_lnk: {
-          include: { roles: true },
+          include: {
+            roles: true,
+          },
         },
       },
     });
@@ -83,6 +103,19 @@ export async function PATCH(
 
     if (roleId !== undefined) {
       if (admin.id === userId) {
+        await safeLogSecurityEvent({
+          actorUuid: admin.uuid,
+          subjectUuid: before.uuid,
+          event: "role_change_denied",
+          status: "denied",
+          severity: "warning",
+          ...getSecurityRequestMetadata(request),
+          meta: {
+            reason: "self_role_change",
+            username: before.username,
+          },
+        });
+
         return NextResponse.json(
           { error: "Нельзя изменить свою собственную роль" },
           { status: 400 },
@@ -130,7 +163,9 @@ export async function PATCH(
         where: { id: userId },
         include: {
           users_role_lnk: {
-            include: { roles: true },
+            include: {
+              roles: true,
+            },
           },
         },
       });
@@ -138,14 +173,15 @@ export async function PATCH(
       const role = updated?.users_role_lnk?.[0]?.roles ?? null;
 
       if (updated && oldRole?.id !== newRole.id) {
-        await safeLogActivity({
+        await safeLogSecurityEvent({
           actorUuid: admin.uuid,
-          targetType: "user",
-          targetId: userId,
-          action: "update",
+          subjectUuid: updated.uuid,
+          event: "role_changed",
+          status: "success",
+          severity: "warning",
+          ...getSecurityRequestMetadata(request),
           meta: {
             username: updated.username,
-            changedField: "role",
             oldRole: oldRole?.name ?? null,
             newRole: newRole.name,
           },
@@ -186,6 +222,19 @@ export async function PATCH(
       }
 
       if (admin.id === userId && blocked) {
+        await safeLogSecurityEvent({
+          actorUuid: admin.uuid,
+          subjectUuid: before.uuid,
+          event: "user_block_denied",
+          status: "denied",
+          severity: "warning",
+          ...getSecurityRequestMetadata(request),
+          meta: {
+            reason: "self_block",
+            username: before.username,
+          },
+        });
+
         return NextResponse.json(
           { error: "Нельзя заблокировать самого себя" },
           { status: 400 },
@@ -280,7 +329,9 @@ export async function PATCH(
       data,
       include: {
         users_role_lnk: {
-          include: { roles: true },
+          include: {
+            roles: true,
+          },
         },
       },
     });
@@ -288,28 +339,48 @@ export async function PATCH(
     const role = updated.users_role_lnk?.[0]?.roles ?? null;
 
     // ==========================================
-    // 3. Запись блокировки / разблокировки
+    // 3. Блокировка / разблокировка
     // ==========================================
 
     if (changedFields.includes("blocked")) {
-      await safeLogActivity({
+      await safeLogSecurityEvent({
         actorUuid: admin.uuid,
-        targetType: "user",
-        targetId: userId,
-        action: "status_change",
+        subjectUuid: updated.uuid,
+        event: updated.blocked ? "user_blocked" : "user_unblocked",
+        status: "success",
+        severity: "warning",
+        ...getSecurityRequestMetadata(request),
         meta: {
           username: updated.username,
-          status: updated.blocked ? "blocked" : "unblocked",
+          blocked: updated.blocked,
         },
       });
     }
 
     // ==========================================
-    // 4. Запись изменения данных
+    // 4. Изменение пароля
+    // ==========================================
+
+    if (changedFields.includes("password")) {
+      await safeLogSecurityEvent({
+        actorUuid: admin.uuid,
+        subjectUuid: updated.uuid,
+        event: "password_changed_by_admin",
+        status: "success",
+        severity: "warning",
+        ...getSecurityRequestMetadata(request),
+        meta: {
+          username: updated.username,
+        },
+      });
+    }
+
+    // ==========================================
+    // 5. Изменение обычных данных профиля
     // ==========================================
 
     const profileChangedFields = changedFields.filter(
-      (field) => field !== "blocked",
+      (field) => field !== "blocked" && field !== "password",
     );
 
     if (profileChangedFields.length > 0) {
@@ -371,7 +442,7 @@ export async function PATCH(
 
 // DELETE /api/admin/users/:id
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const admin = await requireAdmin();
@@ -395,18 +466,32 @@ export async function DELETE(
     }
 
     if (admin.id === userId) {
+      await safeLogSecurityEvent({
+        actorUuid: admin.uuid,
+        event: "user_delete_denied",
+        status: "denied",
+        severity: "warning",
+        ...getSecurityRequestMetadata(request),
+        meta: {
+          reason: "self_delete",
+          userId,
+        },
+      });
+
       return NextResponse.json(
         { error: "Нельзя удалить самого себя" },
         { status: 400 },
       );
     }
 
-    // Сохраняем информацию до удаления.
+    // Получаем данные пользователя до удаления.
     const targetUser = await prisma.users.findUnique({
       where: { id: userId },
       include: {
         users_role_lnk: {
-          include: { roles: true },
+          include: {
+            roles: true,
+          },
         },
       },
     });
@@ -420,7 +505,7 @@ export async function DELETE(
 
     const role = targetUser.users_role_lnk?.[0]?.roles ?? null;
 
-    // Удаляем пользователя и связи в одной транзакции.
+    // Удаление пользователя и связей.
     await prisma.$transaction(async (tx) => {
       await tx.users_role_lnk.deleteMany({
         where: { user_id: userId },
@@ -431,13 +516,16 @@ export async function DELETE(
       });
     });
 
-    // Записываем событие после успешного удаления.
-    await safeLogActivity({
+    // Записываем событие после удаления.
+    // subjectUuid не передаём: запись пользователя уже удалена.
+    await safeLogSecurityEvent({
       actorUuid: admin.uuid,
-      targetType: "user",
-      targetId: userId,
-      action: "delete",
+      event: "user_deleted",
+      status: "success",
+      severity: "critical",
+      ...getSecurityRequestMetadata(request),
       meta: {
+        subjectUuid: targetUser.uuid,
         username: targetUser.username,
         full_name: targetUser.full_name,
         role: role?.name ?? null,

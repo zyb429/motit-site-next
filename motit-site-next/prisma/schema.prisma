@@ -510,6 +510,9 @@ model users {
   favorites Favorite[]
   postLists PostList[]
 
+  security_logs_as_actor   SecurityLog[] @relation("SecurityLogActor")
+  security_logs_as_subject SecurityLog[] @relation("SecurityLogSubject")
+
   @@index([avatar_id], map: "idx_users_avatar_id")
   @@index([document_id], map: "idx_users_document_id")
 }
@@ -969,4 +972,47 @@ model PuckVersion {
 
   @@index([puck_key, created_at], map: "idx_puck_versions_key_created")
   @@index([created_by_id], map: "idx_puck_versions_author")
+}
+
+
+model SecurityLog {
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  uuid         String   @unique(map: "idx_security_logs_uuid") @default(dbgenerated("(uuid())")) @db.Char(36)
+
+  // Кто инициировал событие. null — система или неизвестный пользователь.
+  actor_uuid   String?  @db.Char(36)
+
+  // Чья учётная запись затронута событием.
+  subject_uuid String?  @db.Char(36)
+
+  // Например: login_success, login_failed, role_changed.
+  event        String   @db.VarChar(60)
+
+  // success | failure | denied | blocked
+  status       String   @db.VarChar(20)
+
+  // info | warning | critical
+  severity     String   @default("info") @db.VarChar(20)
+
+  // Сетевые и технические данные.
+  ip_address   String?  @db.VarChar(45)
+  user_agent   String?  @db.Text
+  request_id   String?  @db.VarChar(64)
+
+  // Дополнительные сведения о событии.
+  meta         Json?
+
+  created_at   DateTime @default(now()) @db.Timestamp(0)
+
+  actor        users?   @relation("SecurityLogActor", fields: [actor_uuid], references: [uuid], onDelete: SetNull, onUpdate: NoAction)
+  subject      users?   @relation("SecurityLogSubject", fields: [subject_uuid], references: [uuid], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([created_at], map: "idx_security_logs_created")
+  @@index([actor_uuid, created_at], map: "idx_security_logs_actor")
+  @@index([subject_uuid, created_at], map: "idx_security_logs_subject")
+  @@index([event, created_at], map: "idx_security_logs_event")
+  @@index([status, created_at], map: "idx_security_logs_status")
+  @@index([ip_address, created_at], map: "idx_security_logs_ip")
+  @@index([request_id], map: "idx_security_logs_request")
+  @@map("security_logs")
 }
