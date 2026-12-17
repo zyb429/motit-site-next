@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -7,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -58,6 +58,36 @@ type PopupOption = {
   description?: string;
 };
 
+// =====================================================
+// FIX: SSR-safe детекция через useSyncExternalStore
+// =====================================================
+
+const emptySubscribe = () => () => {};
+
+function useMounted() {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+function useIsMobile(breakpoint = 1023) {
+  return useSyncExternalStore(
+    (callback) => {
+      const mediaQuery = window.matchMedia(
+        `(max-width: ${breakpoint}px)`,
+      );
+      mediaQuery.addEventListener("change", callback);
+      return () =>
+        mediaQuery.removeEventListener("change", callback);
+    },
+    () =>
+      window.matchMedia(`(max-width: ${breakpoint}px)`).matches,
+    () => false,
+  );
+}
+
 function OrganizationSelect({
   value,
   options,
@@ -71,8 +101,8 @@ function OrganizationSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [mounted, setMounted] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const mounted = useMounted();
+  const isMobile = useIsMobile();
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -106,28 +136,6 @@ function OrganizationSelect({
   const close = useCallback(() => {
     setOpen(false);
     setSearch("");
-  }, []);
-
-  useEffect(() => {
-    setMounted(true);
-
-    const mediaQuery = window.matchMedia(
-      "(max-width: 1023px)",
-    );
-
-    const updateViewport = () => {
-      setIsMobile(mediaQuery.matches);
-    };
-
-    updateViewport();
-    mediaQuery.addEventListener("change", updateViewport);
-
-    return () => {
-      mediaQuery.removeEventListener(
-        "change",
-        updateViewport,
-      );
-    };
   }, []);
 
   useEffect(() => {
@@ -257,7 +265,9 @@ function OrganizationSelect({
     };
   }, [open, isMobile]);
 
+  // FIX: закрытие при смене режима — синхронизация с matchMedia.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- синхронизация с matchMedia
     close();
   }, [isMobile, close]);
 
