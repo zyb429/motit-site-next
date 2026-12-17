@@ -251,12 +251,19 @@ export function TicketThread({
           throw new Error(errData.error || "Ошибка загрузки файлов");
         }
 
-        const uploadedFiles = await uploadRes.json();
+        const uploadedFiles: unknown = await uploadRes.json();
 
         if (Array.isArray(uploadedFiles)) {
-          uploadedFiles.forEach((f: any) => {
-            if (f.id) uploadedFileIds.push(f.id);
-          });
+          for (const item of uploadedFiles) {
+            if (
+              item &&
+              typeof item === "object" &&
+              "id" in item &&
+              typeof (item as { id?: unknown }).id === "number"
+            ) {
+              uploadedFileIds.push((item as { id: number }).id);
+            }
+          }
         }
       }
 
