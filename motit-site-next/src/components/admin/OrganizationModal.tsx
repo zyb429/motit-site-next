@@ -74,6 +74,7 @@ export function OrganizationModal({
 
   useEffect(() => {
     if (isEdit || !memberSearch.trim()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- сброс результатов при пустом поиске
       setUsers([]);
       return;
     }

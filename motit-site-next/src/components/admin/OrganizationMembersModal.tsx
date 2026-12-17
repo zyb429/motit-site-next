@@ -144,6 +144,7 @@ export function OrganizationMembersModal({
   }, [organization.uuid, debouncedCandidateSearch]);
 
   useEffect(() => {
+     // eslint-disable-next-line react-hooks/set-state-in-effect -- setState
     void loadMembers();
   }, [loadMembers]);
 
