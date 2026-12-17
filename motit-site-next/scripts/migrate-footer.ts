@@ -1,7 +1,55 @@
 // scripts/migrate-footer.ts
-import { PrismaClient } from "@generated/prisma/client";
+import { PrismaClient, type Prisma } from "@generated/prisma/client";
 
 const prisma = new PrismaClient();
+
+type PuckBlock = {
+  type: string;
+  props: Record<string, unknown>;
+};
+
+type PuckData = {
+  content: PuckBlock[];
+  root?: { props?: Record<string, unknown> };
+  zones?: Record<string, PuckBlock[]>;
+};
+
+type FooterProps = {
+  logoText?: string;
+  logoHref?: string;
+  logoImageUrl?: string;
+  description?: string;
+  social?: Array<{ name?: string; href?: string }>;
+  columns?: Array<{
+    title?: string;
+    width?: number;
+    type?: string;
+    links?: Array<{
+      label?: string;
+      href?: string;
+      external?: boolean;
+    }>;
+    contacts?: Array<{
+      icon?: string;
+      text?: string;
+      href?: string;
+    }>;
+    support?: {
+      enabled?: boolean;
+      text?: string;
+      button_label?: string;
+      button_href?: string;
+      button_icon?: boolean;
+    };
+  }>;
+  copyright?: string;
+};
+
+function isPuckData(value: unknown): value is PuckData {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return Array.isArray(candidate.content);
+}
 
 async function migrateFooter() {
   // Используем модель GlobalSettings и поле value (JSON)
@@ -14,10 +62,19 @@ async function migrateFooter() {
     return;
   }
 
-  const legacyData = row.value as any;
+  const legacyData: unknown = row.value;
+
+  if (!isPuckData(legacyData)) {
+    console.log("Данные puck_footer имеют неожиданную структуру.");
+    return;
+  }
 
   // 1. Ищем старый компонент Footer
-  const oldFooter = legacyData.content?.find((c: any) => c.type === "Footer");
+  const oldFooter = legacyData.content.find(
+    (c): c is PuckBlock & { props: FooterProps } =>
+      c.type === "Footer",
+  );
+
   if (!oldFooter) {
     console.log(
       "Компонент Footer не найден. Возможно, миграция уже выполнена.",
@@ -29,7 +86,7 @@ async function migrateFooter() {
   const now = Date.now();
 
   // 2. Собираем новые компоненты
-  const newColumns: any[] = [
+  const newColumns: PuckBlock[] = [
     {
       type: "FooterBrand",
       props: {
@@ -44,7 +101,7 @@ async function migrateFooter() {
     },
   ];
 
-  (oldProps.columns || []).forEach((col: any, index: number) => {
+  (oldProps.columns || []).forEach((col, index) => {
     newColumns.push({
       type: "FooterColumn",
       props: {
@@ -65,19 +122,20 @@ async function migrateFooter() {
     });
   });
 
-  const newBottom = [
+  const newBottom: PuckBlock[] = [
     {
       type: "FooterBottom",
       props: {
         id: `FooterBottom-${now}`,
-        copyright: oldProps.copyright || "© 2026 МОТИТ. Все права защищены.",
+        copyright:
+          oldProps.copyright || "© 2026 МОТИТ. Все права защищены.",
         credit: "Разработано в МОТИТ",
       },
     },
   ];
 
   // 3. Новый контейнер
-  const newFooter = {
+  const newFooter: PuckBlock = {
     type: "FooterContainer",
     props: {
       id: `FooterContainer-${now}`,
@@ -87,16 +145,18 @@ async function migrateFooter() {
   };
 
   // 4. Заменяем Footer на FooterContainer
-  const newContent = legacyData.content.map((c: any) =>
+  const newContent = legacyData.content.map((c) =>
     c.type === "Footer" ? newFooter : c,
   );
 
-  const newData = { ...legacyData, content: newContent };
+  const newData: PuckData = { ...legacyData, content: newContent };
 
   // 5. Сохраняем в GlobalSettings.value
+  // FIX: PuckData — JSON-совместимая структура, но TS не может это
+  // доказать из-за отсутствия index signature у PuckBlock.
   await prisma.globalSettings.update({
     where: { key: "puck_footer" },
-    data: { value: newData as any },
+    data: { value: newData as unknown as Prisma.InputJsonValue },
   });
 
   console.log("Миграция завершена:", JSON.stringify(newFooter, null, 2));
