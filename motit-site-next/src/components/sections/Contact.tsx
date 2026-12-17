@@ -15,20 +15,26 @@ export type ContactProps = Omit<ContactViewProps, "fields">;
 
 type Option = { label: string; value: string };
 
+function isOption(value: unknown): value is Option {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    "label" in value &&
+    "value" in value &&
+    typeof (value as { label?: unknown }).label === "string" &&
+    typeof (value as { value?: unknown }).value === "string"
+  );
+}
+
 function parseOptions(
   raw: Prisma.JsonValue | null | undefined,
 ): Option[] | null {
   if (!Array.isArray(raw)) return null;
   const out: Option[] = [];
   for (const o of raw) {
-    if (
-      o &&
-      typeof o === "object" &&
-      !Array.isArray(o) &&
-      typeof (o as any).label === "string" &&
-      typeof (o as any).value === "string"
-    ) {
-      out.push({ label: (o as any).label, value: (o as any).value });
+    if (isOption(o)) {
+      out.push({ label: o.label, value: o.value });
     }
   }
   return out;

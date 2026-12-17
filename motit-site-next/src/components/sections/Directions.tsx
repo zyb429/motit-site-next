@@ -12,9 +12,10 @@ import {
   Activity,
   ShieldCheck,
   ShoppingCart,
+  type LucideIcon,
 } from "lucide-react";
 
-const ICONS = {
+const ICONS: Record<string, LucideIcon> = {
   headphones: Headphones,
   shield: Shield,
   clipboard: ClipboardCheck,
@@ -25,7 +26,7 @@ const ICONS = {
   activity: Activity,
   shieldcheck: ShieldCheck,
   cart: ShoppingCart,
-} as const;
+};
 
 export type DirectionsProps = {
   label: string;
@@ -79,7 +80,8 @@ export default function Directions({
       }
 
       const item = safeItems[i];
-      const Icon = (ICONS as any)[item.icon] ?? Headphones;
+      // FIX: типобезопасный доступ к ICONS вместо `as any`.
+      const Icon: LucideIcon = ICONS[item.icon] ?? Headphones;
 
       result.push(
         <div

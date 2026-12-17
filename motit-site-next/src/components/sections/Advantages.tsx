@@ -1,16 +1,24 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Users, Target, Cpu, Clock, Headphones, Award } from "lucide-react";
+import {
+  Users,
+  Target,
+  Cpu,
+  Clock,
+  Headphones,
+  Award,
+  type LucideIcon,
+} from "lucide-react";
 
-const ICONS = {
+const ICONS: Record<string, LucideIcon> = {
   users: Users,
   target: Target,
   cpu: Cpu,
   clock: Clock,
   headphones: Headphones,
   award: Award,
-} as const;
+};
 
 export type AdvantagesProps = {
   label: string;
@@ -59,7 +67,8 @@ export default function Advantages({
           className="flex flex-wrap gap-5 md:gap-6 justify-center"
         >
           {(items ?? []).map((item, index) => {
-            const Icon = (ICONS as any)[item.icon] ?? Users;
+            // FIX: типобезопасный доступ к ICONS вместо `as any`.
+            const Icon: LucideIcon = ICONS[item.icon] ?? Users;
             return (
               <div
                 key={index}
