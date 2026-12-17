@@ -88,7 +88,7 @@ export default async function AdminTicketsPage({
       }),
     ]);
 
-  const { items, total, totalPages, statusCounts } = result;
+  const { items, total } = result;
   const [lastChanges, histories] = await Promise.all([
     getLastStatusChangesBatch(items.map((t) => t.uuid)),
     getStatusHistoryBatch(items.map((t) => t.uuid)),

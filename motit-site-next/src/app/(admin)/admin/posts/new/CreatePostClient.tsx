@@ -119,7 +119,7 @@ export default memo(function CreatePostClient({
     setValue,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<PostFormInput, any, PostFormData>({
+  } = useForm<PostFormInput, unknown, PostFormData>({
     resolver: zodResolver(postSchema),
     defaultValues: {
       title: "",
@@ -425,7 +425,17 @@ export default memo(function CreatePostClient({
             }
           })();
 
-          const payload: any = {
+          type PostPayload = {
+            title: string;
+            slug: string;
+            content: unknown;
+            excerpt: string;
+            post_status: "draft" | "published";
+            categories?: string[];
+            featured_image?: number;
+          };
+
+          const payload: PostPayload = {
             title: data.title,
             slug,
             content: safeContent,

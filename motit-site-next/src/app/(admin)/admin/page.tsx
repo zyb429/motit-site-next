@@ -14,7 +14,10 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { getRecentActivity } from "@/lib/db/activity";
+import {
+  getRecentActivity,
+  type RecentActivityItem,
+} from "@/lib/db/activity";
 import {
   buildAudienceConditions,
   getAudiencesForRole,
@@ -31,7 +34,11 @@ async function getCounts() {
 
 const TARGET_META: Record<
   string,
-  { icon: typeof FileText; label: string; href: (a: any) => string }
+  {
+    icon: typeof FileText;
+    label: string;
+    href: (a: RecentActivityItem) => string;
+  }
 > = {
   post: {
     icon: FileText,
@@ -41,7 +48,8 @@ const TARGET_META: Record<
   ticket: {
     icon: Ticket,
     label: "заявку(и)",
-    href: (a) => `/admin/tickets/${a.ticket?.uuid ?? a.target_id ?? ""}`,
+    href: (a) =>
+      `/admin/tickets/${a.ticket?.uuid ?? a.target_id ?? ""}`,
   },
   settings: {
     icon: SlidersHorizontal,

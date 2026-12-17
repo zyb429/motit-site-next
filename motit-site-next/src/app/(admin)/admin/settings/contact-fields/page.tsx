@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useForm, useFieldArray, Controller } from "react-hook-form";
+import {
+  useForm,
+  useFieldArray,
+  useWatch,
+  Controller,
+} from "react-hook-form";
 
 type FieldType = "text" | "email" | "tel" | "textarea" | "number" | "select";
 
@@ -21,6 +26,19 @@ type FormField = {
 
 type FormValues = { fields: FormField[] };
 
+// FIX: форма ответа API — описываем явно вместо `any`.
+type RawField = {
+  id?: number;
+  name?: string | null;
+  label?: string | null;
+  type?: string | null;
+  required?: boolean | null;
+  placeholder?: string | null;
+  options?: unknown;
+  sortOrder?: number | null;
+  enabled?: boolean | null;
+};
+
 const NAME_RE = /^[a-z_][a-z0-9_]*$/;
 
 const inputCls =
@@ -32,30 +50,37 @@ export default function ContactFieldsEditor() {
   >("loading");
   const [errorMsg, setErrorMsg] = useState("");
 
-  const { control, register, handleSubmit, reset, watch } =
+  const { control, register, handleSubmit, reset } =
     useForm<FormValues>({
       defaultValues: { fields: [] },
     });
+
   const { fields, append, remove, move } = useFieldArray({
     control,
     name: "fields",
   });
+
+  // FIX: watch("fields") → useWatch({ control, name: "fields" }).
+  // useWatch — хук, который мемоизируется безопасно (в отличие от watch).
+  const watchedFields = useWatch({ control, name: "fields" });
 
   // начальная загрузка
   useEffect(() => {
     fetch("/api/admin/contact-fields")
       .then(async (r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const data = await r.json();
+        const data: unknown = await r.json();
         if (!Array.isArray(data)) throw new Error("Неверный ответ API");
         reset({
-          fields: data.map((f: any, i: number) => ({
+          fields: data.map((f: RawField, i: number) => ({
             name: f.name ?? "",
             label: f.label ?? "",
             type: (f.type ?? "text") as FieldType,
             required: !!f.required,
             placeholder: f.placeholder ?? "",
-            options: Array.isArray(f.options) ? f.options : [],
+            options: Array.isArray(f.options)
+              ? (f.options as Option[])
+              : [],
             sortOrder: i,
             enabled: f.enabled !== false,
           })),
@@ -111,8 +136,6 @@ export default function ContactFieldsEditor() {
       setErrorMsg(e instanceof Error ? e.message : "Ошибка сохранения");
     }
   };
-
-  const watchedFields = watch("fields");
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-4">
