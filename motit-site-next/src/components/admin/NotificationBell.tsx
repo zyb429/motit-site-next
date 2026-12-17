@@ -1,7 +1,13 @@
-
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useCallback,
+} from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -29,13 +35,81 @@ type ChatMessage = ChatNotificationMessage;
 
 const READ_KEY = "motit:readAnnouncementIds";
 
+// =====================================================
+// FIX: SSR-safe чтение localStorage через useSyncExternalStore.
+// Кэш по сырой строке — иначе getSnapshot возвращает новый
+// массив на каждый вызов и React уходит в бесконечный цикл.
+// =====================================================
+
+const EMPTY_IDS: number[] = [];
+const getServerSnapshot = () => EMPTY_IDS;
+
+let lastRaw: string | null | undefined;
+let lastParsed: number[] = EMPTY_IDS;
+
+function getClientSnapshot(): number[] {
+  try {
+    const raw = localStorage.getItem(READ_KEY);
+
+    if (raw === lastRaw) return lastParsed;
+
+    lastRaw = raw;
+
+    const parsed = raw ? JSON.parse(raw) : [];
+    lastParsed = Array.isArray(parsed)
+      ? parsed.filter((id): id is number => typeof id === "number")
+      : EMPTY_IDS;
+
+    return lastParsed;
+  } catch {
+    lastRaw = undefined;
+    lastParsed = EMPTY_IDS;
+    return EMPTY_IDS;
+  }
+}
+
+function useReadIds(): [number[], (next: number[]) => void] {
+  const [override, setOverride] = useState<number[] | null>(null);
+
+  const stored = useSyncExternalStore<number[]>(
+    (callback) => {
+      const handleStorage = (event: StorageEvent) => {
+        if (event.key === READ_KEY) {
+          lastRaw = undefined;
+          callback();
+        }
+      };
+      window.addEventListener("storage", handleStorage);
+      return () => window.removeEventListener("storage", handleStorage);
+    },
+    getClientSnapshot,
+    getServerSnapshot,
+  );
+
+  const value = override ?? stored;
+
+  const setValue = useCallback((next: number[]) => {
+    setOverride(next);
+    try {
+      localStorage.setItem(READ_KEY, JSON.stringify(next));
+    } catch {
+      // localStorage может быть недоступен.
+    }
+  }, []);
+
+  return [value, setValue];
+}
+
 export function NotificationBell() {
   const pathname = usePathname();
 
   const [open, setOpen] = useState(false);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [readIds, setReadIds] = useState<number[]>([]);
+
+  // FIX: readIds через useSyncExternalStore вместо useState + useEffect
+  const [readIds, setReadIds] = useReadIds();
+
   const [position, setPosition] = useState({ left: 16, top: 72 });
   const [mounted, setMounted] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -48,25 +122,13 @@ export function NotificationBell() {
     ? "/admin/chat"
     : "/cabinet/chat";
 
+  // FIX: SSR-guard для createPortal — канонический паттерн.
   useEffect(() => {
-    setMounted(true); // eslint-disable-line react-hooks/set-state-in-effect
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR hydration guard для createPortal
+    setMounted(true);
   }, []);
 
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(READ_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-
-      setReadIds(
-        Array.isArray(parsed)
-          ? parsed.filter((id): id is number => typeof id === "number")
-          : [],
-      ); // eslint-disable-line react-hooks/set-state-in-effect
-    } catch {
-      setReadIds([]);
-    }
-  }, []);
-
+  // Подписка на уведомления (внешняя система — EventSource/WebSocket)
   useEffect(() => {
     return subscribeNotifications((data) => {
       const announcementsList = (data.announcements ?? []) as Announcement[];
@@ -187,18 +249,8 @@ export function NotificationBell() {
 
   const unreadCount = unreadAnnouncements.length + messages.length;
 
-  const saveReadIds = (next: number[]) => {
-    setReadIds(next);
-
-    try {
-      localStorage.setItem(READ_KEY, JSON.stringify(next));
-    } catch {
-      // localStorage может быть недоступен.
-    }
-  };
-
   const markAllRead = () => {
-    saveReadIds(
+    setReadIds(
       Array.from(
         new Set([...readIds, ...announcements.map((item) => item.id)]),
       ),
@@ -207,8 +259,7 @@ export function NotificationBell() {
 
   const markRead = (id: number) => {
     if (readIds.includes(id)) return;
-
-    saveReadIds([...readIds, id]);
+    setReadIds([...readIds, id]);
   };
 
   return (
