@@ -8,6 +8,7 @@ import {
   useEffect,
   useRef,
   useCallback,
+  useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -120,6 +121,32 @@ function SortHeader({
   );
 }
 
+const emptySubscribe = () => () => {};
+
+function useMounted() {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+function useIsMobile(breakpoint = 1023) {
+  return useSyncExternalStore(
+    (callback) => {
+      const mediaQuery = window.matchMedia(
+        `(max-width: ${breakpoint}px)`,
+      );
+      mediaQuery.addEventListener("change", callback);
+      return () =>
+        mediaQuery.removeEventListener("change", callback);
+    },
+    () =>
+      window.matchMedia(`(max-width: ${breakpoint}px)`).matches,
+    () => false,
+  );
+}
+
 function SelectPopover({
   value,
   options,
@@ -143,8 +170,8 @@ function SelectPopover({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [isMobile, setIsMobile] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const isMobile = useIsMobile();
+  const mounted = useMounted();
 
   const [position, setPosition] = useState({
     top: 0,
@@ -192,28 +219,6 @@ function SelectPopover({
     onChange(nextValue);
     close();
   };
-
-  useEffect(() => {
-    setMounted(true);
-
-    const mediaQuery = window.matchMedia(
-      "(max-width: 1023px)",
-    );
-
-    const updateViewport = () => {
-      setIsMobile(mediaQuery.matches);
-    };
-
-    updateViewport();
-    mediaQuery.addEventListener("change", updateViewport);
-
-    return () => {
-      mediaQuery.removeEventListener(
-        "change",
-        updateViewport,
-      );
-    };
-  }, []);
 
   useEffect(() => {
     if (!open || isMobile) return;
@@ -360,7 +365,9 @@ function SelectPopover({
     };
   }, [open, isMobile]);
 
+  // Закрытие при смене режима — синхронизация с matchMedia.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- синхронизация с matchMedia
     close();
   }, [isMobile, close]);
 
