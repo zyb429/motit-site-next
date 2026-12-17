@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -95,22 +96,22 @@ function SortHeader({
   const isActive = currentSortKey === sortKeyName;
 
   return (
-    <th className="px-4 py-3 text-left">
+    <th className="min-w-0 px-2 py-3 text-left">
       <button
         type="button"
         onClick={() => onToggle(sortKeyName)}
-        className="inline-flex select-none items-center gap-1.5 whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-(--text-muted) transition-colors hover:text-(--text-primary)"
+        className="inline-flex max-w-full select-none items-center gap-1 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) transition-colors hover:text-(--text-primary) sm:text-xs"
       >
-        {label}
+        <span className="truncate">{label}</span>
 
         {isActive ? (
           currentSortDir === "asc" ? (
-            <ArrowUp className="h-3.5 w-3.5 text-(--accent)" />
+            <ArrowUp className="h-3.5 w-3.5 shrink-0 text-(--accent)" />
           ) : (
-            <ArrowDown className="h-3.5 w-3.5 text-(--accent)" />
+            <ArrowDown className="h-3.5 w-3.5 shrink-0 text-(--accent)" />
           )
         ) : (
-          <span className="flex h-3.5 w-3.5 items-center justify-center opacity-0">
+          <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center opacity-0">
             <ArrowUp className="h-3 w-3" />
           </span>
         )}
@@ -368,7 +369,7 @@ function SelectPopover({
     disabled:opacity-50
     ${
       compact
-        ? "h-9 max-w-[190px] rounded-full px-3 text-xs"
+        ? "h-8 w-full min-w-0 max-w-full rounded-full px-2 text-[11px]"
         : ""
     }
   `;
@@ -378,7 +379,7 @@ function SelectPopover({
       {searchable && (
         <div className="shrink-0 p-1">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--text-muted)" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-(--text-muted)" />
 
             <input
               type="search"
@@ -388,7 +389,7 @@ function SelectPopover({
               }
               placeholder={searchPlaceholder}
               autoFocus
-              className="h-10 w-full rounded-lg border border-(--border) bg-(--bg-secondary) pl-9 pr-3 text-sm text-(--text-primary) outline-none transition-colors placeholder:text-(--text-muted) focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/15"
+              className="block h-10 w-full appearance-none rounded-lg border border-(--border) bg-(--bg-secondary) pl-9 pr-3 text-sm leading-normal text-(--text-primary) outline-none transition-colors placeholder:text-(--text-muted) focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/15"
             />
           </div>
         </div>
@@ -779,7 +780,6 @@ export function UsersTable({
     }
   };
 
-  // Назначение основной организации пользователя.
   const updatePrimaryOrganization = async (
     user: User,
     organizationUuid: string,
@@ -917,7 +917,6 @@ export function UsersTable({
     />
   );
 
-  // Выбор основной организации из уже привязанных организаций.
   const renderPrimaryOrganizationSelect = (user: User) => {
     const organizations = user.organizations ?? [];
 
@@ -937,9 +936,9 @@ export function UsersTable({
 
     return (
       <div className="min-w-0 space-y-1.5">
-        <div className="flex items-center gap-1.5">
-          <Star className="h-3 w-3 text-amber-400" />
-          <span className="text-[11px] font-medium text-(--text-muted)">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Star className="h-3 w-3 shrink-0 text-amber-400" />
+          <span className="truncate text-[11px] font-medium text-(--text-muted)">
             Основная организация
           </span>
         </div>
@@ -971,7 +970,7 @@ export function UsersTable({
     const isBusy = busyId === user.id;
 
     return (
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 items-center gap-0.5">
         {isBusy && (
           <Loader2 className="h-4 w-4 animate-spin text-(--accent)" />
         )}
@@ -982,9 +981,9 @@ export function UsersTable({
           disabled={isBusy}
           title="Редактировать"
           aria-label="Редактировать"
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-(--text-muted) transition-colors hover:bg-(--accent-dim) hover:text-(--accent) disabled:opacity-50"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-muted) transition-colors hover:bg-(--accent-dim) hover:text-(--accent) disabled:opacity-50"
         >
-          <Pencil className="h-4 w-4" />
+          <Pencil className="h-3.5 w-3.5" />
         </button>
 
         <button
@@ -1001,16 +1000,16 @@ export function UsersTable({
           aria-label={
             user.blocked ? "Разблокировать" : "Заблокировать"
           }
-          className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors disabled:opacity-50 ${
+          className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-50 ${
             user.blocked
               ? "text-(--accent) hover:bg-(--accent-dim)"
               : "text-(--text-muted) hover:bg-yellow-500/10 hover:text-yellow-400"
           }`}
         >
           {user.blocked ? (
-            <CheckCircle2 className="h-4 w-4" />
+            <CheckCircle2 className="h-3.5 w-3.5" />
           ) : (
-            <Ban className="h-4 w-4" />
+            <Ban className="h-3.5 w-3.5" />
           )}
         </button>
 
@@ -1020,9 +1019,9 @@ export function UsersTable({
           disabled={isBusy}
           title="Удалить"
           aria-label="Удалить"
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-(--text-muted) transition-colors hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-muted) transition-colors hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="h-3.5 w-3.5" />
         </button>
       </div>
     );
@@ -1196,7 +1195,6 @@ export function UsersTable({
                       </div>
                     )}
 
-                  {/* ОСНОВНАЯ ОРГАНИЗАЦИЯ */}
                   {renderPrimaryOrganizationSelect(user)}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-(--border) pt-3">
@@ -1225,12 +1223,22 @@ export function UsersTable({
       </div>
 
       {/* DESKTOP TABLE */}
-      <div className="hidden overflow-hidden rounded-2xl border border-(--border) bg-(--bg-card) shadow-sm md:block">
+      <div className="hidden min-w-0 overflow-hidden rounded-2xl border border-(--border) bg-(--bg-card) shadow-sm md:block">
         {filtered.length === 0 ? (
           <EmptyUsers hasFilters={hasFilters} />
         ) : (
-          <div className="w-full overflow-x-auto overscroll-x-contain">
-            <table className="w-full min-w-[1000px]">
+          <div className="w-full min-w-0">
+            <table className="w-full table-fixed">
+              <colgroup>
+                <col className="w-[19%]" />
+                <col className="w-[15%]" />
+                <col className="w-[12%]" />
+                <col className="w-[11%]" />
+                <col className="w-[21%]" />
+                <col className="w-[12%]" />
+                <col className="w-[10%]" />
+              </colgroup>
+
               <thead className="border-b border-(--border) bg-(--bg-secondary)">
                 <tr>
                   <SortHeader
@@ -1249,11 +1257,11 @@ export function UsersTable({
                     onToggle={toggleSort}
                   />
 
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-(--text-muted)">
+                  <th className="px-2 py-3 text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) sm:text-xs">
                     Телефон
                   </th>
 
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-(--text-muted)">
+                  <th className="px-2 py-3 text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) sm:text-xs">
                     Роль
                   </th>
 
@@ -1268,12 +1276,12 @@ export function UsersTable({
                   <SortHeader
                     label="Регистрация"
                     sortKeyName="createdAt"
-                    currentSortKey={sortKey}
                     currentSortDir={sortDir}
+                    currentSortKey={sortKey}
                     onToggle={toggleSort}
                   />
 
-                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-(--text-muted)">
+                  <th className="px-1 py-3 text-right text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) sm:text-xs">
                     Действия
                   </th>
                 </tr>
@@ -1289,51 +1297,57 @@ export function UsersTable({
                       key={user.id}
                       className="transition-colors hover:bg-(--bg-secondary)/50"
                     >
-                      <td className="px-4 py-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                          {renderAvatar(user, "h-9 w-9")}
+                      <td className="min-w-0 px-2 py-3">
+                        <div className="flex min-w-0 items-center gap-2">
+                          {renderAvatar(user, "h-8 w-8")}
 
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="max-w-48 truncate text-sm font-medium text-(--text-primary)">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex min-w-0 items-center gap-1">
+                              <span className="min-w-0 truncate text-sm font-medium text-(--text-primary)">
                                 {displayName}
                               </span>
 
                               {user.blocked && (
-                                <span className="shrink-0 rounded-md bg-red-500/10 px-1.5 py-0.5 text-[10px] font-medium text-red-400">
-                                  Заблокирован
+                                <span className="shrink-0 rounded-md bg-red-500/10 px-1 py-0.5 text-[9px] font-medium text-red-400">
+                                  Блок.
                                 </span>
                               )}
                             </div>
 
-                            <p className="max-w-48 truncate text-xs text-(--text-muted)">
+                            <p className="truncate text-xs text-(--text-muted)">
                               @{user.username}
                             </p>
                           </div>
                         </div>
                       </td>
 
-                      <td className="max-w-56 px-4 py-3">
-                        <span className="block truncate text-sm text-(--text-secondary)">
+                      <td className="min-w-0 px-2 py-3">
+                        <span
+                          title={user.email}
+                          className="block truncate text-xs text-(--text-secondary)"
+                        >
                           {user.email || "—"}
                         </span>
                       </td>
 
-                      <td className="px-4 py-3">
-                        <span className="whitespace-nowrap text-sm text-(--text-secondary)">
+                      <td className="min-w-0 px-2 py-3">
+                        <span
+                          title={user.phone || ""}
+                          className="block truncate text-xs text-(--text-secondary)"
+                        >
                           {user.phone || "—"}
                         </span>
                       </td>
 
-                      <td className="px-4 py-3">
+                      <td className="min-w-0 px-2 py-3">
                         {renderRoleSelect(user)}
                       </td>
 
-                      <td className="px-4 py-3">
-                        <div className="min-w-[210px] space-y-2">
+                      <td className="min-w-0 px-2 py-3">
+                        <div className="min-w-0 space-y-2">
                           {user.organizations &&
                           user.organizations.length > 0 ? (
-                            <div className="flex max-w-52 flex-wrap gap-1">
+                            <div className="flex min-w-0 flex-wrap gap-1">
                               {user.organizations
                                 .slice(0, 2)
                                 .map((organization) => (
@@ -1344,7 +1358,7 @@ export function UsersTable({
                                         ? " · основная"
                                         : ""
                                     }`}
-                                    className={`max-w-36 truncate rounded-full border px-2 py-0.5 text-xs ${
+                                    className={`max-w-full truncate rounded-full border px-1.5 py-0.5 text-[10px] ${
                                       organization.is_primary
                                         ? "border-(--accent)/20 bg-(--accent-dim) text-(--accent)"
                                         : "border-(--border) bg-(--bg-secondary) text-(--text-secondary)"
@@ -1355,7 +1369,7 @@ export function UsersTable({
                                 ))}
 
                               {user.organizations.length > 2 && (
-                                <span className="self-center text-xs text-(--text-muted)">
+                                <span className="self-center text-[10px] text-(--text-muted)">
                                   +{user.organizations.length - 2}
                                 </span>
                               )}
@@ -1370,8 +1384,8 @@ export function UsersTable({
                         </div>
                       </td>
 
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <span className="text-xs text-(--text-secondary)">
+                      <td className="min-w-0 px-2 py-3">
+                        <span className="block whitespace-normal text-xs text-(--text-secondary)">
                           {formatDate(
                             user.createdAt,
                             timezone,
@@ -1381,7 +1395,7 @@ export function UsersTable({
                         </span>
                       </td>
 
-                      <td className="px-4 py-3">
+                      <td className="min-w-0 px-1 py-3">
                         <div className="flex justify-end">
                           {renderActions(user)}
                         </div>
