@@ -387,16 +387,6 @@ export function UnifiedPagination({
             <ChevronRight className="h-[18px] w-[18px]" />,
           )}
         </div>
-
-        <div className="flex items-center gap-2 text-xs text-(--text-muted)">
-          <span>
-            Страница{" "}
-            <span className="font-semibold text-(--text-primary)">
-              {page}
-            </span>{" "}
-            из {safeTotal}
-          </span>
-        </div>
       </div>
 
       {editing &&
