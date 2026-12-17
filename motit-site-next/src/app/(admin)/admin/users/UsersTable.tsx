@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -25,6 +24,7 @@ import {
   ChevronDown,
   Check,
   X,
+  Star,
 } from "lucide-react";
 import { EditUserModal } from "@/components/admin/EditUserModal";
 import { formatDate } from "@/lib/format-date";
@@ -99,13 +99,7 @@ function SortHeader({
       <button
         type="button"
         onClick={() => onToggle(sortKeyName)}
-        className="
-          inline-flex select-none items-center gap-1.5
-          whitespace-nowrap text-xs font-semibold
-          uppercase tracking-wider
-          text-(--text-muted)
-          transition-colors hover:text-(--text-primary)
-        "
+        className="inline-flex select-none items-center gap-1.5 whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-(--text-muted) transition-colors hover:text-(--text-primary)"
       >
         {label}
 
@@ -125,21 +119,6 @@ function SortHeader({
   );
 }
 
-/**
- * Универсальный SelectPopover.
- *
- * Desktop:
- * - Portal
- * - Автоматическое позиционирование
- * - Открытие вверх/вниз
- * - Закрытие по Escape и клику вне меню
- *
- * Mobile:
- * - Bottom Sheet
- * - Затемнение фона
- * - Блокировка прокрутки
- * - Поиск и выбор элементов
- */
 function SelectPopover({
   value,
   options,
@@ -213,7 +192,6 @@ function SelectPopover({
     close();
   };
 
-  // Определение мобильного устройства.
   useEffect(() => {
     setMounted(true);
 
@@ -226,7 +204,6 @@ function SelectPopover({
     };
 
     updateViewport();
-
     mediaQuery.addEventListener("change", updateViewport);
 
     return () => {
@@ -237,7 +214,6 @@ function SelectPopover({
     };
   }, []);
 
-  // Позиционирование desktop dropdown.
   useEffect(() => {
     if (!open || isMobile) return;
 
@@ -247,7 +223,6 @@ function SelectPopover({
       if (!trigger) return;
 
       const rect = trigger.getBoundingClientRect();
-
       const padding = 12;
       const gap = 6;
 
@@ -305,18 +280,10 @@ function SelectPopover({
     updatePosition();
 
     window.addEventListener("resize", updatePosition);
-    window.addEventListener(
-      "scroll",
-      updatePosition,
-      true,
-    );
+    window.addEventListener("scroll", updatePosition, true);
 
     return () => {
-      window.removeEventListener(
-        "resize",
-        updatePosition,
-      );
-
+      window.removeEventListener("resize", updatePosition);
       window.removeEventListener(
         "scroll",
         updatePosition,
@@ -325,7 +292,6 @@ function SelectPopover({
     };
   }, [open, isMobile]);
 
-  // Закрытие по клику вне меню и Escape.
   useEffect(() => {
     if (!open) return;
 
@@ -357,18 +323,13 @@ function SelectPopover({
       "pointerdown",
       handlePointerDown,
     );
-
-    document.addEventListener(
-      "keydown",
-      handleKeyDown,
-    );
+    document.addEventListener("keydown", handleKeyDown);
 
     return () => {
       document.removeEventListener(
         "pointerdown",
         handlePointerDown,
       );
-
       document.removeEventListener(
         "keydown",
         handleKeyDown,
@@ -376,22 +337,17 @@ function SelectPopover({
     };
   }, [open, isMobile, close]);
 
-  // Блокировка прокрутки мобильной страницы.
   useEffect(() => {
     if (!open || !isMobile) return;
 
-    const previousOverflow =
-      document.body.style.overflow;
-
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     return () => {
-      document.body.style.overflow =
-        previousOverflow;
+      document.body.style.overflow = previousOverflow;
     };
   }, [open, isMobile]);
 
-  // Закрытие при переходе между мобильным и desktop.
   useEffect(() => {
     close();
   }, [isMobile, close]);
@@ -422,14 +378,7 @@ function SelectPopover({
       {searchable && (
         <div className="shrink-0 p-1">
           <div className="relative">
-            <Search
-              className="
-                pointer-events-none absolute
-                left-3 top-1/2 h-4 w-4
-                -translate-y-1/2
-                text-(--text-muted)
-              "
-            />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--text-muted)" />
 
             <input
               type="search"
@@ -439,18 +388,7 @@ function SelectPopover({
               }
               placeholder={searchPlaceholder}
               autoFocus
-              className="
-                h-10 w-full rounded-lg
-                border border-(--border)
-                bg-(--bg-secondary)
-                pl-9 pr-3 text-sm
-                text-(--text-primary)
-                outline-none transition-colors
-                placeholder:text-(--text-muted)
-                focus:border-(--accent)
-                focus:ring-2
-                focus:ring-(--accent)/15
-              "
+              className="h-10 w-full rounded-lg border border-(--border) bg-(--bg-secondary) pl-9 pr-3 text-sm text-(--text-primary) outline-none transition-colors placeholder:text-(--text-muted) focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/15"
             />
           </div>
         </div>
@@ -472,21 +410,12 @@ function SelectPopover({
                   type="button"
                   role="option"
                   aria-selected={selected}
-                  onClick={() =>
-                    handleSelect(option.value)
-                  }
-                  className={`
-                    flex w-full min-w-0
-                    items-center gap-3
-                    rounded-lg px-3 py-2.5
-                    text-left text-sm
-                    transition-colors duration-150
-                    ${
-                      selected
-                        ? "bg-(--accent-dim) text-(--accent)"
-                        : "text-(--text-primary) hover:bg-(--bg-secondary)"
-                    }
-                  `}
+                  onClick={() => handleSelect(option.value)}
+                  className={`flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors duration-150 ${
+                    selected
+                      ? "bg-(--accent-dim) text-(--accent)"
+                      : "text-(--text-primary) hover:bg-(--bg-secondary)"
+                  }`}
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">
@@ -516,14 +445,8 @@ function SelectPopover({
     mounted && open
       ? createPortal(
           isMobile ? (
-            // MOBILE BOTTOM SHEET
             <div
-              className="
-                fixed inset-0 z-[9999]
-                flex items-end justify-center
-                bg-black/50 backdrop-blur-[2px]
-                animate-in fade-in duration-150
-              "
+              className="fixed inset-0 z-[9999] flex items-end justify-center bg-black/50 backdrop-blur-[2px] animate-in fade-in duration-150"
               onClick={close}
             >
               <div
@@ -531,37 +454,21 @@ function SelectPopover({
                 role="dialog"
                 aria-modal="true"
                 aria-label={ariaLabel}
-                className="
-                  flex max-h-[85dvh] w-full
-                  flex-col overflow-hidden
-                  rounded-t-2xl
-                  border border-(--border)
-                  bg-(--bg-card)
-                  text-(--text-primary)
-                  shadow-2xl
-                  animate-in slide-in-from-bottom
-                  duration-200
-                "
+                className="flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-(--border) bg-(--bg-card) text-(--text-primary) shadow-2xl animate-in slide-in-from-bottom duration-200"
                 style={{
-                  paddingBottom:
-                    "env(safe-area-inset-bottom)",
+                  paddingBottom: "env(safe-area-inset-bottom)",
                 }}
-                onClick={(event) =>
-                  event.stopPropagation()
-                }
+                onClick={(event) => event.stopPropagation()}
               >
-                {/* Индикатор */}
                 <div className="shrink-0 px-4 pb-2 pt-3">
                   <div className="mx-auto h-1 w-10 rounded-full bg-(--text-muted)/30" />
                 </div>
 
-                {/* Заголовок */}
                 <div className="flex shrink-0 items-center justify-between gap-3 border-b border-(--border) px-4 py-3">
                   <div className="min-w-0">
                     <h3 className="truncate text-sm font-semibold">
                       {ariaLabel}
                     </h3>
-
                     <p className="mt-0.5 truncate text-xs text-(--text-muted)">
                       {selectedOption?.label ?? placeholder}
                     </p>
@@ -571,36 +478,21 @@ function SelectPopover({
                     type="button"
                     onClick={close}
                     aria-label="Закрыть"
-                    className="
-                      flex h-9 w-9 shrink-0
-                      items-center justify-center
-                      rounded-full
-                      bg-(--bg-secondary)
-                      text-(--text-muted)
-                      transition-colors
-                      hover:text-(--text-primary)
-                    "
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-(--bg-secondary) text-(--text-muted) transition-colors hover:text-(--text-primary)"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
 
-                {/* Список */}
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-2">
                   {renderOptions()}
                 </div>
 
-                {/* Кнопка */}
                 <div className="shrink-0 border-t border-(--border) p-3">
                   <button
                     type="button"
                     onClick={close}
-                    className="
-                      h-11 w-full rounded-xl
-                      bg-(--accent) px-4
-                      text-sm font-semibold text-white
-                      transition-opacity hover:opacity-90
-                    "
+                    className="h-11 w-full rounded-xl bg-(--accent) px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                   >
                     Готово
                   </button>
@@ -608,22 +500,11 @@ function SelectPopover({
               </div>
             </div>
           ) : (
-            // DESKTOP DROPDOWN
             <div
               ref={menuRef}
               role="listbox"
               aria-label={ariaLabel}
-              className="
-                fixed z-[10000]
-                flex flex-col overflow-hidden
-                rounded-xl
-                border border-(--border)
-                bg-(--bg-card)
-                p-1.5 text-(--text-primary)
-                shadow-xl shadow-black/10
-                animate-in fade-in zoom-in-95
-                duration-100
-              "
+              className="fixed z-[10000] flex flex-col overflow-hidden rounded-xl border border-(--border) bg-(--bg-card) p-1.5 text-(--text-primary) shadow-xl shadow-black/10 animate-in fade-in zoom-in-95 duration-100"
               style={{
                 top: position.top,
                 left: position.left,
@@ -644,7 +525,6 @@ function SelectPopover({
 
   return (
     <>
-      {/* DESKTOP */}
       <div className="hidden min-w-0 lg:block">
         <button
           ref={desktopTriggerRef}
@@ -661,21 +541,13 @@ function SelectPopover({
           </span>
 
           <ChevronDown
-            className={`
-              h-4 w-4 shrink-0
-              text-(--text-muted)
-              transition-transform duration-200
-              ${
-                open && !isMobile
-                  ? "rotate-180"
-                  : ""
-              }
-            `}
+            className={`h-4 w-4 shrink-0 text-(--text-muted) transition-transform duration-200 ${
+              open && !isMobile ? "rotate-180" : ""
+            }`}
           />
         </button>
       </div>
 
-      {/* MOBILE */}
       <div className="min-w-0 lg:hidden">
         <button
           ref={mobileTriggerRef}
@@ -692,16 +564,9 @@ function SelectPopover({
           </span>
 
           <ChevronDown
-            className={`
-              h-4 w-4 shrink-0
-              text-(--text-muted)
-              transition-transform duration-200
-              ${
-                open && isMobile
-                  ? "rotate-180"
-                  : ""
-              }
-            `}
+            className={`h-4 w-4 shrink-0 text-(--text-muted) transition-transform duration-200 ${
+              open && isMobile ? "rotate-180" : ""
+            }`}
           />
         </button>
       </div>
@@ -735,7 +600,6 @@ export function UsersTable({
   locale = "ru",
 }: Props) {
   const router = useRouter();
-
   const [isPending, startTransition] = useTransition();
 
   const [query, setQuery] = useState("");
@@ -748,18 +612,9 @@ export function UsersTable({
   const [sortDir, setSortDir] =
     useState<SortDir>("desc");
 
-  const [busyId, setBusyId] =
-    useState<number | null>(null);
-
-  const [editingUser, setEditingUser] =
-    useState<User | null>(null);
-
-  const [error, setError] =
-    useState<string | null>(null);
-
-  // ===================================================
-  // FILTER OPTIONS
-  // ===================================================
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const roleFilterOptions = useMemo<DropdownOption[]>(
     () => [
@@ -775,27 +630,22 @@ export function UsersTable({
     [roles],
   );
 
-  const organizationFilterOptions =
-    useMemo<DropdownOption[]>(
-      () => [
-        {
-          value: "all",
-          label: "Все организации",
-        },
-        ...allOrganizations.map((organization) => ({
-          value: organization.uuid,
-          label: organization.name,
-          description: organization.inn
-            ? `ИНН: ${organization.inn}`
-            : undefined,
-        })),
-      ],
-      [allOrganizations],
-    );
-
-  // ===================================================
-  // SORT
-  // ===================================================
+  const organizationFilterOptions = useMemo<DropdownOption[]>(
+    () => [
+      {
+        value: "all",
+        label: "Все организации",
+      },
+      ...allOrganizations.map((organization) => ({
+        value: organization.uuid,
+        label: organization.name,
+        description: organization.inn
+          ? `ИНН: ${organization.inn}`
+          : undefined,
+      })),
+    ],
+    [allOrganizations],
+  );
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -804,15 +654,9 @@ export function UsersTable({
       );
     } else {
       setSortKey(key);
-      setSortDir(
-        key === "createdAt" ? "desc" : "asc",
-      );
+      setSortDir(key === "createdAt" ? "desc" : "asc");
     }
   };
-
-  // ===================================================
-  // FILTERED USERS
-  // ===================================================
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase().trim();
@@ -834,8 +678,7 @@ export function UsersTable({
       const matchOrg =
         orgFilter === "all" ||
         user.organizations?.some(
-          (organization) =>
-            organization.uuid === orgFilter,
+          (organization) => organization.uuid === orgFilter,
         );
 
       return matchQuery && matchRole && matchOrg;
@@ -860,24 +703,20 @@ export function UsersTable({
           break;
 
         case "createdAt":
-          comparison = a.createdAt.localeCompare(
-            b.createdAt,
-          );
+          comparison = a.createdAt.localeCompare(b.createdAt);
           break;
 
         case "organizations": {
           const aOrganization =
             a.organizations?.find(
-              (organization) =>
-                organization.is_primary,
+              (organization) => organization.is_primary,
             )?.name ??
             a.organizations?.[0]?.name ??
             "";
 
           const bOrganization =
             b.organizations?.find(
-              (organization) =>
-                organization.is_primary,
+              (organization) => organization.is_primary,
             )?.name ??
             b.organizations?.[0]?.name ??
             "";
@@ -886,14 +725,11 @@ export function UsersTable({
             bOrganization,
             "ru",
           );
-
           break;
         }
       }
 
-      return sortDir === "asc"
-        ? comparison
-        : -comparison;
+      return sortDir === "asc" ? comparison : -comparison;
     });
 
     return result;
@@ -906,10 +742,6 @@ export function UsersTable({
     sortDir,
   ]);
 
-  // ===================================================
-  // UPDATE USER
-  // ===================================================
-
   const updateUser = async (
     id: number,
     patch: {
@@ -921,16 +753,13 @@ export function UsersTable({
     setBusyId(id);
 
     try {
-      const response = await fetch(
-        `/api/admin/users/${id}`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(patch),
+      const response = await fetch(`/api/admin/users/${id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify(patch),
+      });
 
       if (!response.ok) {
         const responseError = await response
@@ -944,17 +773,60 @@ export function UsersTable({
 
       startTransition(() => router.refresh());
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Ошибка",
-      );
+      setError(e instanceof Error ? e.message : "Ошибка");
     } finally {
       setBusyId(null);
     }
   };
 
-  // ===================================================
-  // DELETE USER
-  // ===================================================
+  // Назначение основной организации пользователя.
+  const updatePrimaryOrganization = async (
+    user: User,
+    organizationUuid: string,
+  ) => {
+    if (!organizationUuid || busyId !== null) return;
+
+    const organization = user.organizations?.find(
+      (item) => item.uuid === organizationUuid,
+    );
+
+    if (!organization || organization.is_primary) return;
+
+    setError(null);
+    setBusyId(user.id);
+
+    try {
+      const response = await fetch(
+        `/api/admin/users/${user.id}/organizations/${organizationUuid}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            isPrimary: true,
+          }),
+        },
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          data.error ||
+            "Не удалось изменить основную организацию",
+        );
+      }
+
+      startTransition(() => router.refresh());
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Ошибка изменения организации",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const deleteUser = async (
     id: number,
@@ -972,12 +844,9 @@ export function UsersTable({
     setBusyId(id);
 
     try {
-      const response = await fetch(
-        `/api/admin/users/${id}`,
-        {
-          method: "DELETE",
-        },
-      );
+      const response = await fetch(`/api/admin/users/${id}`, {
+        method: "DELETE",
+      });
 
       if (!response.ok) {
         const responseError = await response
@@ -991,17 +860,11 @@ export function UsersTable({
 
       startTransition(() => router.refresh());
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Ошибка",
-      );
+      setError(e instanceof Error ? e.message : "Ошибка");
     } finally {
       setBusyId(null);
     }
   };
-
-  // ===================================================
-  // DATE OPTIONS
-  // ===================================================
 
   const dateOpts = {
     day: "numeric" as const,
@@ -1009,26 +872,15 @@ export function UsersTable({
     year: "numeric" as const,
   };
 
-  // ===================================================
-  // AVATAR
-  // ===================================================
-
   const renderAvatar = (
     user: User,
     size = "h-10 w-10",
   ) => {
-    const displayName =
-      user.full_name || user.username;
+    const displayName = user.full_name || user.username;
 
     return (
       <div
-        className={`
-          flex ${size} shrink-0
-          items-center justify-center
-          overflow-hidden rounded-full
-          border border-(--border)
-          bg-(--bg-secondary)
-        `}
+        className={`flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-full border border-(--border) bg-(--bg-secondary)`}
       >
         {user.avatar?.url ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -1043,10 +895,6 @@ export function UsersTable({
       </div>
     );
   };
-
-  // ===================================================
-  // ROLE SELECT
-  // ===================================================
 
   const renderRoleSelect = (user: User) => (
     <SelectPopover
@@ -1069,9 +917,55 @@ export function UsersTable({
     />
   );
 
-  // ===================================================
-  // ACTIONS
-  // ===================================================
+  // Выбор основной организации из уже привязанных организаций.
+  const renderPrimaryOrganizationSelect = (user: User) => {
+    const organizations = user.organizations ?? [];
+
+    const primary = organizations.find(
+      (organization) => organization.is_primary,
+    );
+
+    const options: DropdownOption[] = organizations.map(
+      (organization) => ({
+        value: organization.uuid,
+        label: organization.name,
+        description: organization.inn
+          ? `ИНН: ${organization.inn}`
+          : undefined,
+      }),
+    );
+
+    return (
+      <div className="min-w-0 space-y-1.5">
+        <div className="flex items-center gap-1.5">
+          <Star className="h-3 w-3 text-amber-400" />
+          <span className="text-[11px] font-medium text-(--text-muted)">
+            Основная организация
+          </span>
+        </div>
+
+        {organizations.length === 0 ? (
+          <span className="text-xs text-(--text-muted)">
+            Нет организаций
+          </span>
+        ) : (
+          <SelectPopover
+            value={primary?.uuid ?? ""}
+            options={options}
+            onChange={(value) =>
+              updatePrimaryOrganization(user, value)
+            }
+            placeholder="Выбрать организацию"
+            ariaLabel={`Основная организация пользователя ${user.username}`}
+            disabled={busyId === user.id}
+            searchable
+            searchPlaceholder="Поиск организации..."
+            compact
+          />
+        )}
+      </div>
+    );
+  };
 
   const renderActions = (user: User) => {
     const isBusy = busyId === user.id;
@@ -1088,14 +982,7 @@ export function UsersTable({
           disabled={isBusy}
           title="Редактировать"
           aria-label="Редактировать"
-          className="
-            flex h-9 w-9 items-center justify-center
-            rounded-lg text-(--text-muted)
-            transition-colors
-            hover:bg-(--accent-dim)
-            hover:text-(--accent)
-            disabled:opacity-50
-          "
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-(--text-muted) transition-colors hover:bg-(--accent-dim) hover:text-(--accent) disabled:opacity-50"
         >
           <Pencil className="h-4 w-4" />
         </button>
@@ -1109,25 +996,16 @@ export function UsersTable({
           }
           disabled={isBusy}
           title={
-            user.blocked
-              ? "Разблокировать"
-              : "Заблокировать"
+            user.blocked ? "Разблокировать" : "Заблокировать"
           }
           aria-label={
-            user.blocked
-              ? "Разблокировать"
-              : "Заблокировать"
+            user.blocked ? "Разблокировать" : "Заблокировать"
           }
-          className={`
-            flex h-9 w-9 items-center justify-center
-            rounded-lg transition-colors
-            disabled:opacity-50
-            ${
-              user.blocked
-                ? "text-(--accent) hover:bg-(--accent-dim)"
-                : "text-(--text-muted) hover:bg-yellow-500/10 hover:text-yellow-400"
-            }
-          `}
+          className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors disabled:opacity-50 ${
+            user.blocked
+              ? "text-(--accent) hover:bg-(--accent-dim)"
+              : "text-(--text-muted) hover:bg-yellow-500/10 hover:text-yellow-400"
+          }`}
         >
           {user.blocked ? (
             <CheckCircle2 className="h-4 w-4" />
@@ -1138,20 +1016,11 @@ export function UsersTable({
 
         <button
           type="button"
-          onClick={() =>
-            deleteUser(user.id, user.username)
-          }
+          onClick={() => deleteUser(user.id, user.username)}
           disabled={isBusy}
           title="Удалить"
           aria-label="Удалить"
-          className="
-            flex h-9 w-9 items-center justify-center
-            rounded-lg text-(--text-muted)
-            transition-colors
-            hover:bg-red-500/10
-            hover:text-red-400
-            disabled:opacity-50
-          "
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-(--text-muted) transition-colors hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
         >
           <Trash2 className="h-4 w-4" />
         </button>
@@ -1159,79 +1028,32 @@ export function UsersTable({
     );
   };
 
-  // ===================================================
-  // FILTER STATE
-  // ===================================================
-
   const hasFilters = Boolean(
-    query ||
-      roleFilter !== "all" ||
-      orgFilter !== "all",
+    query || roleFilter !== "all" || orgFilter !== "all",
   );
-
-  // ===================================================
-  // RENDER
-  // ===================================================
 
   return (
     <div className="min-w-0 space-y-4">
-      {/* ============================================= */}
       {/* FILTERS */}
-      {/* ============================================= */}
-
-      <section
-        className="
-          rounded-2xl border border-(--border)
-          bg-(--bg-card) p-3 shadow-sm
-          sm:p-4
-        "
-      >
-        <div
-          className="
-            grid min-w-0 grid-cols-1 gap-3
-            md:grid-cols-[minmax(0,1fr)_minmax(180px,220px)_minmax(180px,240px)]
-          "
-        >
-          {/* Search */}
+      <section className="rounded-2xl border border-(--border) bg-(--bg-card) p-3 shadow-sm sm:p-4">
+        <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(180px,220px)_minmax(180px,240px)]">
           <label className="relative block min-w-0">
             <span className="sr-only">
               Поиск пользователей
             </span>
 
-            <Search
-              className="
-                pointer-events-none absolute
-                left-3 top-1/2 h-4 w-4
-                -translate-y-1/2
-                text-(--text-muted)
-              "
-            />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--text-muted)" />
 
             <input
               type="search"
               value={query}
-              onChange={(event) =>
-                setQuery(event.target.value)
-              }
+              onChange={(event) => setQuery(event.target.value)}
               disabled={isPending}
               placeholder="Поиск по имени, email, username или организации..."
-              className="
-                h-11 w-full min-w-0
-                rounded-xl border border-(--border)
-                bg-(--bg-secondary)
-                px-3 pl-10 text-sm
-                text-(--text-primary)
-                outline-none transition-colors
-                placeholder:text-(--text-muted)
-                focus:border-(--accent)
-                focus:ring-2
-                focus:ring-(--accent)/15
-                disabled:opacity-60
-              "
+              className="h-11 w-full min-w-0 rounded-xl border border-(--border) bg-(--bg-secondary) px-3 pl-10 text-sm text-(--text-primary) outline-none transition-colors placeholder:text-(--text-muted) focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/15 disabled:opacity-60"
             />
           </label>
 
-          {/* Role */}
           <SelectPopover
             value={roleFilter}
             options={roleFilterOptions}
@@ -1241,7 +1063,6 @@ export function UsersTable({
             disabled={isPending}
           />
 
-          {/* Organization */}
           <SelectPopover
             value={orgFilter}
             options={organizationFilterOptions}
@@ -1271,23 +1092,13 @@ export function UsersTable({
         </div>
 
         {error && (
-          <div
-            className="
-              mt-3 rounded-xl
-              border border-red-500/20
-              bg-red-500/10 p-3
-              text-sm text-red-400
-            "
-          >
+          <div className="mt-3 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
             {error}
           </div>
         )}
       </section>
 
-      {/* ============================================= */}
       {/* MOBILE USER CARDS */}
-      {/* ============================================= */}
-
       <div className="grid min-w-0 grid-cols-1 gap-3 md:hidden">
         {filtered.length === 0 ? (
           <EmptyUsers hasFilters={hasFilters} />
@@ -1299,14 +1110,8 @@ export function UsersTable({
             return (
               <article
                 key={user.id}
-                className="
-                  min-w-0 overflow-hidden
-                  rounded-2xl border border-(--border)
-                  bg-(--bg-card) p-3 shadow-sm
-                  transition-colors
-                "
+                className="min-w-0 overflow-hidden rounded-2xl border border-(--border) bg-(--bg-card) p-3 shadow-sm transition-colors"
               >
-                {/* User header */}
                 <div className="flex min-w-0 items-start gap-3">
                   {renderAvatar(user, "h-11 w-11")}
 
@@ -1317,16 +1122,7 @@ export function UsersTable({
                       </h3>
 
                       {user.blocked && (
-                        <span
-                          className="
-                            rounded-md border
-                            border-red-500/20
-                            bg-red-500/10
-                            px-1.5 py-0.5
-                            text-[10px] font-medium
-                            text-red-400
-                          "
-                        >
+                        <span className="rounded-md border border-red-500/20 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-medium text-red-400">
                           Заблокирован
                         </span>
                       )}
@@ -1338,69 +1134,38 @@ export function UsersTable({
                   </div>
                 </div>
 
-                {/* User information */}
-                <div
-                  className="
-                    mt-3 grid min-w-0 grid-cols-1 gap-3
-                    border-t border-(--border) pt-3
-                  "
-                >
-                  {/* Email */}
+                <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 border-t border-(--border) pt-3">
                   <div className="min-w-0">
-                    <p
-                      className="
-                        mb-1 text-[10px] font-semibold
-                        uppercase tracking-wider
-                        text-(--text-muted)
-                      "
-                    >
+                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
                       Email
                     </p>
-
                     <p className="break-all text-xs text-(--text-secondary)">
                       {user.email || "—"}
                     </p>
                   </div>
 
-                  {/* Phone */}
                   {user.phone && (
                     <div className="min-w-0">
-                      <p
-                        className="
-                          mb-1 text-[10px] font-semibold
-                          uppercase tracking-wider
-                          text-(--text-muted)
-                        "
-                      >
+                      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
                         Телефон
                       </p>
-
                       <p className="break-words text-xs text-(--text-secondary)">
                         {user.phone}
                       </p>
                     </div>
                   )}
 
-                  {/* Role */}
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-medium text-(--text-muted)">
                       Роль
                     </span>
-
                     {renderRoleSelect(user)}
                   </div>
 
-                  {/* Organizations */}
                   {user.organizations &&
                     user.organizations.length > 0 && (
                       <div className="min-w-0">
-                        <p
-                          className="
-                            mb-2 text-[10px] font-semibold
-                            uppercase tracking-wider
-                            text-(--text-muted)
-                          "
-                        >
+                        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
                           Организации
                         </p>
 
@@ -1409,25 +1174,16 @@ export function UsersTable({
                             (organization) => (
                               <span
                                 key={organization.uuid}
-                                title={`
-                                  ${organization.name}
-                                  — ${organization.role_in_company}
-                                  ${
-                                    organization.is_primary
-                                      ? " · основная"
-                                      : ""
-                                  }
-                                `}
-                                className={`
-                                  max-w-full break-words
-                                  rounded-lg border px-2 py-1
-                                  text-[11px]
-                                  ${
-                                    organization.is_primary
-                                      ? "border-(--accent)/20 bg-(--accent-dim) text-(--accent)"
-                                      : "border-(--border) bg-(--bg-secondary) text-(--text-secondary)"
-                                  }
-                                `}
+                                title={`${organization.name} — ${organization.role_in_company}${
+                                  organization.is_primary
+                                    ? " · основная"
+                                    : ""
+                                }`}
+                                className={`max-w-full break-words rounded-lg border px-2 py-1 text-[11px] ${
+                                  organization.is_primary
+                                    ? "border-(--accent)/20 bg-(--accent-dim) text-(--accent)"
+                                    : "border-(--border) bg-(--bg-secondary) text-(--text-secondary)"
+                                }`}
                               >
                                 {organization.name}
                                 {organization.is_primary
@@ -1440,14 +1196,10 @@ export function UsersTable({
                       </div>
                     )}
 
-                  {/* Registration and actions */}
-                  <div
-                    className="
-                      flex flex-wrap items-center
-                      justify-between gap-2
-                      border-t border-(--border) pt-3
-                    "
-                  >
+                  {/* ОСНОВНАЯ ОРГАНИЗАЦИЯ */}
+                  {renderPrimaryOrganizationSelect(user)}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-(--border) pt-3">
                     <div className="min-w-0">
                       <p className="text-[10px] font-medium text-(--text-muted)">
                         Регистрация
@@ -1472,29 +1224,14 @@ export function UsersTable({
         )}
       </div>
 
-      {/* ============================================= */}
       {/* DESKTOP TABLE */}
-      {/* ============================================= */}
-
-      <div
-        className="
-          hidden overflow-hidden
-          rounded-2xl border border-(--border)
-          bg-(--bg-card) shadow-sm
-          md:block
-        "
-      >
+      <div className="hidden overflow-hidden rounded-2xl border border-(--border) bg-(--bg-card) shadow-sm md:block">
         {filtered.length === 0 ? (
           <EmptyUsers hasFilters={hasFilters} />
         ) : (
           <div className="w-full overflow-x-auto overscroll-x-contain">
-            <table className="w-full min-w-[850px]">
-              <thead
-                className="
-                  border-b border-(--border)
-                  bg-(--bg-secondary)
-                "
-              >
+            <table className="w-full min-w-[1000px]">
+              <thead className="border-b border-(--border) bg-(--bg-secondary)">
                 <tr>
                   <SortHeader
                     label="Пользователь"
@@ -1512,25 +1249,11 @@ export function UsersTable({
                     onToggle={toggleSort}
                   />
 
-                  <th
-                    className="
-                      px-4 py-3 text-left
-                      text-xs font-semibold
-                      uppercase tracking-wider
-                      text-(--text-muted)
-                    "
-                  >
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-(--text-muted)">
                     Телефон
                   </th>
 
-                  <th
-                    className="
-                      px-4 py-3 text-left
-                      text-xs font-semibold
-                      uppercase tracking-wider
-                      text-(--text-muted)
-                    "
-                  >
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-(--text-muted)">
                     Роль
                   </th>
 
@@ -1550,14 +1273,7 @@ export function UsersTable({
                     onToggle={toggleSort}
                   />
 
-                  <th
-                    className="
-                      px-4 py-3 text-right
-                      text-xs font-semibold
-                      uppercase tracking-wider
-                      text-(--text-muted)
-                    "
-                  >
+                  <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-(--text-muted)">
                     Действия
                   </th>
                 </tr>
@@ -1571,12 +1287,8 @@ export function UsersTable({
                   return (
                     <tr
                       key={user.id}
-                      className="
-                        transition-colors
-                        hover:bg-(--bg-secondary)/50
-                      "
+                      className="transition-colors hover:bg-(--bg-secondary)/50"
                     >
-                      {/* User */}
                       <td className="px-4 py-3">
                         <div className="flex min-w-0 items-center gap-3">
                           {renderAvatar(user, "h-9 w-9")}
@@ -1588,15 +1300,7 @@ export function UsersTable({
                               </span>
 
                               {user.blocked && (
-                                <span
-                                  className="
-                                    shrink-0 rounded-md
-                                    bg-red-500/10
-                                    px-1.5 py-0.5
-                                    text-[10px]
-                                    font-medium text-red-400
-                                  "
-                                >
+                                <span className="shrink-0 rounded-md bg-red-500/10 px-1.5 py-0.5 text-[10px] font-medium text-red-400">
                                   Заблокирован
                                 </span>
                               )}
@@ -1609,73 +1313,63 @@ export function UsersTable({
                         </div>
                       </td>
 
-                      {/* Email */}
                       <td className="max-w-56 px-4 py-3">
                         <span className="block truncate text-sm text-(--text-secondary)">
                           {user.email || "—"}
                         </span>
                       </td>
 
-                      {/* Phone */}
                       <td className="px-4 py-3">
                         <span className="whitespace-nowrap text-sm text-(--text-secondary)">
                           {user.phone || "—"}
                         </span>
                       </td>
 
-                      {/* Role */}
                       <td className="px-4 py-3">
                         {renderRoleSelect(user)}
                       </td>
 
-                      {/* Organizations */}
                       <td className="px-4 py-3">
-                        {user.organizations &&
-                        user.organizations.length > 0 ? (
-                          <div className="flex max-w-52 flex-wrap gap-1">
-                            {user.organizations
-                              .slice(0, 2)
-                              .map((organization) => (
-                                <span
-                                  key={organization.uuid}
-                                  title={`
-                                    ${organization.name}
-                                    — ${organization.role_in_company}
-                                    ${
+                        <div className="min-w-[210px] space-y-2">
+                          {user.organizations &&
+                          user.organizations.length > 0 ? (
+                            <div className="flex max-w-52 flex-wrap gap-1">
+                              {user.organizations
+                                .slice(0, 2)
+                                .map((organization) => (
+                                  <span
+                                    key={organization.uuid}
+                                    title={`${organization.name} — ${organization.role_in_company}${
                                       organization.is_primary
                                         ? " · основная"
                                         : ""
-                                    }
-                                  `}
-                                  className={`
-                                    max-w-36 truncate
-                                    rounded-full border
-                                    px-2 py-0.5 text-xs
-                                    ${
+                                    }`}
+                                    className={`max-w-36 truncate rounded-full border px-2 py-0.5 text-xs ${
                                       organization.is_primary
                                         ? "border-(--accent)/20 bg-(--accent-dim) text-(--accent)"
                                         : "border-(--border) bg-(--bg-secondary) text-(--text-secondary)"
-                                    }
-                                  `}
-                                >
-                                  {organization.name}
-                                </span>
-                              ))}
+                                    }`}
+                                  >
+                                    {organization.name}
+                                  </span>
+                                ))}
 
-                            {user.organizations.length > 2 && (
-                              <span className="self-center text-xs text-(--text-muted)">
-                                +{user.organizations.length - 2}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-(--text-muted)">
-                            —
-                          </span>
-                        )}
+                              {user.organizations.length > 2 && (
+                                <span className="self-center text-xs text-(--text-muted)">
+                                  +{user.organizations.length - 2}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-(--text-muted)">
+                              —
+                            </span>
+                          )}
+
+                          {renderPrimaryOrganizationSelect(user)}
+                        </div>
                       </td>
 
-                      {/* Registration */}
                       <td className="whitespace-nowrap px-4 py-3">
                         <span className="text-xs text-(--text-secondary)">
                           {formatDate(
@@ -1687,7 +1381,6 @@ export function UsersTable({
                         </span>
                       </td>
 
-                      {/* Actions */}
                       <td className="px-4 py-3">
                         <div className="flex justify-end">
                           {renderActions(user)}
@@ -1702,20 +1395,14 @@ export function UsersTable({
         )}
       </div>
 
-      {/* ============================================= */}
       {/* RESULTS COUNT */}
-      {/* ============================================= */}
-
       {filtered.length > 0 && (
         <p className="pb-1 text-center text-xs text-(--text-muted)">
           Показано {filtered.length} из {users.length}
         </p>
       )}
 
-      {/* ============================================= */}
       {/* EDIT USER MODAL */}
-      {/* ============================================= */}
-
       {editingUser && (
         <EditUserModal
           user={editingUser}
@@ -1723,7 +1410,6 @@ export function UsersTable({
           onClose={() => setEditingUser(null)}
           onSaved={() => {
             setEditingUser(null);
-
             startTransition(() => router.refresh());
           }}
         />
@@ -1732,10 +1418,6 @@ export function UsersTable({
   );
 }
 
-// =====================================================
-// EMPTY USERS
-// =====================================================
-
 function EmptyUsers({
   hasFilters,
 }: {
@@ -1743,13 +1425,7 @@ function EmptyUsers({
 }) {
   return (
     <div className="px-4 py-10 text-center sm:px-8 sm:py-12">
-      <div
-        className="
-          mx-auto mb-4 flex h-14 w-14
-          items-center justify-center
-          rounded-full bg-(--bg-secondary)
-        "
-      >
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-(--bg-secondary)">
         <Users className="h-7 w-7 text-(--text-muted)" />
       </div>
 
