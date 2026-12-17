@@ -82,9 +82,10 @@ export function ChatList({
     },
   ];
 
-  const activeChats = categorized[tab] ?? [];
-
+  // FIX: activeChats перемещён внутрь useMemo — иначе ESLint
+  // ругается на нестабильную зависимость (categorized[tab] ?? []).
   const filtered = useMemo(() => {
+    const activeChats = categorized[tab] ?? [];
     if (!Array.isArray(activeChats)) return [];
     if (!search.trim()) return activeChats;
     const q = search.toLowerCase();
@@ -98,7 +99,7 @@ export function ChatList({
           : (c.name ?? "");
       return name.toLowerCase().includes(q);
     });
-  }, [activeChats, search, currentUserUuid]);
+  }, [categorized, tab, search, currentUserUuid]);
 
   const { pinned, regular } = useMemo(() => {
     const list = Array.isArray(filtered) ? filtered : [];
