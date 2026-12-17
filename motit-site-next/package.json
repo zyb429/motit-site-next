@@ -12,6 +12,7 @@
     "build:turbopack": "prisma generate && next build --turbopack",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "db:studio": "prisma studio",
     "db:pull": "prisma db pull",
     "db:generate": "prisma generate",
