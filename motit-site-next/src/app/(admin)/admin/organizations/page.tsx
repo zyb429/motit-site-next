@@ -1,4 +1,4 @@
-// src/app/(admin)/admin/organizations/page.tsx
+
 import { prisma } from "@/lib/prisma";
 import { OrganizationsTable } from "./OrganizationsTable";
 import Link from "next/link";
@@ -35,23 +35,26 @@ export default async function OrganizationsPage() {
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-(--bg-primary)">
       <header className="shrink-0 bg-(--bg-card) border-b border-(--border)">
-        <div className="h-20 px-4 sm:px-6 max-w-6xl mx-auto w-full flex items-center">
-          <div className="flex items-center justify-between gap-4 w-full">
-            <div className="flex items-center gap-3">
+        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
+          <div className="min-h-[76px] sm:min-h-[88px] flex items-center justify-between gap-3 py-3">
+            <div className="flex items-center gap-3 min-w-0">
               <Link
                 href="/admin"
-                className="text-(--text-muted) hover:text-(--text-primary) transition-colors"
+                aria-label="Назад"
+                className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 flex items-center justify-center rounded-xl text-(--text-muted) hover:text-(--text-primary) hover:bg-(--bg-secondary) transition-colors"
               >
                 <ArrowLeft className="w-5 h-5" />
               </Link>
-              <div className="w-12 h-12 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
-                <Building2 className="w-6 h-6 text-(--accent)" />
+
+              <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-xl bg-(--accent-dim) flex items-center justify-center">
+                <Building2 className="w-5 h-5 sm:w-6 sm:h-6 text-(--accent)" />
               </div>
-              <div>
-                <h1 className="text-xl font-bold text-(--text-primary)">
+
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-xl font-bold text-(--text-primary) truncate">
                   Организации
                 </h1>
-                <p className="text-sm text-(--text-secondary)">
+                <p className="text-xs sm:text-sm text-(--text-secondary) mt-0.5">
                   Управление организациями
                 </p>
               </div>
@@ -62,8 +65,8 @@ export default async function OrganizationsPage() {
         </div>
       </header>
 
-      <main className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-6 sm:py-8">
-        <div className="max-w-6xl mx-auto w-full">
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
           <OrganizationsTable organizations={organizations} />
         </div>
       </main>
