@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -68,6 +67,7 @@ type User = {
 type SortKey =
   | "username"
   | "email"
+  | "role"
   | "createdAt"
   | "organizations";
 
@@ -97,11 +97,11 @@ function SortHeader({
   const isActive = currentSortKey === sortKeyName;
 
   return (
-    <th className="min-w-0 px-2 py-3 text-left">
+    <th className="min-w-0 px-3 py-4 text-left align-middle">
       <button
         type="button"
         onClick={() => onToggle(sortKeyName)}
-        className="inline-flex max-w-full select-none items-center gap-1 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) transition-colors hover:text-(--text-primary) sm:text-xs"
+        className="inline-flex max-w-full select-none items-center gap-1 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) transition-colors hover:text-(--accent) sm:text-xs"
       >
         <span className="truncate">{label}</span>
 
@@ -298,7 +298,6 @@ function SelectPopover({
     };
   }, [open, isMobile]);
 
-
   useEffect(() => {
     if (!open) return;
 
@@ -326,8 +325,6 @@ function SelectPopover({
         return;
       }
 
-      // Не обновляем React-состояние непосредственно
-      // во время обработки нативного pointerdown.
       closeTimer = window.setTimeout(() => {
         closeTimer = null;
         close();
@@ -365,7 +362,6 @@ function SelectPopover({
     };
   }, [open, isMobile]);
 
-  // Закрытие при смене режима — синхронизация с matchMedia.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- синхронизация с matchMedia
     close();
@@ -717,6 +713,13 @@ export function UsersTable({
         case "email":
           comparison = (a.email || "").localeCompare(
             b.email || "",
+            "ru",
+          );
+          break;
+
+        case "role":
+          comparison = (a.role?.name ?? "").localeCompare(
+            b.role?.name ?? "",
             "ru",
           );
           break;
@@ -1246,7 +1249,7 @@ export function UsersTable({
           <EmptyUsers hasFilters={hasFilters} />
         ) : (
           <div className="w-full min-w-0">
-            <table className="w-full table-fixed">
+            <table className="w-full table-fixed border-separate border-spacing-0">
               <colgroup>
                 <col className="w-[19%]" />
                 <col className="w-[15%]" />
@@ -1275,13 +1278,17 @@ export function UsersTable({
                     onToggle={toggleSort}
                   />
 
-                  <th className="px-2 py-3 text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) sm:text-xs">
+                  <th className="px-3 py-4 text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) align-middle sm:text-xs">
                     Телефон
                   </th>
 
-                  <th className="px-2 py-3 text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) sm:text-xs">
-                    Роль
-                  </th>
+                  <SortHeader
+                    label="Роль"
+                    sortKeyName="role"
+                    currentSortKey={sortKey}
+                    currentSortDir={sortDir}
+                    onToggle={toggleSort}
+                  />
 
                   <SortHeader
                     label="Организации"
@@ -1299,7 +1306,7 @@ export function UsersTable({
                     onToggle={toggleSort}
                   />
 
-                  <th className="px-2 py-3 text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) sm:text-xs">
+                  <th className="px-3 py-4 text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) align-middle sm:text-xs">
                     Действия
                   </th>
                 </tr>
@@ -1313,9 +1320,9 @@ export function UsersTable({
                   return (
                     <tr
                       key={user.id}
-                      className="transition-colors hover:bg-(--bg-secondary)/50"
+                      className="group transition-colors duration-150 hover:bg-(--accent-dim)"
                     >
-                      <td className="min-w-0 px-2 py-3">
+                      <td className="min-w-0 border-b border-(--border) px-3 py-4 align-middle group-hover:border-(--accent)/20">
                         <div className="flex min-w-0 items-center gap-2">
                           {renderAvatar(user, "h-8 w-8")}
 
@@ -1339,7 +1346,7 @@ export function UsersTable({
                         </div>
                       </td>
 
-                      <td className="min-w-0 px-2 py-3">
+                      <td className="min-w-0 border-b border-(--border) px-3 py-4 align-middle group-hover:border-(--accent)/20">
                         <span
                           title={user.email}
                           className="block truncate text-xs text-(--text-secondary)"
@@ -1348,7 +1355,7 @@ export function UsersTable({
                         </span>
                       </td>
 
-                      <td className="min-w-0 px-2 py-3">
+                      <td className="min-w-0 border-b border-(--border) px-3 py-4 align-middle group-hover:border-(--accent)/20">
                         <span
                           title={user.phone || ""}
                           className="block truncate text-xs text-(--text-secondary)"
@@ -1357,11 +1364,11 @@ export function UsersTable({
                         </span>
                       </td>
 
-                      <td className="min-w-0 px-2 py-3">
+                      <td className="min-w-0 border-b border-(--border) px-3 py-4 align-middle group-hover:border-(--accent)/20">
                         {renderRoleSelect(user)}
                       </td>
 
-                      <td className="min-w-0 px-2 py-3">
+                      <td className="min-w-0 border-b border-(--border) px-3 py-4 align-middle group-hover:border-(--accent)/20">
                         <div className="min-w-0 space-y-2">
                           {user.organizations &&
                           user.organizations.length > 0 ? (
@@ -1402,7 +1409,7 @@ export function UsersTable({
                         </div>
                       </td>
 
-                      <td className="min-w-0 px-2 py-3">
+                      <td className="min-w-0 border-b border-(--border) px-3 py-4 align-middle group-hover:border-(--accent)/20">
                         <span className="block whitespace-normal text-xs text-(--text-secondary)">
                           {formatDate(
                             user.createdAt,
@@ -1413,7 +1420,7 @@ export function UsersTable({
                         </span>
                       </td>
 
-                      <td className="min-w-0 px-1 py-3">
+                      <td className="min-w-0 border-b border-(--border) px-3 py-4 align-middle group-hover:border-(--accent)/20">
                         <div className="flex">
                           {renderActions(user)}
                         </div>
