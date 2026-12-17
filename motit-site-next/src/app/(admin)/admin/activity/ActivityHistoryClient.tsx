@@ -8,14 +8,13 @@ import {
   Activity,
   Search,
   X,
-  ChevronLeft,
-  ChevronRight,
   CheckCircle2,
   Pencil,
   Trash2,
   UserCog,
   MessageSquare,
 } from "lucide-react";
+import { UnifiedPagination } from "@/components/ui/UnifiedPagination";
 import {
   dayKey,
   formatDayGroupLabel,
@@ -523,36 +522,14 @@ export function ActivityHistoryClient({
             )}
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4">
-            <p className="text-xs text-(--text-muted)">
-              Страница {page} из {totalPages}
-            </p>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={page <= 1 || isLoading}
-                onClick={() => setPage((value) => Math.max(1, value - 1))}
-                aria-label="Предыдущая страница"
-                className="px-3 py-2 bg-(--bg-card) border border-(--border) rounded-lg text-(--text-primary) hover:border-(--accent) disabled:opacity-50 disabled:hover:border-(--border) transition-colors text-sm flex items-center gap-1.5"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                Назад
-              </button>
-
-              <button
-                type="button"
-                disabled={page >= totalPages || isLoading}
-                onClick={() =>
-                  setPage((value) => Math.min(totalPages, value + 1))
-                }
-                aria-label="Следующая страница"
-                className="px-3 py-2 bg-(--bg-card) border border-(--border) rounded-lg text-(--text-primary) hover:border-(--accent) disabled:opacity-50 disabled:hover:border-(--border) transition-colors text-sm flex items-center gap-1.5"
-              >
-                Вперёд
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+          <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
+            <p className="text-xs text-(--text-muted)">Страница {page} из {totalPages}</p>
+            <UnifiedPagination
+              currentPage={page}
+              totalPages={totalPages}
+              disabled={isLoading}
+              onPageChange={setPage}
+            />
           </div>
         </div>
       </main>

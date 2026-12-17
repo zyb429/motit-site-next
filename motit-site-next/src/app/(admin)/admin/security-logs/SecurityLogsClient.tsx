@@ -9,8 +9,6 @@ import {
   ShieldCheck,
   Search,
   X,
-  ChevronLeft,
-  ChevronRight,
   CheckCircle2,
   AlertTriangle,
   Ban,
@@ -24,6 +22,7 @@ import {
   CalendarDays,
   Check,
 } from "lucide-react";
+import { UnifiedPagination } from "@/components/ui/UnifiedPagination";
 import {
   formatFullDateTime,
   formatRelativeTime,
@@ -940,39 +939,17 @@ export function SecurityLogsClient() {
           </section>
 
           {/* Пагинация */}
-          <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-(--border) bg-(--bg-card) p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+          <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border border-(--border) bg-(--bg-card) p-3 sm:flex-row sm:justify-between sm:px-4">
             <p className="text-center text-xs text-(--text-muted) sm:text-left">
-              Страница{" "}
-              <span className="font-semibold text-(--text-primary)">
-                {page}
-              </span>{" "}
-              из{" "}
-              <span className="font-semibold text-(--text-primary)">
-                {totalPages}
-              </span>
+              Страница <span className="font-semibold text-(--text-primary)">{page}</span> из{" "}
+              <span className="font-semibold text-(--text-primary)">{totalPages}</span>
             </p>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={page <= 1 || isLoading}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-(--border) bg-(--bg-secondary) px-4 text-sm font-medium text-(--text-primary) transition-colors hover:bg-(--accent-dim) disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Назад
-              </button>
-
-              <button
-                type="button"
-                disabled={page >= totalPages || isLoading}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-(--border) bg-(--bg-secondary) px-4 text-sm font-medium text-(--text-primary) transition-colors hover:bg-(--accent-dim) disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Вперёд
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+            <UnifiedPagination
+              currentPage={page}
+              totalPages={totalPages}
+              disabled={isLoading}
+              onPageChange={setPage}
+            />
           </div>
         </div>
       </main>
