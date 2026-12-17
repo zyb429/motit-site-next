@@ -293,24 +293,40 @@ function SelectPopover({
     };
   }, [open, isMobile]);
 
+
   useEffect(() => {
     if (!open) return;
 
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
+    let closeTimer: number | null = null;
 
+    const handlePointerDown = (event: PointerEvent) => {
       const trigger = isMobile
         ? mobileTriggerRef.current
         : desktopTriggerRef.current;
 
+      const menu = menuRef.current;
+
+      let path: EventTarget[];
+
+      try {
+        path = event.composedPath();
+      } catch {
+        return;
+      }
+
       if (
-        trigger?.contains(target) ||
-        menuRef.current?.contains(target)
+        (trigger && path.includes(trigger)) ||
+        (menu && path.includes(menu))
       ) {
         return;
       }
 
-      close();
+      // Не обновляем React-состояние непосредственно
+      // во время обработки нативного pointerdown.
+      closeTimer = window.setTimeout(() => {
+        closeTimer = null;
+        close();
+      }, 0);
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -320,21 +336,16 @@ function SelectPopover({
       }
     };
 
-    document.addEventListener(
-      "pointerdown",
-      handlePointerDown,
-    );
+    document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.removeEventListener(
-        "pointerdown",
-        handlePointerDown,
-      );
-      document.removeEventListener(
-        "keydown",
-        handleKeyDown,
-      );
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+
+      if (closeTimer !== null) {
+        window.clearTimeout(closeTimer);
+      }
     };
   }, [open, isMobile, close]);
 
@@ -1281,7 +1292,7 @@ export function UsersTable({
                     onToggle={toggleSort}
                   />
 
-                  <th className="px-1 py-3 text-right text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) sm:text-xs">
+                  <th className="px-2 py-3 text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted) sm:text-xs">
                     Действия
                   </th>
                 </tr>
@@ -1396,7 +1407,7 @@ export function UsersTable({
                       </td>
 
                       <td className="min-w-0 px-1 py-3">
-                        <div className="flex justify-end">
+                        <div className="flex">
                           {renderActions(user)}
                         </div>
                       </td>
