@@ -68,15 +68,15 @@ export async function POST(request: NextRequest) {
         }
 
         if (category && typeof category === "object") {
-          if (category.id) {
+          if ("id" in category && category.id) {
             categoryIds.push(Number(category.id));
             continue;
           }
 
-          if (category.documentId) {
+          if ("documentId" in category && category.documentId) {
             const found = await prisma.categories.findFirst({
               where: {
-                document_id: category.documentId,
+                document_id: String(category.documentId),
               },
               select: {
                 id: true,
@@ -116,12 +116,12 @@ export async function POST(request: NextRequest) {
         authorId = found.id;
       }
     } else if (author && typeof author === "object") {
-      if (author.id) {
+      if ("id" in author && author.id) {
         authorId = Number(author.id);
-      } else if (author.documentId) {
+      } else if ("documentId" in author && author.documentId) {
         const found = await prisma.users.findFirst({
           where: {
-            document_id: author.documentId,
+            document_id: String(author.documentId),
           },
           select: {
             id: true,
@@ -250,10 +250,17 @@ export async function POST(request: NextRequest) {
         publishedAt: created.published_at?.toISOString() ?? null,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
+    // FIX: заменяем `error: any` на типизированную проверку.
+    // Prisma-ошибка уникальности: code === "P2002".
     console.error("[api/posts] POST error:", error);
 
-    if (error?.code === "P2002") {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? (error as { code?: string }).code
+        : undefined;
+
+    if (code === "P2002") {
       return NextResponse.json(
         {
           error: {

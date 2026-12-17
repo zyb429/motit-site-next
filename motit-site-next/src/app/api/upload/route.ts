@@ -1,4 +1,4 @@
-// src/app/api/upload/route.ts
+﻿// src/app/api/upload/route.ts
 export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
@@ -174,14 +174,15 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(created);
-  } catch (error: any) {
-    // Разворачиваем причину S3, если она есть, — иначе глухое ECONNRESET
-    const s3Info = error?.$metadata ? describeS3Error(error) : undefined;
+  } catch (error) {
+    // FIX: заменяем `error: any` на типизированный разбор.
+    // Разворачиваем причину S3, если она есть, — иначе глухое ECONNRESET.
+    const s3Info = describeS3Error(error);
     console.error("[api/upload] error:", {
-      name: error?.name,
-      message: error?.message,
-      code: error?.cause?.code,
-      s3: s3Info,
+      name: s3Info.name,
+      message: s3Info.message,
+      code: s3Info.code,
+      s3: s3Info.httpStatusCode ? s3Info : undefined,
     });
     return NextResponse.json(
       { error: "Внутренняя ошибка сервера" },
