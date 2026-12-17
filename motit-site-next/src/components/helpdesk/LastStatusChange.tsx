@@ -44,8 +44,9 @@ export function LastStatusChangeBlock({
   const animationFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR hydration guard для createPortal
     setMounted(true);
-  }, []); // eslint-disable-line react-hooks/set-state-in-effect
+  }, []);
 
   const historyItems = history ?? [];
   const hasHistory = historyItems.length > 1;
