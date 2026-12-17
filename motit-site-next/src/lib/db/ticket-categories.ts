@@ -2,12 +2,15 @@
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
 import { serialize } from "@/lib/serialize";
+import type { Prisma } from "@generated/prisma/client";
 
 export async function listTicketCategories(params?: {
   includeInactive?: boolean;
   role?: string;
 }) {
-  const where: any = params?.includeInactive ? {} : { is_active: true };
+  const where: Prisma.ticket_categoriesWhereInput = params?.includeInactive
+    ? {}
+    : { is_active: true };
 
   // Клиент не должен видеть служебную категорию
   if (params?.role === "client") {

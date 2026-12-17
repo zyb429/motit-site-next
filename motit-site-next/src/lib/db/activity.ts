@@ -140,3 +140,9 @@ export async function getRecentActivity(
     include: activityInclude,
   });
 }
+
+// Тип одного элемента массива, который возвращает getRecentActivity.
+// Используется в TARGET_META для типизации параметра href.
+export type RecentActivityItem = Awaited<
+  ReturnType<typeof getRecentActivity>
+>[number];

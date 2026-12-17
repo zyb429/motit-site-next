@@ -51,6 +51,15 @@ export function publicUrl(key: string): string {
   return `${S3_PUBLIC_URL.replace(/\/+$/, "")}/${key.replace(/^\/+/, "")}`;
 }
 
+type S3ErrorLike = {
+  $metadata?: { httpStatusCode?: number };
+};
+
+function getHttpStatus(err: unknown): number | undefined {
+  if (typeof err !== "object" || err === null) return undefined;
+  return (err as S3ErrorLike).$metadata?.httpStatusCode;
+}
+
 /**
  * Гарантирует, что bucket существует. Кеширует результат,
  * чтобы не делать HeadBucket на каждый запрос.
@@ -63,15 +72,15 @@ export function ensureBucket(): Promise<void> {
     bucketReady = (async () => {
       try {
         await s3.send(new HeadBucketCommand({ Bucket: S3_BUCKET }));
-      } catch (err: any) {
-        const status = err?.$metadata?.httpStatusCode;
+      } catch (err) {
+        const status = getHttpStatus(err);
         if (status === 404) {
           try {
             await s3.send(new CreateBucketCommand({ Bucket: S3_BUCKET }));
             console.log(`[s3] bucket "${S3_BUCKET}" создан`);
-          } catch (createErr: any) {
+          } catch (createErr) {
             // 409 = bucket уже создан кем-то параллельно — это ок
-            if (createErr?.$metadata?.httpStatusCode !== 409) {
+            if (getHttpStatus(createErr) !== 409) {
               throw createErr;
             }
           }
@@ -89,15 +98,26 @@ export function ensureBucket(): Promise<void> {
  * Краткая расшифровка ошибки S3 для логов.
  * Возвращает объект, который удобно читать в консоли.
  */
-export function describeS3Error(err: any) {
+export function describeS3Error(err: unknown) {
+  const candidate = err as {
+    name?: string;
+    message?: string;
+    cause?: { code?: string };
+    $metadata?: {
+      httpStatusCode?: number;
+      attempts?: number;
+      requestId?: string;
+    };
+  };
+
   return {
-    name: err?.name,
-    message: err?.message,
-    code: err?.cause?.code, // ENOTFOUND / ECONNREFUSED / ETIMEDOUT / ...
-    cause: err?.cause,
-    httpStatusCode: err?.$metadata?.httpStatusCode,
-    attempts: err?.$metadata?.attempts,
-    requestId: err?.$metadata?.requestId,
+    name: candidate?.name,
+    message: candidate?.message,
+    code: candidate?.cause?.code,
+    cause: candidate?.cause,
+    httpStatusCode: candidate?.$metadata?.httpStatusCode,
+    attempts: candidate?.$metadata?.attempts,
+    requestId: candidate?.$metadata?.requestId,
   };
 }
 
