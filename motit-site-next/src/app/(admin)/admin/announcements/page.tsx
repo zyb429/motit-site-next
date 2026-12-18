@@ -1,9 +1,11 @@
-
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { AnnouncementsPagination } from "./AnnouncementsPagination";
+
+const ANNOUNCEMENTS_PER_PAGE = 10;
 
 const AUDIENCE_LABELS: Record<string, string> = {
   all: "Все пользователи",
@@ -24,7 +26,14 @@ function formatAudience(audience: string) {
     .join(", ");
 }
 
-export default async function AnnouncementsPage() {
+export default async function AnnouncementsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const params = (await searchParams) || {};
+  const requestedPage = Number.parseInt(params.page || "1", 10);
+
   const user = await getCurrentUser();
 
   if (!user) {
@@ -35,7 +44,7 @@ export default async function AnnouncementsPage() {
     redirect("/admin");
   }
 
-  const announcements = await prisma.announcements.findMany({
+  const allAnnouncements = await prisma.announcements.findMany({
     orderBy: {
       created_at: "desc",
     },
@@ -47,8 +56,27 @@ export default async function AnnouncementsPage() {
         },
       },
     },
-    take: 50,
+    take: 1000,
   });
+
+  const totalCount = allAnnouncements.length;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(totalCount / ANNOUNCEMENTS_PER_PAGE),
+  );
+  const currentPage = Math.min(
+    Math.max(Number.isFinite(requestedPage) ? requestedPage : 1, 1),
+    totalPages,
+  );
+  const startIndex = (currentPage - 1) * ANNOUNCEMENTS_PER_PAGE;
+  const endIndex = Math.min(
+    startIndex + ANNOUNCEMENTS_PER_PAGE,
+    totalCount,
+  );
+  const paginatedAnnouncements = allAnnouncements.slice(
+    startIndex,
+    endIndex,
+  );
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-(--bg-primary)">
@@ -68,14 +96,14 @@ export default async function AnnouncementsPage() {
         </div>
 
         <div className="mt-6 space-y-3">
-          {announcements.length === 0 ? (
+          {paginatedAnnouncements.length === 0 ? (
             <div className="rounded-xl border border-(--border) bg-(--bg-card) p-6 text-center">
               <p className="text-sm text-(--text-secondary)">
                 Объявлений пока нет.
               </p>
             </div>
           ) : (
-            announcements.map((announcement) => (
+            paginatedAnnouncements.map((announcement) => (
               <div
                 key={announcement.id}
                 className="rounded-xl border border-(--border) bg-(--bg-card) p-5"
@@ -111,6 +139,49 @@ export default async function AnnouncementsPage() {
             ))
           )}
         </div>
+
+        {totalCount > 0 && (
+          <div className="mt-6 border-t border-(--border) pt-5 sm:pt-6">
+            <div className="mb-4 flex flex-col items-center justify-between gap-2 sm:flex-row">
+              <p className="text-center text-xs text-(--text-muted) sm:text-left sm:text-sm">
+                Показаны{" "}
+                <span className="font-semibold text-(--text-primary) tabular-nums">
+                  {startIndex + 1}–{endIndex}
+                </span>
+                <span> из </span>
+                <span className="font-semibold text-(--text-primary) tabular-nums">
+                  {totalCount}
+                </span>
+                <span>
+                  {" "}
+                  {totalCount === 1 ? "оповещения" : "оповещений"}
+                </span>
+              </p>
+
+              {totalPages > 1 && (
+                <p className="text-xs text-(--text-muted) sm:text-sm">
+                  Страница{" "}
+                  <span className="font-semibold text-(--text-primary) tabular-nums">
+                    {currentPage}
+                  </span>{" "}
+                  из{" "}
+                  <span className="font-semibold text-(--text-primary) tabular-nums">
+                    {totalPages}
+                  </span>
+                </p>
+              )}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex w-full justify-center">
+                <AnnouncementsPagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                />
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
