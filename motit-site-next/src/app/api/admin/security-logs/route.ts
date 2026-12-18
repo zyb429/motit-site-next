@@ -57,6 +57,43 @@ function parseDate(value: string): Date | null {
   return date;
 }
 
+function buildSearchConditions(
+  search: string,
+): Prisma.SecurityLogWhereInput[] {
+  const contains = (value: string) => ({
+    contains: value,
+  });
+
+  return [
+    { event: contains(search) },
+    { status: contains(search) },
+    { severity: contains(search) },
+    { ip_address: contains(search) },
+    { user_agent: contains(search) },
+    { request_id: contains(search) },
+    {
+      actor: {
+        is: {
+          OR: [
+            { full_name: contains(search) },
+            { username: contains(search) },
+          ],
+        },
+      },
+    },
+    {
+      subject: {
+        is: {
+          OR: [
+            { full_name: contains(search) },
+            { username: contains(search) },
+          ],
+        },
+      },
+    },
+  ];
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = await getCurrentUser();
@@ -86,6 +123,8 @@ export async function GET(request: NextRequest) {
       Math.max(Number(params.get("pageSize") ?? 20) || 20, 1),
       100,
     );
+
+    const search = (params.get("search") ?? "").trim().slice(0, 200);
 
     const category = params.get("category") || undefined;
     const event = params.get("event") || undefined;
@@ -122,6 +161,12 @@ export async function GET(request: NextRequest) {
     if (severity) conditions.push({ severity });
     if (actorUuid) conditions.push({ actor_uuid: actorUuid });
     if (subjectUuid) conditions.push({ subject_uuid: subjectUuid });
+
+    if (search) {
+      conditions.push({
+        OR: buildSearchConditions(search),
+      });
+    }
 
     if (dateFromValue || dateToValue) {
       const dateFrom = dateFromValue

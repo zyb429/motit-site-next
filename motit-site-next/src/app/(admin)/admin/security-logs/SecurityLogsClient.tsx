@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -60,6 +59,7 @@ type FilterOption = {
 };
 
 const PAGE_SIZE = 20;
+const MAX_SEARCH_LENGTH = 200;
 
 const CATEGORY_LABELS: Record<string, string> = {
   authentication: "Авторизация",
@@ -214,6 +214,9 @@ export function SecurityLogsClient() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
   const [category, setCategory] = useState("");
   const [event, setEvent] = useState("");
   const [status, setStatus] = useState("");
@@ -224,8 +227,28 @@ export function SecurityLogsClient() {
   const [activeFilter, setActiveFilter] = useState<FilterKey | null>(null);
 
   const hasFilters = Boolean(
-    category || event || status || severity || dateFrom || dateTo,
+    debouncedSearch ||
+      category ||
+      event ||
+      status ||
+      severity ||
+      dateFrom ||
+      dateTo,
   );
+
+  // Дебаунс поиска: значение уходит в запрос через 300 мс после ввода.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = search.trim().slice(0, MAX_SEARCH_LENGTH);
+      setDebouncedSearch((prev) => {
+        if (prev === next) return prev;
+        setPage(1);
+        return next;
+      });
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const availableEvents = useMemo(() => {
     if (!category) {
@@ -239,7 +262,9 @@ export function SecurityLogsClient() {
       .map((key) => [key, EVENT_LABELS[key]] as [string, string]);
   }, [category]);
 
-  const filterOptions = useMemo<Record<Exclude<FilterKey, "period">, FilterOption[]>>(
+  const filterOptions = useMemo<
+    Record<Exclude<FilterKey, "period">, FilterOption[]>
+  >(
     () => ({
       category: [
         { value: "", label: "Все категории" },
@@ -311,6 +336,10 @@ export function SecurityLogsClient() {
     setActiveFilter(null);
   };
 
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+  };
+
   useEffect(() => {
     if (!activeFilter) return;
 
@@ -332,9 +361,10 @@ export function SecurityLogsClient() {
   useEffect(() => {
     const params = new URLSearchParams({
       page: String(page),
-      pageSize: "20",
+      pageSize: String(PAGE_SIZE),
     });
 
+    if (debouncedSearch) params.set("search", debouncedSearch);
     if (category) params.set("category", category);
     if (event) params.set("event", event);
     if (status) params.set("status", status);
@@ -347,7 +377,16 @@ export function SecurityLogsClient() {
       "",
       `${window.location.pathname}?${params.toString()}`,
     );
-  }, [page, category, event, status, severity, dateFrom, dateTo]);
+  }, [
+    page,
+    debouncedSearch,
+    category,
+    event,
+    status,
+    severity,
+    dateFrom,
+    dateTo,
+  ]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -358,9 +397,10 @@ export function SecurityLogsClient() {
 
       const params = new URLSearchParams({
         page: String(page),
-        pageSize: "20",
+        pageSize: String(PAGE_SIZE),
       });
 
+      if (debouncedSearch) params.set("search", debouncedSearch);
       if (category) params.set("category", category);
       if (event) params.set("event", event);
       if (status) params.set("status", status);
@@ -415,6 +455,7 @@ export function SecurityLogsClient() {
     return () => controller.abort();
   }, [
     page,
+    debouncedSearch,
     category,
     event,
     status,
@@ -425,6 +466,8 @@ export function SecurityLogsClient() {
   ]);
 
   const resetFilters = () => {
+    setSearch("");
+    setDebouncedSearch("");
     setCategory("");
     setEvent("");
     setStatus("");
@@ -475,12 +518,10 @@ export function SecurityLogsClient() {
           className="flex max-h-[90dvh] w-full min-h-0 flex-col overflow-hidden rounded-t-2xl border border-b-0 border-(--border) bg-(--bg-card) pb-[env(safe-area-inset-bottom)] shadow-2xl"
           onClick={(event) => event.stopPropagation()}
         >
-          {/* Верхняя полоска */}
           <div className="flex shrink-0 justify-center pb-2 pt-2.5">
             <div className="h-1 w-10 rounded-full bg-(--border)" />
           </div>
 
-          {/* Заголовок */}
           <div className="flex shrink-0 items-center justify-between border-b border-(--border) px-4 pb-3">
             <h2 className="flex min-w-0 items-center gap-2 text-base font-semibold text-(--text-primary)">
               {isPeriod ? (
@@ -501,7 +542,6 @@ export function SecurityLogsClient() {
             </button>
           </div>
 
-          {/* Содержимое */}
           <div
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
             style={{ WebkitOverflowScrolling: "touch" }}
@@ -583,7 +623,6 @@ export function SecurityLogsClient() {
             )}
           </div>
 
-          {/* Нижняя панель */}
           <div className="shrink-0 border-t border-(--border) bg-(--bg-card) p-3">
             <button
               type="button"
@@ -636,7 +675,6 @@ export function SecurityLogsClient() {
         style={{ WebkitOverflowScrolling: "touch" }}
       >
         <div className="mx-auto w-full max-w-6xl">
-          {/* Фильтры */}
           <section className="mb-4 rounded-2xl border border-(--border) bg-(--bg-card) p-3 shadow-sm sm:mb-6 sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
@@ -661,6 +699,34 @@ export function SecurityLogsClient() {
                   className="shrink-0 rounded-lg px-2.5 py-2 text-xs font-medium text-(--text-muted) transition-colors hover:bg-(--bg-secondary) hover:text-(--text-primary)"
                 >
                   Сбросить
+                </button>
+              )}
+            </div>
+
+            {/* Поиск по журналу — живой, без кнопки «Найти», как в постах */}
+            <div className="mb-4 relative min-w-0">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--text-muted)" />
+
+              <input
+                type="search"
+                value={search}
+                maxLength={MAX_SEARCH_LENGTH}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder="Поиск по событиям, пользователям, IP, устройствам..."
+                aria-label="Поиск по журналу безопасности"
+                className={`h-11 w-full min-w-0 rounded-xl border border-(--border) bg-(--bg-secondary) pl-10 text-sm text-(--text-primary) outline-none transition-colors placeholder:text-(--text-muted) focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/15 ${
+                  search ? "pr-10" : "pr-4"
+                }`}
+              />
+
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => handleSearchChange("")}
+                  className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-(--text-muted) transition-colors hover:bg-(--bg-card) hover:text-(--text-primary)"
+                  aria-label="Очистить поиск"
+                >
+                  <X className="h-4 w-4" />
                 </button>
               )}
             </div>
