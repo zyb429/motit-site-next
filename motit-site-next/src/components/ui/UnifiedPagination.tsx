@@ -30,6 +30,9 @@ type UnifiedPaginationProps = {
   onPageChange?: (page: number) => void;
   disabled?: boolean;
   className?: string;
+  totalItems?: number;
+  itemsPerPage?: number;
+  itemLabel?: string;
 };
 
 type PageItem =
@@ -315,7 +318,9 @@ export function UnifiedPagination({
     );
   };
 
-  const renderEllipsis = (item: PageItem) => (
+  const renderEllipsis = (
+    item: Extract<PageItem, { type: "ellipsis" }>
+  ) => (
     <button
       key={item.id}
       type="button"

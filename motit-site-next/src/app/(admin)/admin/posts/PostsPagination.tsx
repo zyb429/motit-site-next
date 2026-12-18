@@ -1,3 +1,4 @@
+
 "use client";
 
 import { UnifiedPagination } from "@/components/ui/UnifiedPagination";
@@ -20,27 +21,28 @@ export function PostsPagination({
   status,
   sort,
   dir,
-  totalItems,
-  itemsPerPage,
 }: PostsPaginationProps) {
   const hrefForPage = (page: number) => {
     const sp = new URLSearchParams();
+
     if (query) sp.set("q", query);
     if (status && status !== "all") sp.set("status", status);
+
     sp.set("sort", sort);
     sp.set("dir", dir);
-    if (page > 1) sp.set("page", String(page));
+
+    if (page > 1) {
+      sp.set("page", String(page));
+    }
+
     return `/admin/posts?${sp.toString()}`;
   };
 
   return (
     <UnifiedPagination
-        currentPage={currentPage}
-        totalPages={totalPages}
-        totalItems={totalItems}
-        itemsPerPage={itemsPerPage}
-        itemLabel="постов"
-        hrefForPage={hrefForPage}
+      currentPage={currentPage}
+      totalPages={totalPages}
+      hrefForPage={hrefForPage}
     />
   );
 }

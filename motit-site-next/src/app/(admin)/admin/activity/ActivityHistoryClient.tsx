@@ -548,17 +548,12 @@ export function ActivityHistoryClient({
 
           {total > 0 && (
             <div className="mt-6 border-t border-(--border) pt-5 sm:pt-6">
-              <div className="flex w-full justify-center">
-                <UnifiedPagination
-                  currentPage={page}
-                  totalPages={totalPages}
-                  totalItems={total}
-                  itemsPerPage={PAGE_SIZE}
-                  itemLabel="событий"
-                  disabled={isLoading}
-                  onPageChange={handlePageChange}
-                />
-              </div>
+              <UnifiedPagination
+                currentPage={page}
+                totalPages={totalPages}
+                disabled={isLoading}
+                onPageChange={handlePageChange}
+              />
             </div>
           )}
         </div>
