@@ -59,6 +59,8 @@ type FilterOption = {
   label: string;
 };
 
+const PAGE_SIZE = 20;
+
 const CATEGORY_LABELS: Record<string, string> = {
   authentication: "Авторизация",
   passwords: "Пароли",
@@ -939,18 +941,51 @@ export function SecurityLogsClient() {
           </section>
 
           {/* Пагинация */}
-          <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border border-(--border) bg-(--bg-card) p-3 sm:flex-row sm:justify-between sm:px-4">
-            <p className="text-center text-xs text-(--text-muted) sm:text-left">
-              Страница <span className="font-semibold text-(--text-primary)">{page}</span> из{" "}
-              <span className="font-semibold text-(--text-primary)">{totalPages}</span>
-            </p>
-            <UnifiedPagination
-              currentPage={page}
-              totalPages={totalPages}
-              disabled={isLoading}
-              onPageChange={setPage}
-            />
-          </div>
+          {total > 0 && (
+            <div className="mt-6 border-t border-(--border) pt-5 sm:pt-6">
+              <div className="mb-4 flex flex-col items-center justify-between gap-2 sm:flex-row">
+                <p className="text-center text-xs text-(--text-muted) sm:text-left sm:text-sm">
+                  Показаны{" "}
+                  <span className="font-semibold text-(--text-primary) tabular-nums">
+                    {(page - 1) * PAGE_SIZE + 1}–
+                    {Math.min(page * PAGE_SIZE, total)}
+                  </span>
+                  <span> из </span>
+                  <span className="font-semibold text-(--text-primary) tabular-nums">
+                    {total}
+                  </span>
+                  <span>
+                    {" "}
+                    {total === 1 ? "события" : "событий"}
+                  </span>
+                </p>
+
+                {totalPages > 1 && (
+                  <p className="text-xs text-(--text-muted) sm:text-sm">
+                    Страница{" "}
+                    <span className="font-semibold text-(--text-primary) tabular-nums">
+                      {page}
+                    </span>{" "}
+                    из{" "}
+                    <span className="font-semibold text-(--text-primary) tabular-nums">
+                      {totalPages}
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="flex w-full justify-center">
+                  <UnifiedPagination
+                    currentPage={page}
+                    totalPages={totalPages}
+                    disabled={isLoading}
+                    onPageChange={setPage}
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </main>
 
