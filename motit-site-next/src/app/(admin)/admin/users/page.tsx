@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 import { ArrowLeft, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -6,11 +5,14 @@ import { getSiteSettings } from "@/lib/db/site-settings";
 import type { AdminLanguageCode } from "@/lib/i18n";
 import { UsersTable } from "./UsersTable";
 import { CreateUserButton } from "./CreateUserButton";
+import { UsersPagination } from "./UsersPagination";
+
+const USERS_PER_PAGE = 10;
 
 async function getUsers() {
   const rows = await prisma.users.findMany({
     orderBy: { created_at: "desc" },
-    take: 100,
+    take: 1000,
     include: {
       users_role_lnk: { include: { roles: true } },
       avatar: true,
@@ -85,7 +87,14 @@ async function getAllOrganizations() {
   }));
 }
 
-export default async function UsersPage() {
+export default async function UsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const params = (await searchParams) || {};
+  const requestedPage = Number.parseInt(params.page || "1", 10);
+
   const [users, roles, allOrganizations] = await Promise.all([
     getUsers(),
     getRoles(),
@@ -95,6 +104,16 @@ export default async function UsersPage() {
   const settings = await getSiteSettings();
   const tz = settings?.timezone ?? "Europe/Minsk";
   const locale = (settings?.adminLocale ?? "ru") as AdminLanguageCode;
+
+  const totalCount = users.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / USERS_PER_PAGE));
+  const currentPage = Math.min(
+    Math.max(Number.isFinite(requestedPage) ? requestedPage : 1, 1),
+    totalPages,
+  );
+  const startIndex = (currentPage - 1) * USERS_PER_PAGE;
+  const endIndex = Math.min(startIndex + USERS_PER_PAGE, totalCount);
+  const paginatedUsers = users.slice(startIndex, endIndex);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-(--bg-primary)">
@@ -119,7 +138,7 @@ export default async function UsersPage() {
                   Пользователи
                 </h1>
                 <p className="truncate text-[10px] text-(--text-secondary) sm:text-sm">
-                  {users.length} пользователей
+                  {totalCount} пользователей
                 </p>
               </div>
             </div>
@@ -145,12 +164,59 @@ export default async function UsersPage() {
       >
         <div className="mx-auto w-full max-w-6xl min-w-0">
           <UsersTable
-            users={users}
+            users={paginatedUsers}
             roles={roles}
             allOrganizations={allOrganizations}
             timezone={tz}
             locale={locale}
           />
+
+          {totalCount > 0 && (
+            <div className="mt-6 border-t border-(--border) pt-5 sm:pt-6">
+              <div className="mb-4 flex flex-col items-center justify-between gap-2 sm:flex-row">
+                <p className="text-center text-xs text-(--text-muted) sm:text-left sm:text-sm">
+                  Показаны{" "}
+                  <span className="font-semibold text-(--text-primary) tabular-nums">
+                    {startIndex + 1}–{endIndex}
+                  </span>
+                  <span> из </span>
+                  <span className="font-semibold text-(--text-primary) tabular-nums">
+                    {totalCount}
+                  </span>
+                  <span>
+                    {" "}
+                    {totalCount === 1
+                      ? "пользователя"
+                      : "пользователей"}
+                  </span>
+                </p>
+
+                {totalPages > 1 && (
+                  <p className="text-xs text-(--text-muted) sm:text-sm">
+                    Страница{" "}
+                    <span className="font-semibold text-(--text-primary) tabular-nums">
+                      {currentPage}
+                    </span>
+                    {" "}из{" "}
+                    <span className="font-semibold text-(--text-primary) tabular-nums">
+                      {totalPages}
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              {totalCount > 0 && (
+                <div className="flex w-full justify-center">
+                  <UsersPagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalItems={totalCount}
+                    itemsPerPage={USERS_PER_PAGE}
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </main>
     </div>

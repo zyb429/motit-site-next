@@ -1434,13 +1434,6 @@ export function UsersTable({
         )}
       </div>
 
-      {/* RESULTS COUNT */}
-      {filtered.length > 0 && (
-        <p className="pb-1 text-center text-xs text-(--text-muted)">
-          Показано {filtered.length} из {users.length}
-        </p>
-      )}
-
       {/* EDIT USER MODAL */}
       {editingUser && (
         <EditUserModal
