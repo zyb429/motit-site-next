@@ -1,16 +1,18 @@
-
 import { prisma } from "@/lib/prisma";
 import { OrganizationsTable } from "./OrganizationsTable";
 import Link from "next/link";
 import { ArrowLeft, Building2 } from "lucide-react";
 import { CreateOrganizationButton } from "./CreateOrganizationButton";
+import { OrganizationsPagination } from "./OrganizationsPagination";
 
 export const dynamic = "force-dynamic";
+
+const ORGANIZATIONS_PER_PAGE = 20;
 
 async function getOrganizations() {
   const rows = await prisma.organizations.findMany({
     orderBy: { name: "asc" },
-    take: 200,
+    take: 1000,
     include: {
       _count: { select: { client_organizations: true, tickets: true } },
     },
@@ -29,8 +31,34 @@ async function getOrganizations() {
   }));
 }
 
-export default async function OrganizationsPage() {
+export default async function OrganizationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const params = (await searchParams) || {};
+  const requestedPage = Number.parseInt(params.page || "1", 10);
+
   const organizations = await getOrganizations();
+
+  const totalCount = organizations.length;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(totalCount / ORGANIZATIONS_PER_PAGE),
+  );
+  const currentPage = Math.min(
+    Math.max(Number.isFinite(requestedPage) ? requestedPage : 1, 1),
+    totalPages,
+  );
+  const startIndex = (currentPage - 1) * ORGANIZATIONS_PER_PAGE;
+  const endIndex = Math.min(
+    startIndex + ORGANIZATIONS_PER_PAGE,
+    totalCount,
+  );
+  const paginatedOrganizations = organizations.slice(
+    startIndex,
+    endIndex,
+  );
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-(--bg-primary)">
@@ -67,7 +95,56 @@ export default async function OrganizationsPage() {
 
       <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
-          <OrganizationsTable organizations={organizations} />
+          <OrganizationsTable organizations={paginatedOrganizations} />
+
+          {totalCount > 0 && (
+            <div className="mt-6 border-t border-(--border) pt-5 sm:pt-6">
+              <div className="mb-4 flex flex-col items-center justify-between gap-2 sm:flex-row">
+                <p className="text-center text-xs text-(--text-muted) sm:text-left sm:text-sm">
+                  Показаны{" "}
+                  <span className="font-semibold text-(--text-primary) tabular-nums">
+                    {startIndex + 1}–{endIndex}
+                  </span>
+                  <span> из </span>
+                  <span className="font-semibold text-(--text-primary) tabular-nums">
+                    {totalCount}
+                  </span>
+                  <span>
+                    {" "}
+                    {totalCount === 1
+                      ? "организации"
+                      : totalCount >= 2 && totalCount <= 4
+                        ? "организаций"
+                        : "организаций"}
+                  </span>
+                </p>
+
+                {totalPages > 1 && (
+                  <p className="text-xs text-(--text-muted) sm:text-sm">
+                    Страница{" "}
+                    <span className="font-semibold text-(--text-primary) tabular-nums">
+                      {currentPage}
+                    </span>{" "}
+                    из{" "}
+                    <span className="font-semibold text-(--text-primary) tabular-nums">
+                      {totalPages}
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="flex w-full justify-center">
+                  <OrganizationsPagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalItems={totalCount}
+                    itemsPerPage={ORGANIZATIONS_PER_PAGE}
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </main>
     </div>

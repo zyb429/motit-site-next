@@ -669,6 +669,13 @@ export function OrganizationsTable({
     }
   };
 
+  /* RESET FILTERS */
+
+  const clearFilters = () => {
+    setQuery("");
+    setStatusFilter("all");
+  };
+
   /* DELETE ORGANIZATION */
 
   const deleteOrg = async (uuid: string, name: string) => {
@@ -780,7 +787,7 @@ export function OrganizationsTable({
     );
   };
 
-  const hasFilters = Boolean(query || statusFilter !== "all");
+  const hasFilters = Boolean(query.trim() || statusFilter !== "all");
 
   /* RENDER */
 
@@ -811,19 +818,44 @@ export function OrganizationsTable({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
+              disabled={isPending}
               placeholder="Поиск по названию, ИНН, email, телефону или адресу..."
-              className="
+              className={`
                 h-11 w-full min-w-0
                 rounded-xl border border-(--border)
                 bg-(--bg-secondary)
-                px-3 pl-10 text-sm
+                pl-10 text-sm
                 text-(--text-primary)
                 outline-none transition-colors
                 placeholder:text-(--text-muted)
                 focus:border-(--accent)
                 focus:ring-2 focus:ring-(--accent)/15
-              "
+                disabled:cursor-not-allowed disabled:opacity-60
+                ${query ? "pr-10" : "pr-3"}
+              `}
             />
+
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                disabled={isPending}
+                aria-label="Очистить поиск"
+                title="Очистить поиск"
+                className="
+                  absolute right-2 top-1/2
+                  flex h-7 w-7 -translate-y-1/2
+                  items-center justify-center
+                  rounded-lg text-(--text-muted)
+                  transition-colors
+                  hover:bg-(--bg-card)
+                  hover:text-(--text-primary)
+                  disabled:cursor-not-allowed disabled:opacity-50
+                "
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </label>
 
           <CustomDropdown
@@ -879,8 +911,6 @@ export function OrganizationsTable({
                 bg-(--bg-card) p-3 shadow-sm
               "
             >
-              {/* HEADER */}
-
               <div className="flex min-w-0 items-start gap-3">
                 <div
                   className="
@@ -912,8 +942,6 @@ export function OrganizationsTable({
                   </span>
                 )}
               </div>
-
-              {/* CONTACTS */}
 
               <div className="mt-3 space-y-2 border-t border-(--border) pt-3">
                 {organization.email && (
@@ -951,8 +979,6 @@ export function OrganizationsTable({
                     </p>
                   )}
               </div>
-
-              {/* FOOTER */}
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-(--border) pt-3">
                 <div className="flex flex-wrap items-center gap-3">
@@ -1044,8 +1070,6 @@ export function OrganizationsTable({
                     key={organization.uuid}
                     className="transition-colors hover:bg-(--bg-secondary)/50"
                   >
-                    {/* ORGANIZATION */}
-
                     <td className="px-4 py-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-(--accent-dim)">
@@ -1061,15 +1085,11 @@ export function OrganizationsTable({
                       </div>
                     </td>
 
-                    {/* INN */}
-
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className="text-sm text-(--text-secondary)">
                         {organization.inn || "—"}
                       </span>
                     </td>
-
-                    {/* CONTACTS */}
 
                     <td className="max-w-64 px-4 py-3">
                       <div className="space-y-1">
@@ -1099,8 +1119,6 @@ export function OrganizationsTable({
                       </div>
                     </td>
 
-                    {/* STATUS */}
-
                     <td className="px-4 py-3">
                       {organization.is_active ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-400">
@@ -1115,8 +1133,6 @@ export function OrganizationsTable({
                       )}
                     </td>
 
-                    {/* CLIENTS */}
-
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className="inline-flex items-center gap-2 text-sm text-(--text-secondary)">
                         <Users className="h-4 w-4 text-(--text-muted)" />
@@ -1124,16 +1140,12 @@ export function OrganizationsTable({
                       </span>
                     </td>
 
-                    {/* TICKETS */}
-
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className="inline-flex items-center gap-2 text-sm text-(--text-secondary)">
                         <FileText className="h-4 w-4 text-(--text-muted)" />
                         {organization.ticketsCount}
                       </span>
                     </td>
-
-                    {/* ACTIONS */}
 
                     <td className="px-4 py-3">
                       <div className="flex justify-end">
