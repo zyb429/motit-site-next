@@ -10,6 +10,10 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { CategoriesPagination } from "./CategoriesPagination";
+import { SearchBox } from "@/components/admin/SearchBox";
+
+const CATEGORIES_PER_PAGE = 12;
 
 async function getCategories() {
   const rows = await prisma.categories.findMany({
@@ -51,10 +55,11 @@ async function getPostsCountByCategory(): Promise<Record<string, number>> {
 export default async function AdminCategoriesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
   const params = (await searchParams) || {};
   const query = (params.q || "").toLowerCase().trim();
+  const requestedPage = Number.parseInt(params.page || "1", 10);
 
   const [allCategories, counts] = await Promise.all([
     getCategories(),
@@ -76,10 +81,25 @@ export default async function AdminCategoriesPage({
   }
 
   const totalCount = allCategories.length;
+  const filteredCount = categories.length;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredCount / CATEGORIES_PER_PAGE),
+  );
+  const currentPage = Math.min(
+    Math.max(Number.isFinite(requestedPage) ? requestedPage : 1, 1),
+    totalPages,
+  );
+  const startIndex = (currentPage - 1) * CATEGORIES_PER_PAGE;
+  const endIndex = Math.min(
+    startIndex + CATEGORIES_PER_PAGE,
+    filteredCount,
+  );
+  const paginatedCategories = categories.slice(startIndex, endIndex);
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-(--bg-primary)">
-      {/* ==================== ХЕДЕР (как в постах) ==================== */}
+      {/* ==================== ХЕДЕР ==================== */}
       <header className="shrink-0 bg-(--bg-card) border-b border-(--border)">
         <div className="min-h-14 sm:h-20 flex items-center px-3 sm:px-6 max-w-6xl mx-auto w-full py-2 sm:py-0">
           <div className="flex items-center justify-between gap-2 sm:gap-3 w-full min-w-0">
@@ -117,7 +137,7 @@ export default async function AdminCategoriesPage({
 
       <main className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4 sm:py-8">
         <div className="max-w-6xl mx-auto w-full">
-          {/* Статистика: 3 карточки в ряд на мобилке (как в постах) */}
+          {/* Статистика: 3 карточки в ряд на мобилке */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-4 sm:mb-6">
             <div className="bg-(--bg-card) rounded-xl border border-(--border) p-2.5 sm:p-4 shadow-sm">
               <div className="flex items-center justify-between gap-1">
@@ -142,7 +162,7 @@ export default async function AdminCategoriesPage({
                     Найдено
                   </p>
                   <p className="text-lg sm:text-2xl font-bold text-(--accent) mt-0.5">
-                    {categories.length}
+                    {filteredCount}
                   </p>
                 </div>
                 <div className="w-8 h-8 sm:w-10 sm:h-10 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
@@ -171,25 +191,16 @@ export default async function AdminCategoriesPage({
             </div>
           </div>
 
-          {/* Поиск (как фильтры в постах) */}
+          {/* Поиск */}
           <div className="bg-(--bg-card) rounded-xl border border-(--border) p-3 sm:p-4 shadow-sm mb-4 sm:mb-6">
-            <form
-              className="relative w-full"
-              action="/admin/categories"
-              method="GET"
-            >
-              <Search className="w-4 h-4 text-(--text-muted) absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                name="q"
-                defaultValue={params.q || ""}
-                placeholder="Поиск по названию, slug или описанию..."
-                className="w-full pl-10 pr-4 py-2 bg-(--bg-secondary) border border-(--border) rounded-lg text-(--text-primary) focus:border-(--accent) focus:outline-none transition-colors text-sm"
-              />
-            </form>
+            <SearchBox
+              initialQuery={params.q || ""}
+              basePath="/admin/categories"
+              placeholder="Поиск по названию, slug или описанию..."
+            />
           </div>
 
-          {categories.length === 0 ? (
+          {paginatedCategories.length === 0 ? (
             <div className="bg-(--bg-card) rounded-xl border border-dashed border-(--border) p-8 sm:p-12 text-center">
               <div className="w-16 h-16 bg-(--bg-secondary) rounded-full flex items-center justify-center mx-auto mb-4">
                 <FolderTree className="w-8 h-8 text-(--text-muted)" />
@@ -213,9 +224,8 @@ export default async function AdminCategoriesPage({
               )}
             </div>
           ) : (
-            // Сетка карточек (адаптивная, как список постов на мобилке)
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
-              {categories.map((cat) => {
+              {paginatedCategories.map((cat) => {
                 const catId = cat.documentId || String(cat.id);
                 const postsCount = counts[cat.slug] ?? 0;
 
@@ -224,7 +234,6 @@ export default async function AdminCategoriesPage({
                     key={catId}
                     className="group flex flex-col h-full bg-(--bg-card) rounded-xl border border-(--border) p-3 sm:p-5 hover:border-(--border-hover) hover:shadow-md transition-all"
                   >
-                    {/* Верхняя часть (иконка и кнопка) */}
                     <div className="flex items-start justify-between gap-2.5 mb-2 sm:mb-3">
                       <div className="w-8 h-8 sm:w-10 sm:h-10 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
                         {cat.icon ? (
@@ -244,7 +253,6 @@ export default async function AdminCategoriesPage({
                       </Link>
                     </div>
 
-                    {/* Контентная часть (заголовок, слаг, описание) — flex-1 прижимает футер вниз */}
                     <div className="flex-1">
                       <h3 className="text-sm sm:text-base font-semibold text-(--text-primary) line-clamp-1">
                         {cat.name || "Без названия"}
@@ -261,7 +269,6 @@ export default async function AdminCategoriesPage({
                       )}
                     </div>
 
-                    {/* Футер (дивайдер) — всегда внизу */}
                     <div className="flex items-center justify-between mt-3 pt-3 border-t border-(--border)">
                       <span className="text-[11px] sm:text-xs text-(--text-muted) flex items-center gap-1">
                         <FileText className="w-3 h-3" />
@@ -285,15 +292,52 @@ export default async function AdminCategoriesPage({
             </div>
           )}
 
-          {categories.length > 0 && (
-            <p className="text-[11px] sm:text-xs text-(--text-muted) text-center mt-4">
-              Показано {categories.length} из {totalCount}{" "}
-              {totalCount === 1
-                ? "категории"
-                : totalCount >= 2 && totalCount <= 4
-                  ? "категорий"
-                  : "категорий"}
-            </p>
+          {filteredCount > 0 && (
+            <div className="mt-6 border-t border-(--border) pt-5 sm:pt-6">
+              <div className="mb-4 flex flex-col items-center justify-between gap-2 sm:flex-row">
+                <p className="text-center text-xs text-(--text-muted) sm:text-left sm:text-sm">
+                  Показаны{" "}
+                  <span className="font-semibold text-(--text-primary) tabular-nums">
+                    {startIndex + 1}–{endIndex}
+                  </span>
+                  <span> из </span>
+                  <span className="font-semibold text-(--text-primary) tabular-nums">
+                    {filteredCount}
+                  </span>
+                  <span>
+                    {" "}
+                    {filteredCount === 1
+                      ? "категории"
+                      : filteredCount >= 2 && filteredCount <= 4
+                        ? "категорий"
+                        : "категорий"}
+                  </span>
+                </p>
+
+                {totalPages > 1 && (
+                  <p className="text-xs text-(--text-muted) sm:text-sm">
+                    Страница{" "}
+                    <span className="font-semibold text-(--text-primary) tabular-nums">
+                      {currentPage}
+                    </span>{" "}
+                    из{" "}
+                    <span className="font-semibold text-(--text-primary) tabular-nums">
+                      {totalPages}
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="flex w-full justify-center">
+                  <CategoriesPagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    query={params.q || ""}
+                  />
+                </div>
+              )}
+            </div>
           )}
         </div>
       </main>

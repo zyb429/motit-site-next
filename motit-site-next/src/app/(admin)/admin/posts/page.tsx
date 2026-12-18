@@ -4,14 +4,12 @@ import Image from "next/image";
 import {
   Plus,
   FileText,
-  Search,
   CheckCircle2,
   Clock,
   Image as ImageIcon,
   Tag,
   ArrowLeft,
   User,
-  X,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@generated/prisma";
@@ -21,8 +19,8 @@ import { formatDate } from "@/lib/format-date";
 import { DeletePostButton } from "./DeletePostButton";
 import { StatusToggleButton } from "./StatusToggleButton";
 import { EditPostButton } from "./EditPostButton";
-import { UnifiedPagination } from "@/components/ui/UnifiedPagination";
 import { PostsPagination } from "./PostsPagination";
+import { SearchBox } from "@/components/admin/SearchBox";
 
 async function getPosts(
   sortKey: PostsSortKey,
@@ -289,11 +287,6 @@ export default async function AdminPostsPage({
     })}`;
   };
 
-  const hrefForPage = (page: number) => {
-    const qs = buildQueryString({ page });
-    return `/admin/posts${qs ? `?${qs}` : ""}`;
-  };
-
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-(--bg-primary)">
       {/* ==================== ХЕДЕР ==================== */}
@@ -388,41 +381,17 @@ export default async function AdminPostsPage({
           {/* Фильтры и поиск */}
           <div className="bg-(--bg-card) rounded-xl border border-(--border) p-3 sm:p-4 shadow-sm mb-4 sm:mb-6">
             <div className="flex flex-col lg:flex-row gap-2 sm:gap-3 items-stretch lg:items-center">
-              <form
-                className="flex-1 min-w-0 relative"
-                action="/admin/posts"
-                method="GET"
-              >
-                <Search className="w-4 h-4 text-(--text-muted) absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  name="q"
-                  defaultValue={params.q || ""}
-                  placeholder="Поиск по заголовку или slug..."
-                  className={`w-full py-2 pl-10 bg-(--bg-secondary) border border-(--border) rounded-lg text-(--text-primary) focus:border-(--accent) focus:outline-none transition-colors text-sm ${
-                    query ? "pr-10" : "pr-4"
-                  }`}
-                />
-
-                {query && (
-                  <Link
-                    href={`/admin/posts?${buildQueryString({
-                      q: "",
-                      page: 1,
-                    })}`}
-                    aria-label="Очистить поиск"
-                    title="Очистить поиск"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-(--text-muted) hover:text-(--text-primary) hover:bg-(--bg-card) transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </Link>
-                )}
-                {statusFilter !== "all" && (
-                  <input type="hidden" name="status" value={statusFilter} />
-                )}
-                <input type="hidden" name="sort" value={sort.key} />
-                <input type="hidden" name="dir" value={sort.direction} />
-              </form>
+              <SearchBox
+                initialQuery={params.q || ""}
+                basePath="/admin/posts"
+                preserve={{
+                  status: statusFilter,
+                  sort: sort.key,
+                  dir: sort.direction,
+                }}
+                placeholder="Поиск по заголовку или slug..."
+                className="flex-1"
+              />
 
               <div className="flex items-center gap-1 bg-(--bg-secondary) rounded-lg p-1 overflow-x-auto no-scrollbar w-full lg:w-auto shrink-0">
                 {[

@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { AnnouncementsPagination } from "./AnnouncementsPagination";
+import { SearchBox } from "@/components/admin/SearchBox";
 
 const ANNOUNCEMENTS_PER_PAGE = 10;
 
@@ -29,9 +30,10 @@ function formatAudience(audience: string) {
 export default async function AnnouncementsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; q?: string }>;
 }) {
   const params = (await searchParams) || {};
+  const query = (params.q || "").toLowerCase().trim();
   const requestedPage = Number.parseInt(params.page || "1", 10);
 
   const user = await getCurrentUser();
@@ -59,10 +61,33 @@ export default async function AnnouncementsPage({
     take: 1000,
   });
 
+  let filtered = allAnnouncements;
+  if (query) {
+    filtered = filtered.filter((a) => {
+      const title = (a.title || "").toLowerCase();
+      const message = (a.message || "").toLowerCase();
+      const audience = (a.audience || "").toLowerCase();
+      const audienceLabel = formatAudience(a.audience || "").toLowerCase();
+      const author = (
+        a.created_by?.full_name ||
+        a.created_by?.username ||
+        ""
+      ).toLowerCase();
+      return (
+        title.includes(query) ||
+        message.includes(query) ||
+        audience.includes(query) ||
+        audienceLabel.includes(query) ||
+        author.includes(query)
+      );
+    });
+  }
+
   const totalCount = allAnnouncements.length;
+  const filteredCount = filtered.length;
   const totalPages = Math.max(
     1,
-    Math.ceil(totalCount / ANNOUNCEMENTS_PER_PAGE),
+    Math.ceil(filteredCount / ANNOUNCEMENTS_PER_PAGE),
   );
   const currentPage = Math.min(
     Math.max(Number.isFinite(requestedPage) ? requestedPage : 1, 1),
@@ -71,12 +96,9 @@ export default async function AnnouncementsPage({
   const startIndex = (currentPage - 1) * ANNOUNCEMENTS_PER_PAGE;
   const endIndex = Math.min(
     startIndex + ANNOUNCEMENTS_PER_PAGE,
-    totalCount,
+    filteredCount,
   );
-  const paginatedAnnouncements = allAnnouncements.slice(
-    startIndex,
-    endIndex,
-  );
+  const paginatedAnnouncements = filtered.slice(startIndex, endIndex);
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-(--bg-primary)">
@@ -95,11 +117,22 @@ export default async function AnnouncementsPage({
           </Link>
         </div>
 
+        {/* Поиск */}
+        <div className="mt-6 bg-(--bg-card) rounded-xl border border-(--border) p-3 sm:p-4 shadow-sm">
+          <SearchBox
+            initialQuery={params.q || ""}
+            basePath="/admin/announcements"
+            placeholder="Поиск по заголовку, тексту, аудитории..."
+          />
+        </div>
+
         <div className="mt-6 space-y-3">
           {paginatedAnnouncements.length === 0 ? (
-            <div className="rounded-xl border border-(--border) bg-(--bg-card) p-6 text-center">
+            <div className="rounded-xl border border-dashed border-(--border) bg-(--bg-card) p-6 text-center">
               <p className="text-sm text-(--text-secondary)">
-                Объявлений пока нет.
+                {query
+                  ? "Ничего не найдено по вашему запросу."
+                  : "Объявлений пока нет."}
               </p>
             </div>
           ) : (
@@ -140,7 +173,7 @@ export default async function AnnouncementsPage({
           )}
         </div>
 
-        {totalCount > 0 && (
+        {filteredCount > 0 && (
           <div className="mt-6 border-t border-(--border) pt-5 sm:pt-6">
             <div className="mb-4 flex flex-col items-center justify-between gap-2 sm:flex-row">
               <p className="text-center text-xs text-(--text-muted) sm:text-left sm:text-sm">
@@ -150,11 +183,11 @@ export default async function AnnouncementsPage({
                 </span>
                 <span> из </span>
                 <span className="font-semibold text-(--text-primary) tabular-nums">
-                  {totalCount}
+                  {filteredCount}
                 </span>
                 <span>
                   {" "}
-                  {totalCount === 1 ? "оповещения" : "оповещений"}
+                  {filteredCount === 1 ? "оповещения" : "оповещений"}
                 </span>
               </p>
 
