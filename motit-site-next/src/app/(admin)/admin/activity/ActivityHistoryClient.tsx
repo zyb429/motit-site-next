@@ -197,6 +197,7 @@ export function ActivityHistoryClient({
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [page, setPage] = useState(Math.max(1, initialPage));
   const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [targetType, setTargetType] = useState(initialTargetType);
   const [action, setAction] = useState(initialAction);
   const [isLoading, setIsLoading] = useState(true);
@@ -251,6 +252,7 @@ export function ActivityHistoryClient({
         if (!text) {
           setItems([]);
           setTotalPages(1);
+          setTotal(0);
           return;
         }
 
@@ -258,6 +260,16 @@ export function ActivityHistoryClient({
 
         setItems(result.data ?? []);
         setTotalPages(result.meta?.totalPages ?? 1);
+
+        const resolvedTotal =
+          typeof result.meta?.total === "number"
+            ? result.meta.total
+            : result.meta?.totalPages
+              ? (result.meta.totalPages - 1) * PAGE_SIZE +
+                (result.data?.length ?? 0)
+              : result.data?.length ?? 0;
+
+        setTotal(resolvedTotal);
 
         const serverPage = result.meta?.page;
 
@@ -271,6 +283,7 @@ export function ActivityHistoryClient({
         setError("Не удалось загрузить историю активности");
         setItems([]);
         setTotalPages(1);
+        setTotal(0);
       } finally {
         setIsLoading(false);
       }
@@ -319,6 +332,16 @@ export function ActivityHistoryClient({
 
     return groups;
   }, [items]);
+
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage);
+    const el = document.getElementById("activity-list");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-(--bg-primary)">
@@ -443,6 +466,7 @@ export function ActivityHistoryClient({
           </div>
 
           <div
+            id="activity-list"
             className="bg-(--bg-card) rounded-xl border border-(--border) shadow-sm overflow-hidden"
             aria-busy={isLoading}
             aria-live="polite"
@@ -522,15 +546,21 @@ export function ActivityHistoryClient({
             )}
           </div>
 
-          <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
-            <p className="text-xs text-(--text-muted)">Страница {page} из {totalPages}</p>
-            <UnifiedPagination
-              currentPage={page}
-              totalPages={totalPages}
-              disabled={isLoading}
-              onPageChange={setPage}
-            />
-          </div>
+          {total > 0 && (
+            <div className="mt-6 border-t border-(--border) pt-5 sm:pt-6">
+              <div className="flex w-full justify-center">
+                <UnifiedPagination
+                  currentPage={page}
+                  totalPages={totalPages}
+                  totalItems={total}
+                  itemsPerPage={PAGE_SIZE}
+                  itemLabel="событий"
+                  disabled={isLoading}
+                  onPageChange={handlePageChange}
+                />
+              </div>
+            </div>
+          )}
         </div>
       </main>
     </div>
