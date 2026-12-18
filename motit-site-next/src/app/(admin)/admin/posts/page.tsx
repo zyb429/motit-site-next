@@ -21,6 +21,8 @@ import { formatDate } from "@/lib/format-date";
 import { DeletePostButton } from "./DeletePostButton";
 import { StatusToggleButton } from "./StatusToggleButton";
 import { EditPostButton } from "./EditPostButton";
+import { UnifiedPagination } from "@/components/ui/UnifiedPagination";
+import { PostsPagination } from "./PostsPagination";
 
 async function getPosts(
   sortKey: PostsSortKey,
@@ -70,7 +72,7 @@ async function getPosts(
           ],
         },
     orderBy,
-    take: 100,
+    take: 1000,
     include: {
       author: { include: { avatar: true } },
       posts_categories_links: { include: { categories: true } },
@@ -157,7 +159,6 @@ function getAuthorInfo(post: PostWithAuthor): {
 type PostsSortKey = "title" | "author" | "date" | "slug" | "status";
 type PostsSortDirection = "asc" | "desc";
 
-
 const SORT_KEYS: PostsSortKey[] = [
   "title",
   "author",
@@ -174,7 +175,6 @@ function normalizeSort(
     ? (sortValue as PostsSortKey)
     : "date";
 
-
   const defaultDirection: PostsSortDirection =
     key === "date" ? "desc" : "asc";
 
@@ -186,6 +186,8 @@ function normalizeSort(
   return { key, direction };
 }
 
+const POSTS_PER_PAGE = 20;
+
 export default async function AdminPostsPage({
   searchParams,
 }: {
@@ -194,12 +196,14 @@ export default async function AdminPostsPage({
     status?: string;
     sort?: string;
     dir?: string;
+    page?: string;
   }>;
 }) {
   const params = (await searchParams) || {};
   const query = (params.q || "").toLowerCase().trim();
   const statusFilter = params.status || "all";
   const sort = normalizeSort(params.sort, params.dir);
+  const requestedPage = Number.parseInt(params.page || "1", 10);
 
   const settings = await getSiteSettings();
   const tz = settings?.timezone ?? "Europe/Minsk";
@@ -241,16 +245,53 @@ export default async function AdminPostsPage({
     });
   }
 
+  const filteredCount = posts.length;
+  const totalPages = Math.max(1, Math.ceil(filteredCount / POSTS_PER_PAGE));
+  const currentPage = Math.min(
+    Math.max(Number.isFinite(requestedPage) ? requestedPage : 1, 1),
+    totalPages,
+  );
+  const startIndex = (currentPage - 1) * POSTS_PER_PAGE;
+  const endIndex = Math.min(startIndex + POSTS_PER_PAGE, filteredCount);
+  const paginatedPosts = posts.slice(startIndex, endIndex);
+
+  const buildQueryString = (overrides: {
+    q?: string;
+    status?: string;
+    sort?: string;
+    dir?: string;
+    page?: number;
+  }) => {
+    const sp = new URLSearchParams();
+    const q = overrides.q ?? query ? (overrides.q ?? params.q) : "";
+    const status = overrides.status ?? statusFilter;
+    const sortKey = overrides.sort ?? sort.key;
+    const sortDir = overrides.dir ?? sort.direction;
+    const page = overrides.page;
+
+    if (q) sp.set("q", q);
+    if (status && status !== "all") sp.set("status", status);
+    sp.set("sort", sortKey);
+    sp.set("dir", sortDir);
+    if (page && page > 1) sp.set("page", String(page));
+
+    return sp.toString();
+  };
+
   const buildSortHref = (key: PostsSortKey) => {
     const nextDirection: PostsSortDirection =
       sort.key === key && sort.direction === "asc" ? "desc" : "asc";
 
-    return `/admin/posts?${new URLSearchParams({
-      ...(query ? { q: params.q! } : {}),
-      ...(statusFilter !== "all" ? { status: statusFilter } : {}),
+    return `/admin/posts?${buildQueryString({
       sort: key,
       dir: nextDirection,
-    }).toString()}`;
+      page: 1,
+    })}`;
+  };
+
+  const hrefForPage = (page: number) => {
+    const qs = buildQueryString({ page });
+    return `/admin/posts${qs ? `?${qs}` : ""}`;
   };
 
   return (
@@ -365,11 +406,10 @@ export default async function AdminPostsPage({
 
                 {query && (
                   <Link
-                    href={`/admin/posts?${new URLSearchParams({
-                      ...(statusFilter !== "all" ? { status: statusFilter } : {}),
-                      sort: sort.key,
-                      dir: sort.direction,
-                    }).toString()}`}
+                    href={`/admin/posts?${buildQueryString({
+                      q: "",
+                      page: 1,
+                    })}`}
                     aria-label="Очистить поиск"
                     title="Очистить поиск"
                     className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-(--text-muted) hover:text-(--text-primary) hover:bg-(--bg-card) transition-colors"
@@ -380,6 +420,8 @@ export default async function AdminPostsPage({
                 {statusFilter !== "all" && (
                   <input type="hidden" name="status" value={statusFilter} />
                 )}
+                <input type="hidden" name="sort" value={sort.key} />
+                <input type="hidden" name="dir" value={sort.direction} />
               </form>
 
               <div className="flex items-center gap-1 bg-(--bg-secondary) rounded-lg p-1 overflow-x-auto no-scrollbar w-full lg:w-auto shrink-0">
@@ -398,12 +440,10 @@ export default async function AdminPostsPage({
                   },
                 ].map((tab) => {
                   const isActive = statusFilter === tab.key;
-                  const href = `/admin/posts?${new URLSearchParams({
-                    ...(query ? { q: params.q! } : {}),
-                    ...(tab.key !== "all" ? { status: tab.key } : {}),
-                    sort: sort.key,
-                    dir: sort.direction,
-                  }).toString()}`;
+                  const href = `/admin/posts?${buildQueryString({
+                    status: tab.key === "all" ? "" : tab.key,
+                    page: 1,
+                  })}`;
                   return (
                     <Link
                       key={tab.key}
@@ -431,7 +471,7 @@ export default async function AdminPostsPage({
             </div>
           </div>
 
-          {posts.length === 0 ? (
+          {paginatedPosts.length === 0 ? (
             <div className="bg-(--bg-card) rounded-xl border border-dashed border-(--border) p-8 sm:p-12 text-center">
               <div className="w-16 h-16 bg-(--bg-secondary) rounded-full flex items-center justify-center mx-auto mb-4">
                 <FileText className="w-8 h-8 text-(--text-muted)" />
@@ -460,7 +500,7 @@ export default async function AdminPostsPage({
             <>
               {/* Карточки — < md */}
               <div className="md:hidden space-y-2.5">
-                {posts.map((post) => {
+                {paginatedPosts.map((post) => {
                   const postId = post.documentId || String(post.id);
                   const slug = post.slug || postId;
                   const status =
@@ -677,7 +717,7 @@ export default async function AdminPostsPage({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-(--border)">
-                    {posts.map((post) => {
+                    {paginatedPosts.map((post) => {
                       const postId = post.documentId || String(post.id);
                       const slug = post.slug || postId;
                       const status =
@@ -868,11 +908,50 @@ export default async function AdminPostsPage({
             </>
           )}
 
-          {posts.length > 0 && (
-            <p className="text-xs text-(--text-muted) text-center mt-4">
-              Показано {posts.length} из {totalCount}{" "}
-              {totalCount === 1 ? "поста" : "постов"}
-            </p>
+          {filteredCount > 0 && (
+            <div className="mt-6 border-t border-(--border) pt-5 sm:pt-6">
+              <div className="mb-4 flex flex-col items-center justify-between gap-2 sm:flex-row">
+                <p className="text-center text-xs text-(--text-muted) sm:text-left sm:text-sm">
+                  Показаны{" "}
+                  <span className="font-semibold text-(--text-primary) tabular-nums">
+                    {startIndex + 1}–{endIndex}
+                  </span>
+                  <span> из </span>
+                  <span className="font-semibold text-(--text-primary) tabular-nums">
+                    {filteredCount}
+                  </span>
+                  <span> {filteredCount === 1 ? "поста" : "постов"}</span>
+                </p>
+
+                {totalPages > 1 && (
+                  <p className="text-xs text-(--text-muted) sm:text-sm">
+                    Страница{" "}
+                    <span className="font-semibold text-(--text-primary) tabular-nums">
+                      {currentPage}
+                    </span>
+                    {" "}из{" "}
+                    <span className="font-semibold text-(--text-primary) tabular-nums">
+                      {totalPages}
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="flex w-full justify-center">
+                  <PostsPagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    query={params.q || ""}
+                    status={statusFilter}
+                    sort={sort.key}
+                    dir={sort.direction}
+                    totalItems={filteredCount}
+                    itemsPerPage={POSTS_PER_PAGE}
+                  />
+                </div>
+              )}
+            </div>
           )}
         </div>
       </main>
