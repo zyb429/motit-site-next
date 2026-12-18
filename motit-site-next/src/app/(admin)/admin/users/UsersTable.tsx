@@ -1057,7 +1057,7 @@ export function UsersTable({
       {/* FILTERS */}
       <section className="rounded-2xl border border-(--border) bg-(--bg-card) p-3 shadow-sm sm:p-4">
         <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(180px,220px)_minmax(180px,240px)]">
-          <label className="relative block min-w-0">
+          <div className="relative min-w-0">
             <span className="sr-only">
               Поиск пользователей
             </span>
@@ -1070,9 +1070,24 @@ export function UsersTable({
               onChange={(event) => setQuery(event.target.value)}
               disabled={isPending}
               placeholder="Поиск по имени, email, username или организации..."
-              className="h-11 w-full min-w-0 rounded-xl border border-(--border) bg-(--bg-secondary) px-3 pl-10 text-sm text-(--text-primary) outline-none transition-colors placeholder:text-(--text-muted) focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/15 disabled:opacity-60"
+              className={`h-11 w-full min-w-0 rounded-xl border border-(--border) bg-(--bg-secondary) pl-10 text-sm text-(--text-primary) outline-none transition-colors placeholder:text-(--text-muted) focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/15 disabled:opacity-60 ${
+                query ? "pr-10" : "pr-3"
+              }`}
             />
-          </label>
+
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                disabled={isPending}
+                aria-label="Очистить поиск"
+                title="Очистить поиск"
+                className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-(--text-muted) transition-colors hover:bg-(--bg-card) hover:text-(--text-primary) disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
 
           <SelectPopover
             value={roleFilter}
@@ -1095,14 +1110,7 @@ export function UsersTable({
           />
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-(--text-muted)">
-            Найдено:{" "}
-            <span className="font-semibold text-(--text-primary)">
-              {filtered.length}
-            </span>
-          </p>
-
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {isPending && (
             <span className="inline-flex items-center gap-2 text-xs text-(--text-muted)">
               <Loader2 className="h-3 w-3 animate-spin" />
