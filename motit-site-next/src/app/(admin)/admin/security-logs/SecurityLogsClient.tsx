@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -17,7 +18,6 @@ import {
   UserCog,
   ShieldAlert,
   ChevronDown,
-  SlidersHorizontal,
   CalendarDays,
   Check,
 } from "lucide-react";
@@ -56,7 +56,492 @@ type FilterKey = "category" | "event" | "status" | "severity" | "period";
 type FilterOption = {
   value: string;
   label: string;
+  description?: string;
 };
+
+type DropdownOption = {
+  value: string;
+  label: string;
+  description?: string;
+};
+
+type DropdownPosition = {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+  placement: "top" | "bottom";
+};
+
+function CustomDropdown({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+}: {
+  value: string;
+  options: DropdownOption[];
+  onChange: (value: string) => void;
+  ariaLabel: string;
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [search, setSearch] = useState("");
+  const [position, setPosition] = useState<DropdownPosition | null>(null);
+
+  const selectedOption = options.find((option) => option.value === value);
+
+  const filteredOptions = useMemo(() => {
+    const normalized = search.trim().toLocaleLowerCase();
+
+    if (!normalized) return options;
+
+    return options.filter((option) => {
+      return (
+        option.label.toLocaleLowerCase().includes(normalized) ||
+        option.description?.toLocaleLowerCase().includes(normalized)
+      );
+    });
+  }, [options, search]);
+
+  useEffect(() => {
+    setMounted(true);
+
+    const media = window.matchMedia("(max-width: 1023px)");
+
+    const updateDevice = () => setIsMobile(media.matches);
+
+    updateDevice();
+    media.addEventListener("change", updateDevice);
+
+    return () => media.removeEventListener("change", updateDevice);
+  }, []);
+
+  const close = useCallback(() => {
+    setOpen(false);
+    setSearch("");
+    setPosition(null);
+  }, []);
+
+  const updatePosition = useCallback(() => {
+    if (!triggerRef.current || isMobile) return;
+
+    const rect = triggerRef.current.getBoundingClientRect();
+
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+
+    const margin = 12;
+    const gap = 8;
+
+    const width = Math.max(rect.width, 200);
+    const left = Math.max(
+      margin,
+      Math.min(rect.left, viewportWidth - width - margin),
+    );
+
+    const spaceBelow = viewportHeight - rect.bottom - margin - gap;
+    const spaceAbove = rect.top - margin - gap;
+
+    const placement =
+      spaceBelow >= Math.min(280, spaceAbove) || spaceBelow >= spaceAbove
+        ? "bottom"
+        : "top";
+
+    const availableHeight = Math.max(
+      120,
+      placement === "bottom" ? spaceBelow : spaceAbove,
+    );
+
+    const maxHeight = Math.min(320, availableHeight);
+
+    const top =
+      placement === "bottom"
+        ? rect.bottom + gap
+        : Math.max(margin, rect.top - gap - maxHeight);
+
+    setPosition({
+      top,
+      left,
+      width: Math.min(width, viewportWidth - margin * 2),
+      maxHeight,
+      placement,
+    });
+  }, [isMobile]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    if (!isMobile) {
+      updatePosition();
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+
+      if (
+        triggerRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
+      ) {
+        return;
+      }
+
+      close();
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+        triggerRef.current?.focus();
+      }
+    };
+
+    const handleViewportChange = () => {
+      if (!isMobile) updatePosition();
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleViewportChange);
+    window.addEventListener("scroll", handleViewportChange, true);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleViewportChange);
+      window.removeEventListener("scroll", handleViewportChange, true);
+    };
+  }, [open, isMobile, updatePosition, close]);
+
+  useEffect(() => {
+    if (!open || !isMobile) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open, isMobile]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const frame = requestAnimationFrame(() => {
+      searchRef.current?.focus();
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
+  const selectOption = (optionValue: string) => {
+    onChange(optionValue);
+    close();
+  };
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => {
+          if (open) {
+            close();
+          } else {
+            setOpen(true);
+          }
+        }}
+        className="
+          group flex h-11 w-full min-w-0 items-center justify-between gap-3
+          rounded-xl border border-(--border)
+          bg-(--bg-secondary) px-3.5
+          text-left text-sm text-(--text-primary)
+          outline-none transition-all duration-200
+          hover:border-(--accent)/50
+          focus:border-(--accent)
+          focus:ring-2 focus:ring-(--accent)/15
+        "
+      >
+        <span className="min-w-0 truncate">
+          {selectedOption?.label ?? "Выберите значение"}
+        </span>
+
+        <ChevronDown
+          className={`
+            h-4 w-4 shrink-0 text-(--text-muted)
+            transition-transform duration-200
+            ${open ? "rotate-180 text-(--accent)" : ""}
+          `}
+        />
+      </button>
+
+      {mounted &&
+        open &&
+        createPortal(
+          isMobile ? (
+            <div className="fixed inset-0 z-[9999] flex items-end">
+              <button
+                type="button"
+                aria-label="Закрыть список"
+                onClick={close}
+                className="
+                  absolute inset-0
+                  bg-black/50
+                  animate-in fade-in duration-200
+                "
+              />
+
+              <div
+                ref={menuRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label={ariaLabel}
+                className="
+                  relative z-10 flex max-h-[85dvh] w-full flex-col
+                  overflow-hidden rounded-t-3xl
+                  border border-(--border)
+                  bg-(--bg-card)
+                  shadow-2xl
+                  animate-in slide-in-from-bottom duration-200
+                  pb-[env(safe-area-inset-bottom)]
+                "
+              >
+                <div className="flex shrink-0 items-center justify-between border-b border-(--border) px-4 py-4">
+                  <div>
+                    <h3 className="text-base font-semibold text-(--text-primary)">
+                      {ariaLabel}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-(--text-muted)">
+                      Выберите нужный вариант
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={close}
+                    aria-label="Закрыть"
+                    className="
+                      flex h-9 w-9 items-center justify-center
+                      rounded-xl text-(--text-muted)
+                      transition-colors
+                      hover:bg-(--bg-secondary)
+                      hover:text-(--text-primary)
+                    "
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <div className="shrink-0 p-3">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--text-muted)" />
+
+                    <input
+                      ref={searchRef}
+                      type="search"
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                      placeholder="Поиск..."
+                      className="
+                        h-11 w-full rounded-xl
+                        border border-(--border)
+                        bg-(--bg-secondary)
+                        pl-10 pr-3 text-sm
+                        text-(--text-primary)
+                        outline-none transition-colors
+                        placeholder:text-(--text-muted)
+                        focus:border-(--accent)
+                        focus:ring-2 focus:ring-(--accent)/15
+                      "
+                    />
+                  </div>
+                </div>
+
+                <div
+                  role="listbox"
+                  aria-label={ariaLabel}
+                  className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3"
+                >
+                  {filteredOptions.length === 0 ? (
+                    <div className="py-8 text-center text-sm text-(--text-muted)">
+                      Ничего не найдено
+                    </div>
+                  ) : (
+                    filteredOptions.map((option) => {
+                      const selected = option.value === value;
+
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          onClick={() => selectOption(option.value)}
+                          className={`
+                            mb-1 flex min-h-12 w-full items-center
+                            justify-between gap-3 rounded-xl px-3.5 py-3
+                            text-left transition-colors
+                            ${
+                              selected
+                                ? "bg-(--accent-dim) text-(--accent)"
+                                : "text-(--text-primary) hover:bg-(--bg-secondary)"
+                            }
+                          `}
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-sm font-medium">
+                              {option.label}
+                            </span>
+
+                            {option.description && (
+                              <span className="mt-0.5 block text-xs text-(--text-muted)">
+                                {option.description}
+                              </span>
+                            )}
+                          </span>
+
+                          {selected && (
+                            <Check className="h-4 w-4 shrink-0 text-(--accent)" />
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+
+                <div className="shrink-0 border-t border-(--border) p-3">
+                  <button
+                    type="button"
+                    onClick={close}
+                    className="
+                      h-11 w-full rounded-xl
+                      bg-(--accent) px-4
+                      text-sm font-semibold text-white
+                      transition-opacity hover:opacity-90
+                    "
+                  >
+                    Готово
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div
+              ref={menuRef}
+              role="listbox"
+              aria-label={ariaLabel}
+              style={
+                position
+                  ? {
+                      position: "fixed",
+                      top: position.top,
+                      left: position.left,
+                      width: position.width,
+                      maxHeight: position.maxHeight,
+                    }
+                  : {
+                      position: "fixed",
+                      top: -1000,
+                      left: -1000,
+                      width: 200,
+                      maxHeight: 320,
+                    }
+              }
+              className="
+                z-[9999] overflow-hidden
+                rounded-xl border border-(--border)
+                bg-(--bg-card)
+                shadow-xl shadow-black/15
+                animate-in fade-in zoom-in-95 duration-150
+              "
+            >
+              <div className="border-b border-(--border) p-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-(--text-muted)" />
+
+                  <input
+                    ref={searchRef}
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Поиск..."
+                    className="
+                      h-9 w-full rounded-lg
+                      bg-(--bg-secondary)
+                      pl-8 pr-2 text-xs
+                      text-(--text-primary)
+                      outline-none transition-colors
+                      placeholder:text-(--text-muted)
+                      focus:ring-1 focus:ring-(--accent)/40
+                    "
+                  />
+                </div>
+              </div>
+
+              <div className="max-h-[260px] overflow-y-auto overscroll-contain p-1.5">
+                {filteredOptions.length === 0 ? (
+                  <div className="px-3 py-6 text-center text-xs text-(--text-muted)">
+                    Ничего не найдено
+                  </div>
+                ) : (
+                  filteredOptions.map((option) => {
+                    const selected = option.value === value;
+
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => selectOption(option.value)}
+                        className={`
+                          flex w-full items-center justify-between gap-3
+                          rounded-lg px-3 py-2.5 text-left
+                          transition-colors
+                          ${
+                            selected
+                              ? "bg-(--accent-dim) text-(--accent)"
+                              : "text-(--text-primary) hover:bg-(--bg-secondary)"
+                          }
+                        `}
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium">
+                            {option.label}
+                          </span>
+
+                          {option.description && (
+                            <span className="mt-0.5 block truncate text-xs text-(--text-muted)">
+                              {option.description}
+                            </span>
+                          )}
+                        </span>
+
+                        {selected && (
+                          <Check className="h-4 w-4 shrink-0 text-(--accent)" />
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          ),
+          document.body,
+        )}
+    </>
+  );
+}
+
 
 const PAGE_SIZE = 20;
 const MAX_SEARCH_LENGTH = 200;
@@ -171,9 +656,6 @@ const EVENT_ICONS: Record<string, typeof ShieldCheck> = {
   session_revoked: ShieldAlert,
 };
 
-const SELECT_CLASS =
-  "h-11 w-full min-w-0 appearance-none rounded-xl border border-(--border) bg-(--bg-secondary) px-3 text-sm text-(--text-primary) outline-none transition-colors focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/15";
-
 const DATE_INPUT_CLASS =
   "h-11 w-full min-w-0 rounded-xl border border-(--border) bg-(--bg-secondary) px-3 text-sm text-(--text-primary) outline-none transition-colors focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/15";
 
@@ -224,7 +706,7 @@ export function SecurityLogsClient() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
-  const [activeFilter, setActiveFilter] = useState<FilterKey | null>(null);
+  const [activeFilter, setActiveFilter] = useState<"period" | null>(null);
 
   const hasFilters = Boolean(
     debouncedSearch ||
@@ -308,13 +790,6 @@ export function SecurityLogsClient() {
     status: "Результат",
     severity: "Уровень важности",
     period: "Период событий",
-  };
-
-  const getFilterValueLabel = (key: Exclude<FilterKey, "period">) => {
-    return (
-      filterOptions[key].find((option) => option.value === filterValues[key])
-        ?.label ?? filterOptions[key][0].label
-    );
   };
 
   const applyFilter = (
@@ -505,9 +980,7 @@ export function SecurityLogsClient() {
   }, [items]);
 
   const renderFilterSheet = () => {
-    if (!activeFilter) return null;
-
-    const isPeriod = activeFilter === "period";
+    if (activeFilter !== "period") return null;
 
     return (
       <div
@@ -524,14 +997,9 @@ export function SecurityLogsClient() {
 
           <div className="flex shrink-0 items-center justify-between border-b border-(--border) px-4 pb-3">
             <h2 className="flex min-w-0 items-center gap-2 text-base font-semibold text-(--text-primary)">
-              {isPeriod ? (
-                <CalendarDays className="h-4 w-4 shrink-0 text-(--accent)" />
-              ) : (
-                <SlidersHorizontal className="h-4 w-4 shrink-0 text-(--accent)" />
-              )}
-              <span className="truncate">{filterTitles[activeFilter]}</span>
+              <CalendarDays className="h-4 w-4 shrink-0 text-(--accent)" />
+              <span className="truncate">Период событий</span>
             </h2>
-
             <button
               type="button"
               onClick={() => setActiveFilter(null)}
@@ -546,81 +1014,54 @@ export function SecurityLogsClient() {
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
             style={{ WebkitOverflowScrolling: "touch" }}
           >
-            {isPeriod ? (
-              <div className="flex flex-col gap-4">
-                <label className="flex flex-col gap-2">
-                  <span className="text-sm font-medium text-(--text-secondary)">
-                    С даты и времени
-                  </span>
-                  <input
-                    type="datetime-local"
-                    value={dateFrom}
-                    max={dateTo || undefined}
-                    onChange={(e) => {
-                      setDateFrom(e.target.value);
-                      setPage(1);
-                    }}
-                    className={DATE_INPUT_CLASS}
-                  />
-                </label>
+            <div className="flex flex-col gap-4">
+              <label className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-(--text-secondary)">
+                  С даты и времени
+                </span>
+                <input
+                  type="datetime-local"
+                  value={dateFrom}
+                  max={dateTo || undefined}
+                  onChange={(e) => {
+                    setDateFrom(e.target.value);
+                    setPage(1);
+                  }}
+                  className={DATE_INPUT_CLASS}
+                />
+              </label>
 
-                <label className="flex flex-col gap-2">
-                  <span className="text-sm font-medium text-(--text-secondary)">
-                    По дату и время
-                  </span>
-                  <input
-                    type="datetime-local"
-                    value={dateTo}
-                    min={dateFrom || undefined}
-                    onChange={(e) => {
-                      setDateTo(e.target.value);
-                      setPage(1);
-                    }}
-                    className={DATE_INPUT_CLASS}
-                  />
-                </label>
+              <label className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-(--text-secondary)">
+                  По дату и время
+                </span>
+                <input
+                  type="datetime-local"
+                  value={dateTo}
+                  min={dateFrom || undefined}
+                  onChange={(e) => {
+                    setDateTo(e.target.value);
+                    setPage(1);
+                  }}
+                  className={DATE_INPUT_CLASS}
+                />
+              </label>
 
-                {(dateFrom || dateTo) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDateFrom("");
-                      setDateTo("");
-                      setPage(1);
-                    }}
-                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-(--border) bg-(--bg-secondary) px-4 text-sm font-medium text-(--text-secondary) transition-colors hover:text-(--text-primary)"
-                  >
-                    <X className="h-4 w-4" />
-                    Очистить период
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-1">
-                {filterOptions[activeFilter].map((option) => {
-                  const selected =
-                    filterValues[activeFilter] === option.value;
-
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => applyFilter(activeFilter, option.value)}
-                      className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left text-sm transition-colors ${
-                        selected
-                          ? "bg-(--accent-dim) font-semibold text-(--accent)"
-                          : "text-(--text-primary) hover:bg-(--bg-secondary) active:bg-(--bg-secondary)"
-                      }`}
-                    >
-                      <span className="min-w-0">{option.label}</span>
-                      {selected && (
-                        <Check className="h-4 w-4 shrink-0 text-(--accent)" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+              {(dateFrom || dateTo) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDateFrom("");
+                    setDateTo("");
+                    setPage(1);
+                  }}
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-(--border) bg-(--bg-secondary) px-4 text-sm font-medium text-(--text-secondary) transition-colors hover:text-(--text-primary)"
+                >
+                  <X className="h-4 w-4" />
+                  Очистить период
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="shrink-0 border-t border-(--border) bg-(--bg-card) p-3">
@@ -733,36 +1174,18 @@ export function SecurityLogsClient() {
 
             {/* Мобильные фильтры */}
             <div className="grid grid-cols-2 gap-2 lg:hidden">
-              {(
-                ["category", "event", "status", "severity"] as const
-              ).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setActiveFilter(key)}
-                  className={`flex min-h-[68px] min-w-0 flex-col justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
-                    filterValues[key]
-                      ? "border-(--accent)/50 bg-(--accent-dim)"
-                      : "border-(--border) bg-(--bg-secondary) hover:border-(--accent)/40"
-                  }`}
-                >
-                  <span className="text-[10px] font-medium text-(--text-muted)">
+              {(["category", "event", "status", "severity"] as const).map((key) => (
+                <label key={key} className="flex min-w-0 flex-col gap-1.5">
+                  <span className="px-1 text-[10px] font-medium text-(--text-muted)">
                     {filterTitles[key]}
                   </span>
-
-                  <span className="flex min-w-0 items-center justify-between gap-1.5">
-                    <span
-                      className={`truncate text-xs font-semibold ${
-                        filterValues[key]
-                          ? "text-(--accent)"
-                          : "text-(--text-primary)"
-                      }`}
-                    >
-                      {getFilterValueLabel(key)}
-                    </span>
-                    <ChevronDown className="h-4 w-4 shrink-0 text-(--text-muted)" />
-                  </span>
-                </button>
+                  <CustomDropdown
+                    value={filterValues[key]}
+                    options={filterOptions[key]}
+                    ariaLabel={filterTitles[key]}
+                    onChange={(value) => applyFilter(key, value)}
+                  />
+                </label>
               ))}
 
               <button
@@ -809,81 +1232,48 @@ export function SecurityLogsClient() {
                 <span className="text-xs font-medium text-(--text-secondary)">
                   Категория
                 </span>
-                <select
+                <CustomDropdown
                   value={category}
-                  onChange={(e) => {
-                    setCategory(e.target.value);
-                    setEvent("");
-                    setPage(1);
-                  }}
-                  className={SELECT_CLASS}
-                >
-                  {filterOptions.category.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  options={filterOptions.category}
+                  ariaLabel="Категория"
+                  onChange={(value) => applyFilter("category", value)}
+                />
               </label>
 
               <label className="flex min-w-0 flex-col gap-1.5">
                 <span className="text-xs font-medium text-(--text-secondary)">
                   Событие
                 </span>
-                <select
+                <CustomDropdown
                   value={event}
-                  onChange={(e) => {
-                    setEvent(e.target.value);
-                    setPage(1);
-                  }}
-                  className={SELECT_CLASS}
-                >
-                  {filterOptions.event.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  options={filterOptions.event}
+                  ariaLabel="Событие"
+                  onChange={(value) => applyFilter("event", value)}
+                />
               </label>
 
               <label className="flex min-w-0 flex-col gap-1.5">
                 <span className="text-xs font-medium text-(--text-secondary)">
                   Результат
                 </span>
-                <select
+                <CustomDropdown
                   value={status}
-                  onChange={(e) => {
-                    setStatus(e.target.value);
-                    setPage(1);
-                  }}
-                  className={SELECT_CLASS}
-                >
-                  {filterOptions.status.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  options={filterOptions.status}
+                  ariaLabel="Результат"
+                  onChange={(value) => applyFilter("status", value)}
+                />
               </label>
 
               <label className="flex min-w-0 flex-col gap-1.5">
                 <span className="text-xs font-medium text-(--text-secondary)">
                   Уровень важности
                 </span>
-                <select
+                <CustomDropdown
                   value={severity}
-                  onChange={(e) => {
-                    setSeverity(e.target.value);
-                    setPage(1);
-                  }}
-                  className={SELECT_CLASS}
-                >
-                  {filterOptions.severity.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  options={filterOptions.severity}
+                  ariaLabel="Уровень важности"
+                  onChange={(value) => applyFilter("severity", value)}
+                />
               </label>
             </div>
 
