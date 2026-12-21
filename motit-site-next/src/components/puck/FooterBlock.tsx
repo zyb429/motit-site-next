@@ -1,4 +1,4 @@
-// src/components/puck/FooterBlock.tsx
+
 "use client";
 
 import Link from "next/link";
@@ -26,15 +26,26 @@ import {
   ArrowUp,
   type LucideIcon,
 } from "lucide-react";
-import { CUSTOM_SOCIAL_VALUE } from "@/lib/social-options";
+
+import {
+  CUSTOM_SOCIAL_VALUE,
+  type SocialOption,
+} from "@/lib/social-options";
+
 import { Container } from "@/components/ui";
 
-type FooterLink = { label: string; href: string; external: boolean };
+type FooterLink = {
+  label: string;
+  href: string;
+  external: boolean;
+};
+
 type FooterContact = {
   icon: "phone" | "mail" | "map-pin" | "user";
   text: string;
   href: string;
 };
+
 type FooterSupport = {
   enabled: boolean;
   text: string;
@@ -42,6 +53,7 @@ type FooterSupport = {
   button_href: string;
   button_icon: boolean;
 };
+
 type FooterSocial = {
   name: string;
   href: string;
@@ -49,6 +61,7 @@ type FooterSocial = {
   customIcon?: string;
   icon?: string;
 };
+
 type LogoImage = string | { url: string } | null | undefined;
 
 export type FooterBlockProps = {
@@ -66,17 +79,30 @@ export type FooterBlockProps = {
   social: FooterSocial[];
   copyright: string;
   credit?: string;
-  // Новые необязательные поля оформления. Без них вид прежний.
+
+  /**
+   * Каталог платформ передаётся из createFooterConfig.
+   * Не является редактируемым полем Puck — источник данных находится
+   * в globalSettings.social_options.
+   */
+  socialOptions?: SocialOption[];
+
   variant?: "classic" | "compact" | "centered";
   socialStyle?: "square" | "circle" | "ghost";
   showThemeToggle?: boolean;
   showBackToTop?: boolean;
   backToTopSize?: number;
-  backToTopPosition?: "bottom-right" | "bottom-left" | "top-right" | "top-left";
+  backToTopPosition?:
+    | "bottom-right"
+    | "bottom-left"
+    | "top-right"
+    | "top-left";
   backToTopOffsetX?: number;
   backToTopOffsetY?: number;
-  // Служебный контекст Puck: в редакторе isEditing=true
-  puck?: { isEditing?: boolean };
+
+  puck?: {
+    isEditing?: boolean;
+  };
 };
 
 const CONTACT_ICONS: Record<FooterContact["icon"], LucideIcon> = {
@@ -106,29 +132,42 @@ const resolveLogoUrl = (logo: LogoImage) =>
 
 export function FooterBlock(props: FooterBlockProps) {
   const logoUrl = resolveLogoUrl(props.logoImageUrl);
+
   const { theme, setTheme } = useTheme();
+
   const [mounted, setMounted] = useState(false);
   const [backToTopVisible, setBackToTopVisible] = useState(false);
 
-  // Кнопка «Наверх» появляется после первого шага прокрутки вниз
   useEffect(() => {
-    const onScroll = () => setBackToTopVisible(window.scrollY > 100);
+    const onScroll = () => {
+      setBackToTopVisible(window.scrollY > 100);
+    };
+
     onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+
+    window.addEventListener("scroll", onScroll, {
+      passive: true,
+    });
+
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
 
   const variant = props.variant ?? "classic";
   const isCompact = variant === "compact";
   const isCentered = variant === "centered";
+
   const socialStyle = props.socialStyle ?? "square";
   const showThemeToggle = props.showThemeToggle !== false;
   const showBackToTop = props.showBackToTop === true;
+
   const backToTopSize = props.backToTopSize ?? 48;
-  const backToTopPosition = props.backToTopPosition ?? "bottom-right";
+  const backToTopPosition =
+    props.backToTopPosition ?? "bottom-right";
   const backToTopOffsetX = props.backToTopOffsetX ?? 24;
   const backToTopOffsetY = props.backToTopOffsetY ?? 24;
-  // В редакторе кнопка видна всегда (для настройки), на сайте — по прокрутке
+
   const isEditing = props.puck?.isEditing === true;
   const backToTopShown = isEditing || backToTopVisible;
 
@@ -136,24 +175,35 @@ export function FooterBlock(props: FooterBlockProps) {
     width: backToTopSize,
     height: backToTopSize,
     ...(backToTopPosition === "bottom-right"
-      ? { right: backToTopOffsetX, bottom: backToTopOffsetY }
+      ? {
+          right: backToTopOffsetX,
+          bottom: backToTopOffsetY,
+        }
       : backToTopPosition === "bottom-left"
-        ? { left: backToTopOffsetX, bottom: backToTopOffsetY }
+        ? {
+            left: backToTopOffsetX,
+            bottom: backToTopOffsetY,
+          }
         : backToTopPosition === "top-right"
-          ? { right: backToTopOffsetX, top: backToTopOffsetY }
-          : { left: backToTopOffsetX, top: backToTopOffsetY }),
+          ? {
+              right: backToTopOffsetX,
+              top: backToTopOffsetY,
+            }
+          : {
+              left: backToTopOffsetX,
+              top: backToTopOffsetY,
+            }),
   };
 
   const socialClass =
     socialStyle === "circle"
-      ? "w-9 h-9 rounded-full flex items-center justify-center transition-all duration-150 hover:-translate-y-0.5 bg-(--accent-dim) text-(--accent) border border-(--border) hover:border-(--border-hover)"
+      ? "flex size-9 items-center justify-center rounded-full border border-(--border) bg-(--accent-dim) text-(--accent) transition-all duration-150 hover:-translate-y-0.5 hover:border-(--border-hover)"
       : socialStyle === "ghost"
-        ? "w-9 h-9 rounded-lg flex items-center justify-center transition-all duration-150 hover:-translate-y-0.5 text-(--text-muted) hover:text-(--accent)"
-        : "w-9 h-9 rounded-lg flex items-center justify-center transition-all duration-150 hover:-translate-y-0.5 bg-(--accent-dim) text-(--accent) border border-(--border) hover:border-(--border-hover)";
+        ? "flex size-9 items-center justify-center rounded-lg text-(--text-muted) transition-all duration-150 hover:-translate-y-0.5 hover:text-(--accent)"
+        : "flex size-9 items-center justify-center rounded-lg border border-(--border) bg-(--accent-dim) text-(--accent) transition-all duration-150 hover:-translate-y-0.5 hover:border-(--border-hover)";
 
-  // Избегаем ошибки гидратации при чтении темы
   useEffect(() => {
-    setMounted(true); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
+    setMounted(true);
   }, []);
 
   return (
@@ -161,17 +211,22 @@ export function FooterBlock(props: FooterBlockProps) {
       <Container>
         <div className={isCompact ? "py-8 sm:py-10" : "py-12 sm:py-14"}>
           <div
-            className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 items-start w-full ${
-              isCompact ? "gap-6" : "gap-10"
-            }`}
+            className={[
+              "grid w-full grid-cols-1 items-start md:grid-cols-2 lg:grid-cols-4",
+              isCompact ? "gap-6" : "gap-10",
+            ].join(" ")}
           >
             {/* Бренд */}
             <div
-              className={`min-w-0 ${isCentered ? "flex flex-col items-center text-center" : ""}`}
+              className={`min-w-0 ${
+                isCentered
+                  ? "flex flex-col items-center text-center"
+                  : ""
+              }`}
             >
               <Link
                 href={props.logoHref || "/"}
-                className="inline-flex items-center gap-3 group"
+                className="group inline-flex items-center gap-3"
               >
                 {logoUrl ? (
                   <img
@@ -194,18 +249,42 @@ export function FooterBlock(props: FooterBlockProps) {
 
               {(props.social || []).length > 0 && (
                 <div
-                  className={`mt-5 flex flex-wrap gap-2 ${isCentered ? "justify-center" : ""}`}
+                  className={`mt-5 flex flex-wrap gap-2 ${
+                    isCentered ? "justify-center" : ""
+                  }`}
                 >
-                  {(props.social || []).map((s, i) => {
-                    const isCustom = s.name === CUSTOM_SOCIAL_VALUE;
-                    const Icon = SOCIAL_ICONS[s.name?.toLowerCase()] ?? Globe;
-                    const label = isCustom ? s.customName || "Соцсеть" : s.name;
-                    const iconUrl = s.customIcon || s.icon;
+                  {(props.social || []).map((social, index) => {
+                    const isCustom =
+                      social.name === CUSTOM_SOCIAL_VALUE;
+
+                    const platform = props.socialOptions?.find(
+                      (option) => option.value === social.name,
+                    );
+
+                    const Icon =
+                      SOCIAL_ICONS[social.name?.toLowerCase()] ?? Globe;
+
+                    const label = isCustom
+                      ? social.customName || "Соцсеть"
+                      : platform?.label || social.name;
+
+                    /*
+                     * Для пользовательской платформы берём её собственную
+                     * иконку. Для стандартной — актуальную из каталога.
+                     *
+                     * Если платформы нет в каталоге (например, старая
+                     * запись), используем сохранённую иконку элемента.
+                     */
+                    const iconUrl = isCustom
+                      ? social.customIcon || social.icon
+                      : platform
+                        ? platform.icon
+                        : social.icon;
 
                     return (
                       <a
-                        key={`${s.name}-${i}`}
-                        href={s.href}
+                        key={`${social.name}-${index}`}
+                        href={social.href || "#"}
                         target="_blank"
                         rel="noreferrer"
                         aria-label={label}
@@ -213,13 +292,16 @@ export function FooterBlock(props: FooterBlockProps) {
                         className={socialClass}
                       >
                         {iconUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={iconUrl}
-                            alt={label}
-                            className="w-4 h-4 object-contain"
+                            alt=""
+                            aria-hidden="true"
+                            loading="lazy"
+                            className="size-4 object-contain"
                           />
                         ) : (
-                          <Icon size={16} />
+                          <Icon size={16} aria-hidden="true" />
                         )}
                       </a>
                     );
@@ -229,71 +311,88 @@ export function FooterBlock(props: FooterBlockProps) {
             </div>
 
             {/* Колонки */}
-            {(props.columns || []).map((col, ci) => (
-              <div key={ci} className={`min-w-0 ${isCentered ? "text-center" : ""}`}>
-                {col.title && (
-                  <h3 className="text-xs font-semibold uppercase tracking-wider mb-4 text-(--text-primary)">
-                    {col.title}
+            {(props.columns || []).map((column, columnIndex) => (
+              <div
+                key={columnIndex}
+                className={`min-w-0 ${
+                  isCentered ? "text-center" : ""
+                }`}
+              >
+                {column.title && (
+                  <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-(--text-primary)">
+                    {column.title}
                   </h3>
                 )}
 
-                {col.type === "links" && (
+                {column.type === "links" && (
                   <ul className="space-y-2.5">
-                    {(col.links || []).map((l, li) => (
-                      <li key={li}>
+                    {(column.links || []).map((link, linkIndex) => (
+                      <li key={linkIndex}>
                         <a
-                          href={l.href}
-                          target={l.external ? "_blank" : undefined}
-                          rel={l.external ? "noreferrer" : undefined}
-                          className="text-sm transition-colors duration-150 hover:text-(--accent) text-(--text-muted)"
+                          href={link.href}
+                          target={link.external ? "_blank" : undefined}
+                          rel={
+                            link.external ? "noreferrer" : undefined
+                          }
+                          className="text-sm text-(--text-muted) transition-colors duration-150 hover:text-(--accent)"
                         >
-                          {l.label}
+                          {link.label}
                         </a>
                       </li>
                     ))}
                   </ul>
                 )}
 
-                {col.type === "contacts" && (
+                {column.type === "contacts" && (
                   <ul className="space-y-3">
-                    {(col.contacts || []).map((c, ci2) => {
-                      const Icon = CONTACT_ICONS[c.icon] ?? Phone;
-                      return (
-                        <li key={ci2}>
-                          <a
-                            href={c.href}
-                            className={`flex items-start gap-3 text-sm transition-colors duration-150 hover:text-(--accent) text-(--text-muted) ${isCentered ? "justify-center" : ""}`}
-                          >
-                            <Icon
-                              size={16}
-                              className="mt-0.5 flex-shrink-0 text-(--accent)"
-                            />
-                            <span>{c.text}</span>
-                          </a>
-                        </li>
-                      );
-                    })}
+                    {(column.contacts || []).map(
+                      (contact, contactIndex) => {
+                        const Icon =
+                          CONTACT_ICONS[contact.icon] ?? Phone;
+
+                        return (
+                          <li key={contactIndex}>
+                            <a
+                              href={contact.href || undefined}
+                              className={`flex items-start gap-3 text-sm text-(--text-muted) transition-colors duration-150 hover:text-(--accent) ${
+                                isCentered ? "justify-center" : ""
+                              }`}
+                            >
+                              <Icon
+                                size={16}
+                                className="mt-0.5 shrink-0 text-(--accent)"
+                              />
+                              <span>{contact.text}</span>
+                            </a>
+                          </li>
+                        );
+                      },
+                    )}
                   </ul>
                 )}
 
-                {col.type === "support" && col.support?.enabled && (
-                  <div className="rounded-xl p-4 bg-(--accent-dim) border border-(--border)">
-                    {col.support.text && (
-                      <p className="text-xs leading-relaxed mb-3 text-(--text-secondary)">
-                        {col.support.text}
-                      </p>
-                    )}
-                    {col.support.button_label && (
-                      <a
-                        href={col.support.button_href || "#"}
-                        className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-opacity duration-150 hover:opacity-90 bg-(--accent) text-(--bg-primary)"
-                      >
-                        {col.support.button_icon && <Headphones size={14} />}
-                        {col.support.button_label}
-                      </a>
-                    )}
-                  </div>
-                )}
+                {column.type === "support" &&
+                  column.support?.enabled && (
+                    <div className="rounded-xl border border-(--border) bg-(--accent-dim) p-4">
+                      {column.support.text && (
+                        <p className="mb-3 text-xs leading-relaxed text-(--text-secondary)">
+                          {column.support.text}
+                        </p>
+                      )}
+
+                      {column.support.button_label && (
+                        <a
+                          href={column.support.button_href || "#"}
+                          className="inline-flex items-center gap-2 rounded-lg bg-(--accent) px-3 py-2 text-xs font-medium text-(--bg-primary) transition-opacity duration-150 hover:opacity-90"
+                        >
+                          {column.support.button_icon && (
+                            <Headphones size={14} />
+                          )}
+                          {column.support.button_label}
+                        </a>
+                      )}
+                    </div>
+                  )}
               </div>
             ))}
           </div>
@@ -302,11 +401,12 @@ export function FooterBlock(props: FooterBlockProps) {
 
       <div className="border-t border-(--border)">
         <Container>
-          <div className="py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex flex-col sm:flex-row items-center gap-4">
+          <div className="flex flex-col items-center justify-between gap-4 py-4 sm:flex-row">
+            <div className="flex flex-col items-center gap-4 sm:flex-row">
               <p className="text-xs text-(--text-muted)">
                 {props.copyright || ""}
               </p>
+
               {props.credit && (
                 <p className="text-xs text-(--text-muted) opacity-70">
                   {props.credit}
@@ -319,16 +419,20 @@ export function FooterBlock(props: FooterBlockProps) {
               {mounted && showThemeToggle && (
                 <button
                   type="button"
-                  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                  className="flex items-center gap-2 text-xs font-medium transition-colors text-(--text-muted) hover:text-(--accent)"
+                  onClick={() =>
+                    setTheme(theme === "dark" ? "light" : "dark")
+                  }
+                  className="flex items-center gap-2 text-xs font-medium text-(--text-muted) transition-colors hover:text-(--accent)"
                 >
                   {theme === "dark" ? (
                     <>
-                      <Sun size={14} /> Светлая тема
+                      <Sun size={14} />
+                      Светлая тема
                     </>
                   ) : (
                     <>
-                      <Moon size={14} /> Тёмная тема
+                      <Moon size={14} />
+                      Тёмная тема
                     </>
                   )}
                 </button>
@@ -341,14 +445,19 @@ export function FooterBlock(props: FooterBlockProps) {
       {showBackToTop && (
         <button
           type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          onClick={() =>
+            window.scrollTo({
+              top: 0,
+              behavior: "smooth",
+            })
+          }
           aria-label="Наверх"
           title="Наверх"
           style={backToTopStyle}
           className={`fixed z-40 flex items-center justify-center rounded-full bg-(--accent) text-(--bg-primary) shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl ${
             backToTopShown
-              ? "opacity-100 translate-y-0"
-              : "pointer-events-none opacity-0 translate-y-3"
+              ? "translate-y-0 opacity-100"
+              : "pointer-events-none translate-y-3 opacity-0"
           }`}
         >
           <ArrowUp size={Math.round(backToTopSize * 0.42)} />
