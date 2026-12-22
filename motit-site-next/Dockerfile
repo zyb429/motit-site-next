@@ -10,6 +10,9 @@ RUN apk add --no-cache libc6-compat openssl
 
 WORKDIR /app
 
+ENV DATABASE_URL="mysql://build:build@127.0.0.1:3306/build" \
+    SHADOW_DATABASE_URL="mysql://build:build@127.0.0.1:3306/build"
+
 COPY package.json package-lock.json ./
 
 RUN --mount=type=cache,target=/root/.npm \
@@ -36,11 +39,6 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 ENV NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL}
 ENV NEXT_PUBLIC_S3_URL=${NEXT_PUBLIC_S3_URL}
-
-# Нужны для сборки, но не должны использоваться
-# как реальные production-подключения.
-ENV DATABASE_URL="mysql://build:build@127.0.0.1:3306/build"
-ENV SHADOW_DATABASE_URL="mysql://build:build@127.0.0.1:3306/build"
 
 RUN npm run build
 

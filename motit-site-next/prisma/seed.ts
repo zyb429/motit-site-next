@@ -3,6 +3,24 @@ import { prisma } from "../src/lib/prisma";
 import bcrypt from "bcryptjs";
 
 async function main() {
+  const isProduction = process.env.NODE_ENV === "production";
+  const adminEmail =
+    process.env.SEED_ADMIN_EMAIL?.trim() ||
+    (isProduction ? "" : "admin@local.dev");
+  const adminPassword =
+    process.env.SEED_ADMIN_PASSWORD ||
+    (isProduction ? "" : "admin123");
+
+  if (
+    !adminEmail ||
+    !adminPassword ||
+    (isProduction && adminPassword.length < 12)
+  ) {
+    throw new Error(
+      "Set SEED_ADMIN_EMAIL and a SEED_ADMIN_PASSWORD of at least 12 characters before seeding production.",
+    );
+  }
+
   await prisma.roles.createMany({
     data: [
       { name: "admin", type: "admin", description: "Администратор" },
@@ -808,9 +826,6 @@ async function main() {
   });
 
   // === ADMIN ===
-  const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@local.dev";
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "admin123";
-
   const adminPasswordHash = await bcrypt.hash(adminPassword, 10);
 
   const admin = await prisma.users.upsert({
@@ -846,9 +861,7 @@ async function main() {
     create: { user_id: admin.id, role_id: adminRole.id },
   });
 
-  console.log(
-    `✓ Admin user ready: ${admin.email} (password: ${adminPassword})`,
-  );
+  console.log(`✓ Admin user ready: ${admin.email}`);
   console.log("✓ Seeds applied");
 }
 

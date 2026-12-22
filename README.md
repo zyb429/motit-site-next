@@ -51,68 +51,26 @@ motit-site-next/ ← корень монорепы
 
 Есть два варианта запуска.
 
-### Вариант A — всё в Docker (проще всего)
+### Вариант A — локальная разработка в Docker
 
 ```bash
 cp motit-site-next/.env.example motit-site-next/.env
-# отредактировать .env при необходимости
 
-cd ~/Projects/motit-site-next
-# Прод
-docker compose --profile prod up -d
-docker compose exec app npx prisma db seed
-
-# Dev (hot-reload)
+# Из корня репозитория: инфраструктура и dev-приложения
 docker compose --profile dev watch
-docker compose exec app-dev npx prisma db seed
 ```
-
-Первый запуск — 2–5 минут (npm ci, prisma generate, миграции). Дальше — кэш, запуск за секунды.
 
 **Порядок старта контейнеров:**
 
-- `mysql` (healthy, `mysqladmin ping`) → `redis` (healthy, `redis-cli ping`) → `minio` (healthy, HTTP `/minio/health/ready`) → `minio-init` (создаёт бакет `motit-uploads` и делает его публичным на чтение через `mc anonymous set download`, затем завершается) → `app` (стартует только после `service_completed_successfully` у `minio-init`).
-- `ws` стартует параллельно с `app`, ждёт только `redis` (healthy).
-
-**Команды контейнеров:**
-
-`app` (профиль `prod`):
-  npx prisma generate &&
-  npx prisma migrate deploy &&
-  npm run build:turbopack &&
-  npm run start
-
-`app-dev` (профиль `dev`):
-  npx prisma generate &&
-  npx prisma migrate deploy &&
-  npm run dev:turbopack
-
-**Команда контейнера `ws`:**
-
-```bash
-npx tsx server.ts
-```
-
-`NODE_ENV` по профилям:
-- `app` (профиль `prod`): `production` + `npm run build:turbopack && npm run start`
-- `app-dev` (профиль `dev`): `development` + `npm run dev:webpack`
-- `ws`: `development` (WS-сервер не зависит от production build)
-
-После старта (контейнер app должен быть healthy):
-
-```bash
-docker compose exec app npx prisma db seed
-```
-
-Это создаст справочники (роли, статусы, приоритеты, категории тикетов, MIME-настройки) и admin-пользователя.
+- MySQL, Redis и MinIO запускаются как локальная инфраструктура.
+- `app-dev` применяет миграции и запускает Next.js в режиме разработки.
+- `ws` запускает локальный WebSocket-сервер.
 
 - Сайт — http://localhost:3000
-- Health (полный) — http://localhost:3000/api/health
-- Health (liveness) — http://localhost:3000/api/health/live
-- Health (readiness) — http://localhost:3000/api/health/ready
-- Health (SMTP, под Bearer) — http://localhost:3000/api/health/smtp
 - MinIO Console — http://localhost:9001 (minioadmin / minioadmin)
 - WebSocket — http://localhost:3001
+
+Для production-развёртывания используйте отдельную конфигурацию `docker-compose.prod.yml` и инструкцию ниже. `docker-compose.yml` предназначен только для локальной разработки.
 
 Остановить:
 
@@ -211,6 +169,56 @@ docker compose --profile dev watch
 
 > Для запуска на хосте (Вариант B) polling не нужен — используйте `npm run dev:turbopack`.
 
+## Production-деплой на VPS
+
+Production-стек рассчитан на Linux VPS с Docker Compose, публичным IP и Nginx на хосте. Он запускает Next.js, Socket.IO, MySQL, Redis и MinIO; базы данных и объектное хранилище не публикуются наружу. `docker-compose.yml` выше — только для разработки.
+
+1. Направьте DNS-записи `motit.by` и `www.motit.by` на VPS, установите Docker Compose, Nginx и Certbot, откройте входящие порты 80/443.
+2. В корне репозитория создайте production env-файл и задайте уникальные секреты:
+
+   ```bash
+   cp .env.production.example .env.production
+   chmod 600 .env.production
+   openssl rand -hex 32
+   ```
+
+   Замените все `CHANGE_ME`. Используйте отдельные случайные hex-значения для MySQL, Redis, MinIO, `AUTH_SECRET` и `HEALTH_TOKEN`; укажите реальный `SEED_ADMIN_EMAIL` и пароль длиной от 12 символов. MinIO credentials автоматически используются для S3-подключения приложения. Пароли MySQL/Redis должны быть hex, чтобы URL подключения не требовал экранирования. Укажите актуальные SMTP-параметры, если нужны письма и сброс пароля.
+3. Проверьте конфигурацию и запустите production-образы:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml config --quiet
+   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+   docker compose --env-file .env.production -f docker-compose.prod.yml ps
+   ```
+
+   Первая сборка и применение миграций могут занять несколько минут. Миграции выполняются отдельным контейнером до старта приложения. После запуска один раз создайте справочники и администратора:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml run --rm migrate npm run db:seed
+   ```
+
+4. Подключите Nginx на хосте к локальным портам Docker:
+
+   ```bash
+   sudo cp nginx/motit.by.conf /etc/nginx/sites-available/motit.by
+   sudo ln -s /etc/nginx/sites-available/motit.by /etc/nginx/sites-enabled/motit.by
+   sudo nginx -t && sudo systemctl reload nginx
+   sudo certbot --nginx --redirect -d motit.by -d www.motit.by
+   ```
+
+   Если DNS для `www.motit.by` не настроен, удалите `www.motit.by` из `server_name` в Nginx-конфиге и исключите его из команды Certbot. Nginx проксирует Socket.IO на порт 3001 и SSE на порт 3000; оба порта контейнеров доступны только через loopback.
+5. Проверьте сайт и зависимости: `https://motit.by`, `https://motit.by/api/health` и `docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail=100 app ws`.
+
+Для обновления сначала сохраните резервные копии MySQL и MinIO вне VPS, затем загрузите новую версию кода и выполните:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml build
+docker compose --env-file .env.production -f docker-compose.prod.yml run --rm migrate npx prisma migrate deploy
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+```
+
+Файлы `.env.production` и резервные копии не коммитьте. Docker volumes переживают пересоздание контейнеров, но не заменяют резервное копирование.
+
 ## Переменные окружения
 
 Скопируйте шаблон:
@@ -244,11 +252,7 @@ cp motit-site-next/.env.example motit-site-next/.env
 
 **Важно:** внутри Docker хосты mysql, redis, minio (имена сервисов). Для запуска на хосте — 127.0.0.1 с портами 3307 / 6379 / 9000.
 
-**env_file и переопределения:** сервисы `app`, `app-dev` и `ws` читают `./motit-site-next/.env` через `env_file`. Дополнительно в `environment` переопределяются:
-
-- `app` (prod): `DATABASE_URL`, `SHADOW_DATABASE_URL`, `REDIS_URL`, `S3_ENDPOINT`, `S3_PROXY_TARGET` — на имена docker-сервисов (`mysql`, `redis`, `minio`), плюс `NODE_ENV: production`, `RAYON_NUM_THREADS: "4"`, `NODE_OPTIONS: "--max-old-space-size=3072"`;
-- `app-dev` (dev): то же + `NODE_ENV: development`, `WATCHPACK_POLLING: "true"`, `CHOKIDAR_USEPOLLING: "true"`;
-- `ws`: `REDIS_URL`, `WS_PORT`, `NODE_ENV: development`.
+**env_file и переопределения:** локальные `app-dev` и `ws` читают `./motit-site-next/.env`. Production-сервисы читают `./.env.production`; Compose задаёт runtime URLs для MySQL/Redis/MinIO и встраивает `NEXT_PUBLIC_*` в клиентскую сборку.
 
 **HESK_API_TOKEN:** нужно заполнить вручную — получить токен в админ-панели HESK. Без него интеграция Help Desk не заработает.
 
@@ -353,7 +357,7 @@ HEALTH_DETAILS="0"
 | `npm run render:hero` | `bun run render:hero` | Пересобрать серверный рендер 3D-объекта hero (`public/hero/*.webm`) |
 | `npm run backfill:chats` | `bun run backfill:chats` | Бэкфилл чатов (`npx tsx scripts/backfill-chats.ts`) |
 | `npm run backfill:status-history` | `bun run backfill:status-history` | Бэкфилл истории статусов (`npx tsx scripts/backfill-status-history.ts`) |
-| `docker compose exec app npx prisma db seed` | — | Справочники + admin-пользователь (в Docker) |
+| `docker compose --profile dev exec app-dev npm run db:seed` | — | Справочники + локальный admin-пользователь |
 
 **Где что запускать:**
 
@@ -414,7 +418,7 @@ src/
 
 ## Учётные записи по умолчанию
 
-Создаются командой `prisma db seed`:
+Создаются командой `npm run db:seed`:
 
 | Email | Пароль | Роль |
 | --- | --- | --- |
@@ -422,12 +426,7 @@ src/
 
 Пароль хэшируется через bcrypt (bcryptjs, 10 раундов) — это соответствует проверке в `src/lib/auth.ts`, где используется `bcrypt.compare`. Хэширование через `Bun.password.hash` (argon2) не подойдёт: алгоритмы несовместимы.
 
-⚠️ В продакшене сразу после первого запуска смените пароль admin через админку или переопределите seed так, чтобы он брал email/пароль из переменных окружения:
-
-```ts
-const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@local.dev";
-const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "admin123";
-```
+Учётные данные `admin@local.dev` / `admin123` используются только локально. В production seed требует `SEED_ADMIN_EMAIL` и пароль `SEED_ADMIN_PASSWORD` длиной минимум 12 символов из `.env.production`; пароль в лог не выводится.
 
 ## Медиа
 
@@ -471,10 +470,9 @@ curl -s -H "Authorization: Bearer $HEALTH_TOKEN" http://localhost:3000/api/healt
 
 Поведение при деградации: `/api/health/live` продолжает отдавать `200`, пока жив процесс; `/api/health` и `/api/health/ready` возвращают `503` с `detail` про упавшую зависимость. Поэтому `/live` используется в Docker `HEALTHCHECK` (не рестартует контейнер при падении MinIO/Redis), а `/api/health` — во внешнем мониторинге.
 
-**Тайминги в `docker-compose.yml`:**
+**Тайминги в production `docker-compose.prod.yml`:**
 
-- `app` (prod): `interval: 30s`, `timeout: 30s`, `retries: 5`, `start_period: 240s` — запас на `npm run build` при первом старте (2–5 минут). После первого запуска можно уменьшить до `start_period: 60s`.
-- `app-dev` (dev): те же тайминги — запас на первую компиляцию роутов в Turbopack.
+- `app`: `interval: 30s`, `timeout: 10s`, `retries: 5`, `start_period: 60s`; сборка выполняется до запуска контейнера.
 - `ws`: TCP-коннект к `127.0.0.1:3001`, `interval: 30s`, `timeout: 5s`, `retries: 3`, `start_period: 30s`.
 
 ## Чат
@@ -539,22 +537,9 @@ export const prisma = new PrismaClient({
 
 История: проект был на Prisma 7, но в версии 7.2.0 в Docker обнаружена регрессия — `prisma migrate deploy` не читает `datasource.url` из `prisma.config.ts`, даже если `console.log(process.env.DATABASE_URL)` выводит правильное значение. Официально помечено как «No workaround found». Откат на 6.19.0 обошёл проблему. Если в будущем планируется возврат на 7.x — сначала проверить, исправлена ли регрессия.
 
-### MinIO: community-образы
+### MinIO
 
-Официальные образы `minio/minio` и `minio/mc` были удалены с Docker Hub и Quay.io. В проекте используются форки:
-
-- `bigbeartechworld/big-bear-minio:latest` — сервер MinIO
-- `netvark/mc:latest` — клиент `mc` для инициализации бакета
-
-`minio-init` выполняет:
-
-```bash
-mc alias set local http://minio:9000 minioadmin minioadmin;
-mc mb --ignore-existing local/motit-uploads;
-mc anonymous set download local/motit-uploads;
-```
-
-Healthcheck MinIO проверяет HTTP-эндпоинт `/minio/health/ready` через `curl`, а не через `mc ready local`, потому что в форк-образе нет предварительно настроенного алиаса `local`.
+Для разработки и VPS используются образы `bigbeartechworld/big-bear-minio` и `netvark/mc` (для production MinIO server tag можно задать через `MINIO_IMAGE`). `minio-init` создаёт public и private бакеты; анонимное чтение включено только для public-бакета. S3 API и консоль в production не публикуются наружу.
 
 ### MySQL
 
@@ -566,22 +551,19 @@ Healthcheck MinIO проверяет HTTP-эндпоинт `/minio/health/ready`
 --default-authentication-plugin=mysql_native_password
 ```
 
-Healthcheck — `mysqladmin ping -h 127.0.0.1 -uroot -proot_local_dev`, `interval: 5s`, `timeout: 5s`, `retries: 10`, `start_period: 30s`.
+Production healthcheck использует root-пароль из env; MySQL не публикуется на host-порт.
 
 ### Docker: volumes, лимиты, зависимости
 
 - `Dockerfile` (образ `node:22-alpine`):
   - `# syntax=docker/dockerfile:1` — директива для поддержки cache mounts;
   - `COPY package.json package-lock.json ./` → `RUN --mount=type=cache,target=/root/.npm npm ci`;
-  - `EXPOSE 3000 3001`;
-  - `CMD ["npm", "run", "dev:turbopack"]` (в compose `app` переопределяет `command`; `ws` использует `npx tsx server.ts`).
-- **Prod-профиль `app`**: bind mount **не используется** — код внутри образа (`COPY . .`). Volumes только для persistence (`mysql_data`, `minio_data`, `redis_data`).
+  - production target `prod` запускает Next.js standalone; target `ws-prod` запускает Socket.IO, `migrate` содержит Prisma CLI для миграций/seed.
+- **Production `docker-compose.prod.yml`**: отдельные build targets для app, WS и миграций. Порты app и WS опубликованы только на `127.0.0.1`; данные хранятся в Docker volumes.
 - **Dev-профиль `app-dev`**: bind mount `./motit-site-next:/app` + анонимные volumes для `node_modules`, `.next`, `generated` (чтобы не затирать при монтировании).
-- Лимиты для `app`: `mem_limit: 4g` и `ulimits.nproc: 30000/30000` — для стабильной работы Next.js + Prisma во время сборки и dev-режима.
-- Healthcheck `app`: `node -e fetch(...)`, `start_period: 240s`, `timeout: 30s`.
+- Healthcheck app: `node -e fetch(...)`; сборка выполняется при создании образа, а не при старте контейнера.
 - Healthcheck `ws`: TCP-коннект к `127.0.0.1:3001` через `node -e` + `net.connect`, `start_period: 30s`.
-- `RAYON_NUM_THREADS: "4"` в `app.environment` — ограничение параллелизма Rust-частей (например, SWC).
-- `restart: unless-stopped` у всех сервисов (`mysql`, `minio`, `redis`, `app`, `ws`); у `minio-init` — не нужен (one-shot).
+- В production `mysql`, `redis` и `minio` подключены к внутренней Docker-сети; их порты наружу не проброшены.
 
 > Docker-образ использует **npm** (`npm ci` с `package-lock.json`). `bun.lock` в образ **не** копируется — он только для локальной разработки на хосте. Это сделано намеренно: Bun + Prisma в Docker иногда дают ошибку `Cannot find module '.../node_modules/prisma/build/index.js'` (postinstall Prisma не выполняется). На сервере стабильнее npm.
 
@@ -595,8 +577,8 @@ Healthcheck — `mysqladmin ping -h 127.0.0.1 -uroot -proot_local_dev`, `interva
 
 1. **`concurrently@10` требует Node `>=22`**, а Next.js 16 — `>=20.9`. Если нужен Node 20, придётся откатить `concurrently` до 9.x или запускать `ws` и `dev` раздельно.
 2. **`dev:all` вызывает `bun run ws` / `bun run dev`** — на машине без Bun скрипт упадёт; используйте `npm run ws` и `npm run dev` раздельно.
-3. **`experimental.devMemoryThresholdRestart` не поддерживается** в Next.js 16 — в логах `⨯ devMemoryThresholdRestart`. Не добавлять в `next.config.ts` (игнорируется). Для стабильности — prod-профиль (`next start`), а не dev.
-4. **Turbopack в Docker на Windows не подхватывает изменения файлов (только watch)** — для dev-профиля в контейнере используется `npm run dev:webpack` с `WATCHPACK_POLLING=true`. На хосте (Вариант B) можно использовать `npm run dev:turbopack`. **Production build** (`npm run build:turbopack`) этой проблемы не имеет — `next build` компилирует один раз, watch ему не нужен, поэтому в prod-профиле `app` используется Turbopack.
+3. **`experimental.devMemoryThresholdRestart` не поддерживается** в Next.js 16 — в логах `⨯ devMemoryThresholdRestart`. Не добавлять в `next.config.ts` (игнорируется). Для production используется standalone target из `Dockerfile`, не dev-сервер.
+4. **Turbopack в Docker на Windows не подхватывает изменения файлов (только watch)** — для dev-профиля в контейнере используется `npm run dev:webpack` с `WATCHPACK_POLLING=true`. На хосте (Вариант B) можно использовать `npm run dev:turbopack`. Production build выполняется при сборке Docker-образа.
 5. **`bun.lock` и `package-lock.json` сосуществуют.** При добавлении пакета обновляйте **оба**, иначе `npm ci` (Docker/прод) или `bun install --frozen-lockfile` (локально) упадут:
    - через Bun: `bun add <pkg>` → `npm install --package-lock-only`
    - через npm: `npm install <pkg>` → `bun install`
@@ -604,7 +586,7 @@ Healthcheck — `mysqladmin ping -h 127.0.0.1 -uroot -proot_local_dev`, `interva
 
 ### Пароли в docker-compose.yml
 
-В `docker-compose.yml` захардкожены:
+Для локальной разработки в `docker-compose.yml` заданы:
 
 ```yml
 MYSQL_ROOT_PASSWORD: root_local_dev
@@ -613,7 +595,7 @@ MINIO_ROOT_USER: minioadmin
 MINIO_ROOT_PASSWORD: minioadmin
 ```
 
-Для локальной разработки это допустимо. Для прода — заменить и вынести в `.env` / docker secrets.
+Эти значения не используются production-стеком `docker-compose.prod.yml`.
 
 ## Миграция со Strapi
 
@@ -629,85 +611,18 @@ MINIO_ROOT_PASSWORD: minioadmin
 | components_blog_* | posts.content (Tiptap JSON) |
 | middleware.ts | proxy.ts (Next.js 16) |
 
-## Продакшен
+## Внешнее S3-хранилище (опционально)
 
-### 1. S3
-
-Замените MinIO на реальный S3 (AWS, Cloudflare R2, Yandex Object Storage) в прод-`.env`:
-
-```dotenv
-S3_ENDPOINT="https://s3.amazonaws.com"
-S3_REGION="eu-central-1"
-S3_BUCKET="motit-uploads"
-S3_ACCESS_KEY_ID="..."
-S3_SECRET_ACCESS_KEY="..."
-S3_PUBLIC_URL="https://motit-uploads.s3.amazonaws.com"
-NEXT_PUBLIC_S3_URL="https://motit-uploads.s3.amazonaws.com"
-```
-
-### 2. next.config.ts
-
-Добавьте прод-домен S3 в `images.remotePatterns`:
-
-```ts
-images: {
-  remotePatterns: [
-    {
-      protocol: "https",
-      hostname: "motit-uploads.s3.amazonaws.com",
-      pathname: "/**",
-    },
-  ],
-},
-```
-
-### 3. .env на проде
-
-```dotenv
-DATABASE_URL="mysql://user:pass@prod-host:3306/motit_site"
-AUTH_SECRET="<openssl rand -base64 32>"
-AUTH_URL="https://motit.by"
-NEXTAUTH_URL="https://motit.by"
-NEXT_PUBLIC_SITE_URL="https://motit.by"
-HEALTH_TOKEN="<openssl rand -hex 32>"
-HEALTH_DETAILS="0"
-```
-
-### 4. Сборка и запуск
-
-В проде — не dev, а production-сборка:
-
-```bash
-npm ci
-npm run build:turbopack
-npm run start
-```
-
-> **В проде/на сервере** — npm (Docker на `node:22-alpine`, `npm ci`). **Локально** можно использовать Bun (`bun install`, `bun run build`, `bun run start`). Не смешивайте: если `node_modules` создан npm, `bun run build` может упасть с `Cannot find module '.../node_modules/prisma/build/index.js'`.
-
-В `docker-compose.yml` **уже есть** prod-профиль `app` с правильным `command` и `NODE_ENV: production`. Достаточно:
-
-```bash
-docker compose --profile prod up -d
-```
-
-⚠️ Важно: `prisma db seed` в проде создаст пользователя `admin@local.dev` с паролем `admin123`. Сразу после первого запуска смените пароль через админку или переопределите seed так, чтобы он брал email/пароль из переменных окружения:
-
-```tsx
-const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@local.dev";
-const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "admin123";
-```
-
-В проде healthcheck `app` можно вернуть к более строгим таймингам (`timeout: 10s`, `start_period: 60s`), так как роуты уже скомпилированы `next build`.
+Production Compose по умолчанию использует MinIO. Для AWS S3, Cloudflare R2 или другого S3-совместимого сервиса дополнительно адаптируйте production Compose: удалите MinIO и замените заданные в сервисе `app` S3 endpoint/credentials. Затем настройте bucket, `S3_PUBLIC_URL`/`NEXT_PUBLIC_S3_URL` и добавьте hostname хранилища в `images.remotePatterns` в `next.config.ts`. Не включайте публичное чтение для private bucket.
 
 ## Безопасность
 
 - `.env`, `.env.local`, дампы БД, `mysql creds.txt` — никогда не коммитить (см. `.gitignore`).
-- Все секреты — только в `.env` на сервере.
+- Все секреты — только в `.env` на сервере; production-шаблон хранится отдельно от локального `.env`.
 - Пароли — bcrypt.
 - Auth.js — JWT с подписью `AUTH_SECRET`.
 - `SMTP_PASS` (Gmail App Password), `AUTH_SECRET`, `HEALTH_TOKEN` при утечке — немедленно отозвать и перегенерировать.
-- Пароли MySQL (`root_local_dev`, `MotitSecure2024!`) и MinIO (`minioadmin`/`minioadmin`) захардкожены в `docker-compose.yml` — для прода заменить и вынести в секреты.
+- Пароли в `docker-compose.yml` предназначены только для локальной разработки. Production использует отдельные обязательные секреты из `.env.production`.
 - Health-check: `detail` (текст ошибок) отдаётся только при `HEALTH_DETAILS=1` или с `Authorization: Bearer $HEALTH_TOKEN`. В проде — `HEALTH_DETAILS=0`.
 - **`bun.lock` и `package-lock.json`** — оба должны быть в git (не в `.gitignore`), чтобы Docker/прод (`npm ci`) и локальная разработка (`bun install --frozen-lockfile`) работали.
 

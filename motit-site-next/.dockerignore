@@ -23,6 +23,7 @@ generated/
 *.sql.gz
 *.dump
 *.tar.gz
+!prisma/migrations/**/*.sql
 
 # Local editor files
 *.swp

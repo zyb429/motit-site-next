@@ -28,7 +28,7 @@ services:
       start_period: 30s
 
   minio:
-    image: minio/minio:latest
+    image: bigbeartechworld/big-bear-minio:latest
     container_name: motit-minio
     restart: unless-stopped
     environment:
@@ -47,7 +47,7 @@ services:
       retries: 10
 
   minio-init:
-    image: minio/mc:latest
+    image: netvark/mc:latest
     depends_on:
       minio:
         condition: service_healthy
@@ -73,59 +73,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-
-  # ============================================
-  # APP — PROD (сборка в Dockerfile, здесь только миграции + start)
-  # ============================================
-  app:
-    build:
-      context: ./motit-site-next
-      dockerfile: Dockerfile
-      target: prod
-    container_name: motit-app
-    restart: unless-stopped
-    profiles: ["prod"]
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      minio-init:
-        condition: service_completed_successfully
-    env_file:
-      - ./motit-site-next/.env
-    environment:
-      DATABASE_URL: "mysql://motit_user:MotitSecure2024%21@mysql:3306/motit_site?connection_limit=3&pool_timeout=30&connect_timeout=30"
-      SHADOW_DATABASE_URL: "mysql://motit_user:MotitSecure2024%21@mysql:3306/motit_site_shadow?connection_limit=3&pool_timeout=30&connect_timeout=30"
-      REDIS_URL: "redis://redis:6379"
-      S3_ENDPOINT: "http://minio:9000"
-      S3_PROXY_TARGET: "http://minio:9000/motit-uploads"
-      NODE_ENV: production
-      RAYON_NUM_THREADS: "4"
-      NODE_OPTIONS: "--max-old-space-size=3072"
-    ports:
-      - "3000:3000"
-    working_dir: /app
-    ulimits:
-      nproc:
-        soft: 30000
-        hard: 30000
-    mem_limit: 4g
-    command: >
-      sh -c "
-      npx prisma migrate deploy &&
-      npm run start
-      "
-    healthcheck:
-      test:
-        - "CMD"
-        - "node"
-        - "-e"
-        - "fetch('http://127.0.0.1:3000/api/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-      interval: 30s
-      timeout: 30s
-      retries: 5
-      start_period: 60s
 
   # ============================================
   # APP — DEV (hot-reload, bind mount)
@@ -209,6 +156,7 @@ services:
       target: dev
     container_name: motit-ws
     restart: unless-stopped
+    profiles: ["dev"]
     depends_on:
       redis:
         condition: service_healthy
