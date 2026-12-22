@@ -1,7 +1,7 @@
-
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
+import { randomUUID } from "crypto";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -10,6 +10,8 @@ import {
   logSecurityEvent,
   getSecurityRequestMetadata,
 } from "@/lib/security-log";
+import { logActivity } from "@/lib/activity";
+import { logger } from "@/lib/logger";
 
 async function requireAdmin() {
   const user = await getCurrentUser();
@@ -21,20 +23,49 @@ async function requireAdmin() {
   return user;
 }
 
+function getRequestId(request: NextRequest) {
+  return request.headers.get("x-request-id") ?? randomUUID();
+}
+
+async function safeLogActivity(
+  params: Parameters<typeof logActivity>[0],
+) {
+  try {
+    await logActivity(params);
+  } catch (error) {
+    logger.error("api.admin.users.activity_log_failed", {
+      requestId: params.requestId ?? null,
+      targetType: params.targetType,
+      action: params.action,
+      error,
+    });
+  }
+}
+
 async function safeLogSecurityEvent(
   params: Parameters<typeof logSecurityEvent>[0],
 ) {
   try {
     await logSecurityEvent(params);
   } catch (error) {
-    console.error("[api/admin/users] Security log error:", error);
+    logger.error("api.admin.users.security_log_failed", {
+      requestId: params.requestId ?? null,
+      event: params.event,
+      error,
+    });
   }
 }
 
 export async function GET(request: NextRequest) {
+  const requestId = getRequestId(request);
   const admin = await requireAdmin();
 
   if (!admin) {
+    logger.warn("api.admin.users.get.forbidden", {
+      requestId,
+      reason: "not_admin",
+    });
+
     return NextResponse.json(
       { error: "Доступ запрещён" },
       { status: 403 },
@@ -79,6 +110,14 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    logger.info("api.admin.users.get.success", {
+      requestId,
+      actorUuid: admin.uuid,
+      query: q || null,
+      roleFilter: roleFilter || null,
+      count: users.length,
+    });
+
     return NextResponse.json({
       data: users.map((u) => {
         const role = u.users_role_lnk?.[0]?.roles ?? null;
@@ -105,7 +144,7 @@ export async function GET(request: NextRequest) {
       }),
     });
   } catch (error) {
-    console.error("[api/admin/users] GET error:", error);
+    logger.error("api.admin.users.get.error", { requestId, error });
 
     return NextResponse.json(
       { error: "Внутренняя ошибка сервера" },
@@ -115,9 +154,15 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const requestId = getRequestId(request);
   const admin = await requireAdmin();
 
   if (!admin) {
+    logger.warn("api.admin.users.post.forbidden", {
+      requestId,
+      reason: "not_admin",
+    });
+
     return NextResponse.json(
       { error: "Доступ запрещён" },
       { status: 403 },
@@ -179,6 +224,12 @@ export async function POST(request: NextRequest) {
     if (existing) {
       const field =
         existing.email === trimmedEmail ? "Email" : "Username";
+
+      logger.warn("api.admin.users.post.conflict", {
+        requestId,
+        actorUuid: admin.uuid,
+        field,
+      });
 
       return NextResponse.json(
         { error: `${field} уже занят` },
@@ -257,7 +308,23 @@ export async function POST(request: NextRequest) {
           })
         : null;
 
-    // Запись события безопасности.
+    // История активности: создание пользователя.
+    await safeLogActivity({
+      actorUuid: admin.uuid,
+      targetType: "user",
+      targetId: user.id,
+      action: "create",
+      requestId,
+      meta: {
+        username: user.username,
+        full_name: user.full_name,
+        email: user.email,
+        phone: user.phone,
+        role: role?.name ?? null,
+      },
+    });
+
+    // Журнал безопасности: создание пользователя.
     await safeLogSecurityEvent({
       actorUuid: admin.uuid,
       subjectUuid: user.uuid,
@@ -265,11 +332,20 @@ export async function POST(request: NextRequest) {
       status: "success",
       severity: "warning",
       ...getSecurityRequestMetadata(request),
+      requestId,
       meta: {
         username: user.username,
         full_name: user.full_name,
         role: role?.name ?? null,
       },
+    });
+
+    logger.info("api.admin.users.post.success", {
+      requestId,
+      actorUuid: admin.uuid,
+      createdUserId: user.id,
+      username: user.username,
+      role: role?.name ?? null,
     });
 
     return NextResponse.json({
@@ -312,7 +388,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    console.error("[api/admin/users] POST error:", error);
+    logger.error("api.admin.users.post.error", { requestId, error });
 
     return NextResponse.json(
       { error: "Внутренняя ошибка сервера" },

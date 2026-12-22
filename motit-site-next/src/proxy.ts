@@ -1,12 +1,17 @@
-
+// src/proxy.ts
 import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
+import { randomUUID } from "crypto";
 
 export default auth((req) => {
   const session = req.auth;
   const isAuthed = !!session?.user;
   const role = session?.user?.role ?? null;
   const pathname = req.nextUrl.pathname;
+
+  // requestId для корреляции логов
+  const requestId =
+    req.headers.get("x-request-id") ?? randomUUID();
 
   // Сохраняем путь вместе с query-параметрами
   const currentPath = `${pathname}${req.nextUrl.search}`;
@@ -17,11 +22,16 @@ export default auth((req) => {
       req.nextUrl.searchParams.get("next") ??
       req.nextUrl.searchParams.get("from");
 
+    let response: NextResponse;
+
     if (from && from.startsWith("/") && !from.startsWith("//")) {
-      return NextResponse.redirect(new URL(from, req.url));
+      response = NextResponse.redirect(new URL(from, req.url));
+    } else {
+      response = NextResponse.redirect(new URL("/cabinet", req.url));
     }
 
-    return NextResponse.redirect(new URL("/cabinet", req.url));
+    response.headers.set("x-request-id", requestId);
+    return response;
   }
 
   // Доступ к админке: admin и worker
@@ -30,11 +40,15 @@ export default auth((req) => {
       const url = new URL("/login", req.url);
       url.searchParams.set("from", currentPath);
 
-      return NextResponse.redirect(url);
+      const response = NextResponse.redirect(url);
+      response.headers.set("x-request-id", requestId);
+      return response;
     }
 
     if (role !== "admin" && role !== "worker") {
-      return NextResponse.redirect(new URL("/cabinet", req.url));
+      const response = NextResponse.redirect(new URL("/cabinet", req.url));
+      response.headers.set("x-request-id", requestId);
+      return response;
     }
   }
 
@@ -44,13 +58,17 @@ export default auth((req) => {
       const url = new URL("/login", req.url);
       url.searchParams.set("next", currentPath);
 
-      return NextResponse.redirect(url);
+      const response = NextResponse.redirect(url);
+      response.headers.set("x-request-id", requestId);
+      return response;
     }
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  response.headers.set("x-request-id", requestId);
+  return response;
 });
 
 export const config = {
-  matcher: ["/admin/:path*", "/cabinet/:path*", "/login"],
+  matcher: ["/admin/:path*", "/cabinet/:path*", "/login", "/api/:path*"],
 };

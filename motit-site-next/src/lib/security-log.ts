@@ -1,6 +1,7 @@
-
+// src/lib/security-log.ts
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@generated/prisma";
+import { logger } from "@/lib/logger";
 
 export type SecurityLogStatus =
   | "success"
@@ -27,19 +28,21 @@ export type LogSecurityEventInput = {
 
 function normalizeValue(value: string | number | null | undefined) {
   if (value === null || value === undefined) return null;
-
   const normalized = String(value).trim();
-
   return normalized.length > 0 ? normalized : null;
 }
 
 export async function logSecurityEvent(data: LogSecurityEventInput) {
-  console.info("[SecurityLog] Attempting to save:", {
+  const base = {
     event: data.event,
     status: data.status,
-    actorUuid: data.actorUuid ?? null,
-    subjectUuid: data.subjectUuid ?? null,
-  });
+    severity: data.severity ?? "info",
+    actorUuid: normalizeValue(data.actorUuid),
+    subjectUuid: normalizeValue(data.subjectUuid),
+    requestId: normalizeValue(data.requestId),
+  };
+
+  logger.info("security_log.attempt", base);
 
   try {
     const result = await prisma.securityLog.create({
@@ -54,25 +57,18 @@ export async function logSecurityEvent(data: LogSecurityEventInput) {
         request_id: normalizeValue(data.requestId),
         meta: data.meta ?? Prisma.JsonNull,
       },
-      select: {
-        uuid: true,
-        created_at: true,
-      },
+      select: { uuid: true, created_at: true },
     });
 
-    console.info("[SecurityLog] Successfully saved:", {
-      event: data.event,
+    logger.info("security_log.saved", {
+      ...base,
       uuid: result.uuid,
       createdAt: result.created_at,
     });
 
     return result;
   } catch (error) {
-    console.error("[SecurityLog] Database insert failed:", {
-      event: data.event,
-      error,
-    });
-
+    logger.error("security_log.failed", { ...base, error });
     throw error;
   }
 }

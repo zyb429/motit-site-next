@@ -25,6 +25,78 @@ async function requireAdmin() {
   return user;
 }
 
+const SETTING_FIELD_LABELS: Record<string, string> = {
+  // general
+  siteName: "Название сайта",
+  description: "Описание сайта",
+  language: "Язык",
+  siteLocale: "Язык публичного сайта",
+  adminLocale: "Язык админки",
+  timezone: "Часовой пояс",
+
+  // contacts
+  contactEmail: "Контактный email",
+  contactEmails: "Контактные email-адреса",
+  contactPhone: "Контактный телефон",
+  contactPhones: "Контактные телефоны",
+  address: "Адрес",
+  addresses: "Адреса",
+  workHours: "Часы работы",
+
+  // social
+  socialLinks: "Социальные ссылки",
+
+  // seo
+  seoTitle: "SEO Title",
+  seoDescription: "SEO Description",
+  seoKeywords: "SEO Keywords",
+  ogImageUrl: "OG Image URL",
+  ogImageSvg: "OG Image SVG",
+  robots: "Robots",
+
+  // analytics
+  analyticsGaId: "Google Analytics ID",
+  analyticsYmId: "Yandex Metrika ID",
+
+  // notifications
+  notificationEmails: "Email для уведомлений",
+
+  // appearance
+  logoLightUrl: "Логотип (светлая тема)",
+  logoDarkUrl: "Логотип (тёмная тема)",
+  faviconUrl: "Favicon URL",
+  faviconSvg: "Favicon SVG",
+
+  // social_options
+  social_options: "Список соцсетей",
+};
+
+function isSameSettingValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a == null && b == null) return true;
+  if (a == null || b == null) return false;
+
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b)) return false;
+    if (a.length !== b.length) return false;
+    try {
+      return JSON.stringify(a) === JSON.stringify(b);
+    } catch {
+      return false;
+    }
+  }
+
+  if (typeof a === "object" && typeof b === "object") {
+    try {
+      return JSON.stringify(a) === JSON.stringify(b);
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
+
 async function updateSite(
   id: number,
   data: Record<string, unknown>,
@@ -32,14 +104,48 @@ async function updateSite(
 ): Promise<Result> {
   try {
     const user = await requireAdmin();
+
+    const before = await prisma.siteSettings.findUnique({ where: { id } });
+
+    if (!before) {
+      return { error: "Настройки не найдены" };
+    }
+
+    const changes: Array<{
+      field: string;
+      label: string;
+      oldValue: unknown;
+      newValue: unknown;
+    }> = [];
+
+    for (const [field, newValue] of Object.entries(data)) {
+      const oldValue = (before as Record<string, unknown>)[field];
+
+      if (!isSameSettingValue(oldValue, newValue)) {
+        changes.push({
+          field,
+          label: SETTING_FIELD_LABELS[field] ?? field,
+          oldValue,
+          newValue,
+        });
+      }
+    }
+
+    if (changes.length === 0) {
+      return { ok: true };
+    }
+
     await prisma.siteSettings.update({ where: { id }, data });
 
     await logActivity({
       actorUuid: user.uuid,
       targetType: "settings",
+      targetId: id,
       action: "update",
       meta: {
         section,
+        changes,
+        changedFields: changes.map((c) => c.field),
         fields: Object.keys(data),
       },
     });
@@ -258,6 +364,14 @@ export async function updateSocialOptions(fd: FormData): Promise<Result> {
       }
     }
 
+    const beforeRow = await prisma.globalSettings.findUnique({
+      where: { key: "social_options" },
+    });
+
+    const beforeItems = Array.isArray(beforeRow?.value)
+      ? (beforeRow!.value as unknown[])
+      : [];
+
     await prisma.globalSettings.upsert({
       where: { key: "social_options" },
       update: { value: items },
@@ -267,9 +381,19 @@ export async function updateSocialOptions(fd: FormData): Promise<Result> {
     await logActivity({
       actorUuid: user.uuid,
       targetType: "settings",
+      targetId: null,
       action: "update",
       meta: {
         section: "social_options",
+        changes: [
+          {
+            field: "social_options",
+            label: "Список соцсетей",
+            oldValue: beforeItems,
+            newValue: items,
+          },
+        ],
+        changedFields: ["social_options"],
         count: items.length,
       },
     });

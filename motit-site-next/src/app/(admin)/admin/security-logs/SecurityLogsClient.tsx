@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowRight,
   ShieldCheck,
   Search,
   X,
@@ -659,31 +660,198 @@ const EVENT_ICONS: Record<string, typeof ShieldCheck> = {
 const DATE_INPUT_CLASS =
   "h-11 w-full min-w-0 rounded-xl border border-(--border) bg-(--bg-secondary) px-3 text-sm text-(--text-primary) outline-none transition-colors focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/15";
 
-function formatMeta(meta: unknown): string | null {
-  if (!meta || typeof meta !== "object") return null;
+/* ---------- Читаемые лейблы для meta ---------- */
 
+const META_FIELD_LABELS: Record<string, string> = {
+  username: "Пользователь",
+  full_name: "ФИО",
+  email: "Email",
+  phone: "Телефон",
+  role: "Роль",
+  oldRole: "Было (роль)",
+  newRole: "Стало (роль)",
+  blocked: "Заблокирован",
+  reason: "Причина",
+  userId: "ID пользователя",
+  subjectUuid: "UUID пользователя",
+  count: "Количество",
+  section: "Раздел",
+};
+
+/* ---------- Утилиты для meta ---------- */
+
+function isRecord(value: unknown): value is Record<string, unknown> {
   return (
-    Object.entries(meta as Record<string, unknown>)
-      .filter(
-        ([, value]) =>
-          value !== null && value !== undefined && value !== "",
-      )
-      .map(([key, value]) => {
-        const formatted =
-          typeof value === "object"
-            ? JSON.stringify(value)
-            : String(value);
-
-        return `${key}: ${formatted}`;
-      })
-      .join(" · ") || null
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
   );
+}
+
+function formatMetaValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") {
+    return "Не указано";
+  }
+
+  if (typeof value === "boolean") {
+    return value ? "Да" : "Нет";
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(formatMetaValue).join(", ");
+  }
+
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+
+  return String(value);
+}
+
+/**
+ * Собирает пары для отображения:
+ * - diff-поля (oldValue/newValue, oldRole/newRole) → отдельные блоки «Было → Стало»
+ * - остальные поля → пары «Лейбл: значение»
+ */
+function getMetaPresentation(meta: unknown): {
+  diffs: Array<{ label: string; oldValue: unknown; newValue: unknown }>;
+  pairs: Array<{ label: string; value: string }>;
+} {
+  const result = {
+    diffs: [] as Array<{ label: string; oldValue: unknown; newValue: unknown }>,
+    pairs: [] as Array<{ label: string; value: string }>,
+  };
+
+  if (!isRecord(meta)) return result;
+
+  const consumed = new Set<string>();
+
+  // role_changed: { username, oldRole, newRole }
+  if ("oldRole" in meta || "newRole" in meta) {
+    result.diffs.push({
+      label: "Роль",
+      oldValue: meta.oldRole,
+      newValue: meta.newRole,
+    });
+    consumed.add("oldRole");
+    consumed.add("newRole");
+  }
+
+  // user_blocked / user_unblocked: { username, blocked }
+  if ("blocked" in meta && typeof meta.blocked === "boolean") {
+    // Для событий блокировки показываем как diff: было false → стало true (или наоборот)
+    result.diffs.push({
+      label: "Блокировка",
+      oldValue: !meta.blocked,
+      newValue: meta.blocked,
+    });
+    consumed.add("blocked");
+  }
+
+  // Остальные поля — как пары
+  for (const [key, value] of Object.entries(meta)) {
+    if (consumed.has(key)) continue;
+    if (value === null || value === undefined || value === "") continue;
+
+    result.pairs.push({
+      label: META_FIELD_LABELS[key] ?? key,
+      value: formatMetaValue(value),
+    });
+  }
+
+  return result;
 }
 
 function displayUser(user: SecurityLogItem["actor"]): string {
   if (!user) return "Неизвестный пользователь";
 
   return user.full_name || user.username || "Пользователь";
+}
+
+/* ---------- Компонент блока meta ---------- */
+
+function SecurityLogMetaBlock({ meta }: { meta: unknown }) {
+  const { diffs, pairs } = getMetaPresentation(meta);
+
+  if (diffs.length === 0 && pairs.length === 0) return null;
+
+  return (
+    <div className="mt-3 space-y-2">
+      {diffs.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
+            Изменённые данные
+          </p>
+
+          {diffs.map((diff, index) => (
+            <div
+              key={`${diff.label}-${index}`}
+              className="rounded-xl border border-(--border) bg-(--bg-secondary)/60 p-3"
+            >
+              <p className="mb-2 text-xs font-semibold text-(--text-primary)">
+                {diff.label}
+              </p>
+
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                <div className="min-w-0">
+                  <span className="mb-1 block text-[10px] text-(--text-muted)">
+                    Было
+                  </span>
+
+                  <p className="break-words text-xs text-(--text-secondary)">
+                    {formatMetaValue(diff.oldValue)}
+                  </p>
+                </div>
+
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-(--accent-dim)">
+                  <ArrowRight className="h-3.5 w-3.5 text-(--accent)" />
+                </div>
+
+                <div className="min-w-0">
+                  <span className="mb-1 block text-[10px] text-(--text-muted)">
+                    Стало
+                  </span>
+
+                  <p className="break-words text-xs font-medium text-(--text-primary)">
+                    {formatMetaValue(diff.newValue)}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {pairs.length > 0 && (
+        <div className="rounded-xl border border-(--border) bg-(--bg-secondary)/60 p-3">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
+            Детали события
+          </p>
+
+          <div className="space-y-1.5">
+            {pairs.map((pair) => (
+              <div
+                key={pair.label}
+                className="flex flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+              >
+                <span className="shrink-0 text-xs text-(--text-muted)">
+                  {pair.label}
+                </span>
+
+                <span className="break-words text-xs font-medium text-(--text-primary) sm:text-right">
+                  {pair.value}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function SecurityLogsClient() {
@@ -1452,7 +1620,6 @@ export function SecurityLogsClient() {
 
 function SecurityLogRow({ item }: { item: SecurityLogItem }) {
   const Icon = EVENT_ICONS[item.event] ?? ShieldAlert;
-  const meta = formatMeta(item.meta);
 
   const showActor =
     item.event !== "login_failed" && item.actor !== null;
@@ -1504,14 +1671,8 @@ function SecurityLogRow({ item }: { item: SecurityLogItem }) {
             </p>
           )}
 
-          {meta && (
-            <p
-              className="mt-1 break-words text-[11px] text-(--text-muted) sm:text-xs"
-              title={meta}
-            >
-              {meta}
-            </p>
-          )}
+          {/* Структурированный блок meta */}
+          <SecurityLogMetaBlock meta={item.meta} />
 
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-(--text-muted)">
             {item.ip_address && <span>IP: {item.ip_address}</span>}
