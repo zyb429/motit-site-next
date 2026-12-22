@@ -73,6 +73,8 @@ const nextConfig: NextConfig = {
     ],
     "/api/**": ["./public/**/*"],
   },
+
+  output: "standalone",
 };
 
 export default nextConfig;

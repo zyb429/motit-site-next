@@ -1,24 +1,50 @@
-﻿# --- служебные дампы ---
-git-status.txt
-git-diff.txt
-git-diff-staged.txt
-git-diff-stat.txt
-git-untracked.txt
-all-changes.txt
-changes.diff
-changes.txt
-changes-files.txt
+﻿# Dependencies
+node_modules/
 
-# --- бэкапы ---
-*.bak
+# Next.js
+.next/
+out/
+.vercel/
 
-# --- логи/сборка ---
-build.log
+# Generated Prisma
+generated/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Logs
 *.log
 
-# --- сгенерированное ---
-motit-site-next/generated/
+# Editor files
+.server.ts.swp
+.DS_Store
 
-# --- локальные SQL-хелперы ---
-motit-site-next/fix-migration-history.sql
-motit-site-next/scripts/reset-footer.sql
+# TypeScript
+*.tsbuildinfo
+
+# Database dumps and backups
+dump_*.sql
+motit_site.sql
+*.sql.gz
+*.dump
+motit-backend.backup.tar.gz
+
+# Temporary project files
+changes.txt
+structure.txt
+
+# Local build/cache
+.cache/
+
+# Docker files
+# Не игнорируем Dockerfile и docker-compose.yml!
+
+# Локальные артефакты
+*.bak
+all-changes.txt
+changes-files.txt
+changes.diff
+git-*.txt
