@@ -2,7 +2,16 @@
 "use client";
 
 import Link from "next/link";
-import { Users, Hash, Lock, Pin, BellOff } from "lucide-react";
+import {
+  Users,
+  Hash,
+  Lock,
+  Pin,
+  BellOff,
+  Paperclip,
+  Forward,
+} from "lucide-react";
+
 import type { ChatListItem as ChatListItemType } from "@/lib/db/chat";
 import { ClientOnly } from "@/components/ClientOnly";
 import { formatChatListTime } from "@/lib/format-time";
@@ -22,14 +31,16 @@ export function ChatListItem({
   onContextMenuAction?: (chat: ChatListItemType, x: number, y: number) => void;
   onChatClickAction?: (chat: ChatListItemType) => void;
 }) {
-  const otherMember = chat.members.find((m) => m.user.uuid !== currentUserUuid);
+  const otherMember = chat.members.find(
+    (m) => m.user.uuid !== currentUserUuid,
+  );
 
   const displayName =
     chat.kind === "direct"
-      ? (otherMember?.user.full_name ??
+      ? otherMember?.user.full_name ??
         otherMember?.user.username ??
-        "Без имени")
-      : (chat.name ?? "Без названия");
+        "Без имени"
+      : chat.name ?? "Без названия";
 
   const KindIcon =
     chat.kind === "private_channel"
@@ -40,16 +51,15 @@ export function ChatListItem({
           ? Users
           : null;
 
-  const isSystemMessage =
-    chat.last_message?.kind === "system" ||
-    chat.last_message?.kind === "status_change";
+  const lastMessage = chat.last_message;
 
-  const lastMessageAuthor = chat.last_message?.user;
+  const isSystemMessage =
+    lastMessage?.kind === "system" ||
+    lastMessage?.kind === "status_change";
+
+  const lastMessageAuthor = lastMessage?.user;
   const isMyMessage = lastMessageAuthor?.uuid === currentUserUuid;
 
-  // В группах/каналах/тикетах автора показываем всегда (даже для системных)
-  // В ЛС автора показываем только когда сообщение моё ("Вы:")
-  // В Saved Messages автора не показываем вообще
   const isGroupLike =
     chat.kind === "group" ||
     chat.kind === "channel" ||
@@ -63,12 +73,30 @@ export function ChatListItem({
   } else if (isMyMessage) {
     authorName = "Вы:";
   } else if (isGroupLike) {
-    const name = lastMessageAuthor.full_name ?? lastMessageAuthor.username;
+    const name =
+      lastMessageAuthor.full_name ?? lastMessageAuthor.username;
+
     authorName = name ? `${name}:` : null;
-  } else {
-    // ЛС, чужое сообщение — имя не нужно (оно уже в displayName)
-    authorName = null;
   }
+
+  // Вложения последнего сообщения
+  const attachments = lastMessage?.attachments ?? [];
+  const attachmentCount = attachments.length;
+
+  const attachmentPreview =
+    attachmentCount === 1
+      ? attachments[0].file.name
+      : attachmentCount > 1
+        ? `${attachmentCount} файла`
+        : null;
+
+  const messageContent = lastMessage?.content?.trim();
+
+  const hasForwardedMessage =
+    Boolean(lastMessage?.forwarded_from_message_uuid);
+
+  const hasMessagePreview =
+    Boolean(messageContent) || attachmentCount > 0;
 
   return (
     <Link
@@ -111,22 +139,31 @@ export function ChatListItem({
 
       {/* Контент */}
       <div className="min-w-0 flex-1">
-        {/* Заголовок: Имя + Время + Иконки статуса */}
+        {/* Заголовок */}
         <div className="flex items-center justify-between gap-2">
           <div className="text-sm font-medium text-(--text-primary) truncate">
             {displayName}
           </div>
+
           <div className="flex items-center gap-1 shrink-0">
             {chat.is_muted && (
-              <BellOff size={12} className="text-(--text-muted)" />
+              <BellOff
+                size={12}
+                className="text-(--text-muted)"
+              />
             )}
+
             {chat.is_pinned && (
-              <Pin size={12} className="text-(--text-muted)" />
+              <Pin
+                size={12}
+                className="text-(--text-muted)"
+              />
             )}
-            {chat.last_message && (
+
+            {lastMessage && (
               <div className="text-[10px] text-(--text-muted)">
                 <ClientOnly>
-                  {formatChatListTime(chat.last_message.created_at)}
+                  {formatChatListTime(lastMessage.created_at)}
                 </ClientOnly>
               </div>
             )}
@@ -134,9 +171,9 @@ export function ChatListItem({
         </div>
 
         {/* Превью последнего сообщения */}
-        {chat.last_message && (
+        {lastMessage && (
           <div className="flex items-center gap-1 mt-0.5 min-w-0">
-            {/* Автор: в группах — всегда, в ЛС — только "Вы:" */}
+            {/* Автор */}
             {authorName && (
               <span
                 className={`text-xs shrink-0 font-medium ${
@@ -148,16 +185,53 @@ export function ChatListItem({
                 {authorName}
               </span>
             )}
-            {/* Текст сообщения */}
-            <span
-              className={`text-xs truncate ${
-                isSystemMessage
-                  ? "text-(--text-muted) italic"
-                  : "text-(--text-muted)"
-              }`}
-            >
-              {chat.last_message.content}
-            </span>
+
+            {/* Превью */}
+            <div className="flex items-center gap-1 min-w-0 flex-1">
+              {hasForwardedMessage && (
+                <Forward
+                  size={12}
+                  className="shrink-0 text-(--text-muted)"
+                />
+              )}
+
+              {hasForwardedMessage && (
+                <span className="text-xs text-(--text-muted) shrink-0">
+                  Переслано
+                </span>
+              )}
+
+              {messageContent && (
+                <span
+                  className={`text-xs truncate ${
+                    isSystemMessage
+                      ? "text-(--text-muted) italic"
+                      : "text-(--text-muted)"
+                  }`}
+                >
+                  {messageContent}
+                </span>
+              )}
+
+              {attachmentCount > 0 && (
+                <span className="flex items-center gap-1 min-w-0 text-xs text-(--text-muted)">
+                  <Paperclip
+                    size={12}
+                    className="shrink-0"
+                  />
+
+                  <span className="truncate">
+                    {attachmentPreview}
+                  </span>
+                </span>
+              )}
+
+              {!hasMessagePreview && !hasForwardedMessage && (
+                <span className="text-xs text-(--text-muted)">
+                  Сообщение
+                </span>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -171,7 +245,9 @@ export function ChatListItem({
           />
         ) : (
           <div className="shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-(--accent) text-(--bg-card) text-[10px] font-semibold flex items-center justify-center">
-            {chat.unread_count > 99 ? "99+" : chat.unread_count}
+            {chat.unread_count > 99
+              ? "99+"
+              : chat.unread_count}
           </div>
         ))}
     </Link>
