@@ -1,13 +1,24 @@
+
 // src/lib/db/chat.ts
 import { prisma } from "@/lib/prisma";
 import { randomUUID } from "crypto";
 import { serialize } from "@/lib/serialize";
+import {
+  copyPrivateS3Object,
+  deletePrivateS3Object,
+} from "@/lib/s3";
 
 // --------------------------------------------
 // Типы
 // --------------------------------------------
 export type ChatKind =
-  "direct" | "group" | "channel" | "private_channel" | "ticket" | "saved";
+  | "direct"
+  | "group"
+  | "channel"
+  | "private_channel"
+  | "ticket"
+  | "saved";
+
 export type ChatMemberRole = "owner" | "admin" | "member";
 export type MessageKind = "text" | "file" | "system" | "status_change";
 
@@ -23,7 +34,8 @@ export type ChatListItem = {
   is_pinned: boolean;
   is_muted: boolean;
   role: ChatMemberRole;
-  // последнее сообщение
+
+  // Последнее сообщение
   last_message: {
     content: string;
     kind: MessageKind;
@@ -33,8 +45,26 @@ export type ChatListItem = {
       full_name: string | null;
       username: string | null;
     } | null;
+
+    // Вложения последнего сообщения
+    attachments: Array<{
+      uuid: string;
+      file: {
+        id: number;
+        uuid: string;
+        name: string;
+        mime: string | null;
+        size: number | null;
+      };
+    }>;
+
+    // Информация о пересылке
+    forwarded_from_message_uuid: string | null;
+    forwarded_from_chat_uuid: string | null;
+    forwarded_from_user_uuid: string | null;
   } | null;
-  // участники (для direct — собеседник)
+
+  // Участники (для direct — собеседник)
   members: Array<{
     uuid: string;
     user: {
@@ -108,7 +138,9 @@ async function assertChatMember(chatUuid: string, userUuid: string) {
       chat_uuid_user_uuid: { chat_uuid: chatUuid, user_uuid: userUuid },
     },
   });
+
   if (!member) throw new Error("Нет доступа к этому чату");
+
   return member;
 }
 
@@ -122,7 +154,9 @@ export async function listChatsForUser(
     where: {
       user_uuid: userUuid,
       hidden_at: null,
-      chat: { is_archived: false },
+      chat: {
+        is_archived: false,
+      },
     },
     include: {
       chat: {
@@ -135,26 +169,66 @@ export async function listChatsForUser(
                   full_name: true,
                   username: true,
                   avatar_url: true,
-                  avatar: { select: { url: true } },
+                  avatar: {
+                    select: {
+                      url: true,
+                    },
+                  },
                 },
               },
             },
           },
+
           messages: {
-            orderBy: { created_at: "desc" },
+            where: {
+              deleted_at: null,
+            },
+            orderBy: {
+              created_at: "desc",
+            },
             take: 1,
             include: {
-              user: { select: { uuid: true, full_name: true, username: true } },
+              user: {
+                select: {
+                  uuid: true,
+                  full_name: true,
+                  username: true,
+                },
+              },
+
+              attachments: {
+                include: {
+                  file: {
+                    select: {
+                      id: true,
+                      uuid: true,
+                      name: true,
+                      mime: true,
+                      size: true,
+                    },
+                  },
+                },
+              },
             },
           },
         },
       },
     },
-    orderBy: [{ is_pinned: "desc" }, { chat: { last_message_at: "desc" } }],
+    orderBy: [
+      {
+        is_pinned: "desc",
+      },
+      {
+        chat: {
+          last_message_at: "desc",
+        },
+      },
+    ],
   });
 
   return memberships.map((m) => {
     const last = m.chat.messages[0];
+
     return {
       uuid: m.chat.uuid,
       kind: m.chat.kind as ChatKind,
@@ -167,21 +241,45 @@ export async function listChatsForUser(
       is_pinned: m.is_pinned,
       is_muted: m.is_muted,
       role: m.role as ChatMemberRole,
+
       last_message: last
         ? {
             content: last.content,
             kind: last.kind as MessageKind,
             created_at: last.created_at,
             user: last.user,
+
+            attachments: last.attachments.map((attachment) => ({
+              uuid: attachment.uuid,
+              file: {
+                id: attachment.file.id,
+                uuid: attachment.file.uuid,
+                name: attachment.file.name,
+                mime: attachment.file.mime,
+                size: attachment.file.size,
+              },
+            })),
+
+            // Информация о пересылке
+            forwarded_from_message_uuid:
+              last.forwarded_from_message_uuid,
+            forwarded_from_chat_uuid:
+              last.forwarded_from_chat_uuid,
+            forwarded_from_user_uuid:
+              last.forwarded_from_user_uuid,
           }
         : null,
+
       members: m.chat.members.map((cm) => ({
         uuid: cm.uuid,
         user: {
           uuid: cm.user.uuid,
           full_name: cm.user.full_name,
           username: cm.user.username,
-          avatar_url: cm.user.avatar_url ?? cm.user.avatar?.url ?? null,
+          avatar_url:
+            cm.user.avatar_url ??
+            cm.user.avatar?.url ??
+            null,
         },
       })),
     };
@@ -241,6 +339,7 @@ export async function getChatByUuid(
   const membership = await prisma.chat_members.findUnique({
     where: { chat_uuid_user_uuid: { chat_uuid: uuid, user_uuid: userUuid } },
   });
+
   if (!membership) return null;
 
   const chat = await prisma.chats.findUnique({
@@ -303,6 +402,7 @@ export async function getChatByUuid(
       is_pinned: m.is_pinned,
       joined_at: m.joined_at,
     })),
+
     ticket: chat.ticket
       ? { uuid: chat.ticket.uuid, title: chat.ticket.title }
       : null,
@@ -316,13 +416,13 @@ export async function getOrCreateDirectChat(userA: string, userB: string) {
   if (userA === userB) throw new Error("Нельзя создать чат с самим собой");
   if (!userA || !userB) throw new Error("Не указаны участники");
 
-  // Детерминированный ключ: оба uuid отсортированы
   const [a, b] = [userA, userB].sort();
   const directKey = `${a}:${b}`;
 
   const existing = await prisma.chats.findUnique({
     where: { direct_key: directKey },
   });
+
   if (existing) return serialize(existing);
 
   return prisma.$transaction(async (tx) => {
@@ -371,12 +471,13 @@ export async function createGroupChat(params: {
 
   if (!name.trim()) throw new Error("Укажите название группы");
 
-  // Убираем дубликаты + самого создателя
   const uniqueMembers = [
     ...new Set(memberUuids.filter((u) => u !== creatorUuid)),
   ];
-  if (uniqueMembers.length === 0)
+
+  if (uniqueMembers.length === 0) {
     throw new Error("Добавьте хотя бы одного участника");
+  }
 
   return prisma.$transaction(async (tx) => {
     const chat = await tx.chats.create({
@@ -463,11 +564,12 @@ export async function getMessages(
 
   const { before, limit = 50 } = opts;
 
-  // Объединяем оба условия в один объект, иначе второй спред затрёт первый
   const createdAtFilter: { gte?: Date; lt?: Date } = {};
+
   if (membership.history_visible_from) {
     createdAtFilter.gte = membership.history_visible_from;
   }
+
   if (before) {
     createdAtFilter.lt = new Date(before);
   }
@@ -565,35 +667,95 @@ export async function sendMessage(params: {
     attachmentFileIds,
   } = params;
 
-  if (!content.trim() && !attachmentFileIds?.length) {
+  const normalizedContent = content.trim();
+  const fileIds = [...new Set(attachmentFileIds ?? [])];
+
+  if (!normalizedContent && fileIds.length === 0) {
     throw new Error("Пустое сообщение");
   }
 
+  if (fileIds.length !== (attachmentFileIds?.length ?? 0)) {
+    throw new Error("Список вложений содержит дубликаты");
+  }
+
+  if (fileIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+    throw new Error("Некорректный ID вложения");
+  }
+
   return prisma.$transaction(async (tx) => {
-    // Проверка членства
     const member = await tx.chat_members.findUnique({
       where: {
-        chat_uuid_user_uuid: { chat_uuid: chatUuid, user_uuid: userUuid },
+        chat_uuid_user_uuid: {
+          chat_uuid: chatUuid,
+          user_uuid: userUuid,
+        },
+      },
+      select: {
+        id: true,
       },
     });
-    if (!member) throw new Error("Нет доступа к этому чату");
+
+    if (!member) {
+      throw new Error("Нет доступа к этому чату");
+    }
+
+    if (replyToUuid) {
+      const replyMessage = await tx.chat_messages.findFirst({
+        where: {
+          uuid: replyToUuid,
+          chat_uuid: chatUuid,
+          deleted_at: null,
+        },
+        select: {
+          uuid: true,
+        },
+      });
+
+      if (!replyMessage) {
+        throw new Error("Сообщение для ответа не найдено");
+      }
+    }
+
+    if (fileIds.length > 0) {
+      const files = await tx.files.findMany({
+        where: {
+          id: {
+            in: fileIds,
+          },
+          provider: "s3",
+          folder_path: `chat/${chatUuid}`,
+          url: {
+            startsWith: `/private-files/chat/${chatUuid}/`,
+          },
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (files.length !== fileIds.length) {
+        throw new Error(
+          "Одно или несколько вложений не принадлежат этому чату",
+        );
+      }
+    }
 
     const now = new Date();
 
-    // Создаём сообщение
     const message = await tx.chat_messages.create({
       data: {
         uuid: randomUUID(),
         chat_uuid: chatUuid,
         user_uuid: userUuid,
         kind,
-        content: content.trim(),
+        content: normalizedContent,
         reply_to_uuid: replyToUuid ?? null,
         created_at: now,
-        ...(attachmentFileIds?.length
+
+        ...(fileIds.length > 0
           ? {
               attachments: {
-                create: attachmentFileIds.map((fileId) => ({
+                create: fileIds.map((fileId) => ({
                   uuid: randomUUID(),
                   file_id: fileId,
                   created_at: now,
@@ -609,7 +771,11 @@ export async function sendMessage(params: {
             full_name: true,
             username: true,
             avatar_url: true,
-            avatar: { select: { url: true } },
+            avatar: {
+              select: {
+                url: true,
+              },
+            },
           },
         },
         attachments: {
@@ -626,29 +792,56 @@ export async function sendMessage(params: {
             },
           },
         },
-        reactions: { select: { emoji: true, user_uuid: true } },
-        read_receipts: { select: { user_uuid: true, read_at: true } },
+        reactions: {
+          select: {
+            emoji: true,
+            user_uuid: true,
+          },
+        },
+        read_receipts: {
+          select: {
+            user_uuid: true,
+            read_at: true,
+          },
+        },
       },
     });
 
-    // Обновляем last_message_at в чате
     await tx.chats.update({
-      where: { uuid: chatUuid },
-      data: { last_message_at: now, updated_at: now },
+      where: {
+        uuid: chatUuid,
+      },
+      data: {
+        last_message_at: now,
+        updated_at: now,
+      },
     });
 
-    // Инкрементим unread_count у всех остальных участников
     await tx.chat_members.updateMany({
-      where: { chat_uuid: chatUuid, user_uuid: { not: userUuid } },
-      data: { unread_count: { increment: 1 } },
+      where: {
+        chat_uuid: chatUuid,
+        user_uuid: {
+          not: userUuid,
+        },
+      },
+      data: {
+        unread_count: {
+          increment: 1,
+        },
+      },
     });
 
-    // У автора unread_count = 0
     await tx.chat_members.update({
       where: {
-        chat_uuid_user_uuid: { chat_uuid: chatUuid, user_uuid: userUuid },
+        chat_uuid_user_uuid: {
+          chat_uuid: chatUuid,
+          user_uuid: userUuid,
+        },
       },
-      data: { last_read_at: now, unread_count: 0 },
+      data: {
+        last_read_at: now,
+        unread_count: 0,
+      },
     });
 
     return {
@@ -660,24 +853,33 @@ export async function sendMessage(params: {
       edited_at: message.edited_at,
       deleted_at: message.deleted_at,
       created_at: message.created_at,
+
       user: message.user
         ? {
             uuid: message.user.uuid,
             full_name: message.user.full_name,
             username: message.user.username,
             avatar_url:
-              message.user.avatar_url ?? message.user.avatar?.url ?? null,
+              message.user.avatar_url ??
+              message.user.avatar?.url ??
+              null,
           }
         : null,
-      attachments: message.attachments.map((a) => ({
-        uuid: a.uuid,
-        file: a.file,
+
+      attachments: message.attachments.map((attachment) => ({
+        uuid: attachment.uuid,
+        file: attachment.file,
       })),
+
       reactions: message.reactions,
       read_receipts: message.read_receipts,
-      forwarded_from_message_uuid: message.forwarded_from_message_uuid,
-      forwarded_from_chat_uuid: message.forwarded_from_chat_uuid,
-      forwarded_from_user_uuid: message.forwarded_from_user_uuid,
+
+      forwarded_from_message_uuid:
+        message.forwarded_from_message_uuid,
+      forwarded_from_chat_uuid:
+        message.forwarded_from_chat_uuid,
+      forwarded_from_user_uuid:
+        message.forwarded_from_user_uuid,
     };
   });
 }
@@ -694,6 +896,7 @@ export async function deleteMessageForUser(
     where: { uuid: messageUuid },
     select: { user_uuid: true, chat_uuid: true },
   });
+
   if (!message) throw new Error("Сообщение не найдено");
 
   if (scope === "everyone") {
@@ -741,7 +944,7 @@ export async function deleteMessageForUser(
 }
 
 // --------------------------------------------
-// Форвардинг сообщения
+// Пересылка сообщения
 // --------------------------------------------
 export async function forwardMessage(params: {
   messageUuid: string;
@@ -750,92 +953,263 @@ export async function forwardMessage(params: {
 }) {
   const { messageUuid, targetChatUuids, userUuid } = params;
 
-  if (targetChatUuids.length === 0) {
+  const uniqueTargets = [...new Set(targetChatUuids)];
+
+  if (uniqueTargets.length === 0) {
     throw new Error("Не выбрано ни одного чата");
   }
 
-  const original = await prisma.chat_messages.findUnique({
-    where: { uuid: messageUuid },
-    include: { attachments: true },
-  });
-  if (!original) throw new Error("Сообщение не найдено");
+  if (uniqueTargets.length > 20) {
+    throw new Error("Можно переслать сообщение максимум в 20 чатов");
+  }
 
-  const created: string[] = [];
+  // S3 не участвует в транзакции Prisma.
+  // Сохраняем ключи копий, чтобы удалить их при ошибке БД.
+  const copiedObjectKeys: string[] = [];
 
-  for (const chatUuid of targetChatUuids) {
-    const member = await prisma.chat_members.findUnique({
-      where: {
-        chat_uuid_user_uuid: { chat_uuid: chatUuid, user_uuid: userUuid },
-      },
-    });
-    if (!member) continue;
-
-    const now = new Date();
-
-    const msg = await prisma.chat_messages.create({
-      data: {
-        uuid: randomUUID(),
-        chat_uuid: chatUuid,
-        user_uuid: userUuid,
-        kind: "text",
-        content: original.content,
-        forwarded_from_message_uuid: original.uuid,
-        forwarded_from_chat_uuid: original.chat_uuid,
-        forwarded_from_user_uuid: original.user_uuid,
-        created_at: now,
-        attachments: original.attachments.length
-          ? {
-              create: original.attachments.map((a) => ({
-                uuid: randomUUID(),
-                file_id: a.file_id,
-                created_at: now,
-              })),
-            }
-          : undefined,
-      },
-      include: {
-        user: {
-          select: {
-            uuid: true,
-            full_name: true,
-            username: true,
-            avatar_url: true,
-            avatar: { select: { url: true } },
-          },
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const original = await tx.chat_messages.findUnique({
+        where: {
+          uuid: messageUuid,
         },
-        attachments: {
-          include: {
-            file: {
-              select: {
-                id: true,
-                uuid: true,
-                name: true,
-                url: true,
-                mime: true,
-                size: true,
-              },
+        include: {
+          attachments: {
+            include: {
+              file: true,
             },
           },
         },
-        reactions: { select: { emoji: true, user_uuid: true } },
-        read_receipts: { select: { user_uuid: true, read_at: true } },
-      },
+      });
+
+      if (!original || original.deleted_at) {
+        throw new Error("Сообщение не найдено");
+      }
+
+      // Проверяем доступ к исходному сообщению.
+      const sourceMember = await tx.chat_members.findUnique({
+        where: {
+          chat_uuid_user_uuid: {
+            chat_uuid: original.chat_uuid,
+            user_uuid: userUuid,
+          },
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (!sourceMember) {
+        throw new Error("Нет доступа к исходному сообщению");
+      }
+
+      // Проверяем доступ ко всем целевым чатам.
+      const targetMembers = await tx.chat_members.findMany({
+        where: {
+          user_uuid: userUuid,
+          chat_uuid: {
+            in: uniqueTargets,
+          },
+        },
+        select: {
+          chat_uuid: true,
+        },
+      });
+
+      const allowedTargets = new Set(
+        targetMembers.map((member) => member.chat_uuid),
+      );
+
+      const created: string[] = [];
+
+      for (const chatUuid of uniqueTargets) {
+        if (!allowedTargets.has(chatUuid)) {
+          continue;
+        }
+
+        const now = new Date();
+
+        const newAttachmentData: Array<{
+          uuid: string;
+          file_id: number;
+          created_at: Date;
+        }> = [];
+
+        // Копируем каждый файл в пространство целевого чата.
+        for (const attachment of original.attachments) {
+          const sourceFile = attachment.file;
+
+          const sourcePrefix =
+            `/private-files/chat/${original.chat_uuid}/`;
+
+          if (
+            sourceFile.provider !== "s3" ||
+            sourceFile.folder_path !== `chat/${original.chat_uuid}` ||
+            !sourceFile.url.startsWith(sourcePrefix)
+          ) {
+            throw new Error(
+              "Исходное вложение не принадлежит исходному чату",
+            );
+          }
+
+          const sourceKey = sourceFile.url.slice(
+            "/private-files/".length,
+          );
+
+          if (
+            !sourceKey ||
+            sourceKey.includes("..") ||
+            sourceKey.startsWith("/")
+          ) {
+            throw new Error("Некорректный путь исходного файла");
+          }
+
+          const safeName = sourceFile.name
+            .normalize("NFKC")
+            .replace(/[^\p{L}\p{N}._-]+/gu, "_")
+            .replace(/^\.+/, "")
+            .slice(0, 180);
+
+          if (!safeName) {
+            throw new Error("Некорректное имя исходного файла");
+          }
+
+          const targetKey =
+            `chat/${chatUuid}/${randomUUID()}-${safeName}`;
+
+          // Физически копируем объект в целевой чат.
+          const targetUrl = await copyPrivateS3Object({
+            sourceKey,
+            targetKey,
+          });
+
+          // Регистрируем копию для последующей очистки,
+          // если транзакция БД завершится ошибкой.
+          copiedObjectKeys.push(targetKey);
+
+          // Создаём отдельную запись файла.
+          const copiedFile = await tx.files.create({
+            data: {
+              uuid: randomUUID(),
+              name: sourceFile.name,
+              url: targetUrl,
+              mime: sourceFile.mime,
+              size: sourceFile.size,
+              ext: sourceFile.ext,
+              provider: "s3",
+              folder_path: `chat/${chatUuid}`,
+              created_at: now,
+              updated_at: now,
+            },
+            select: {
+              id: true,
+            },
+          });
+
+          newAttachmentData.push({
+            uuid: randomUUID(),
+            file_id: copiedFile.id,
+            created_at: now,
+          });
+        }
+
+        // Создаём пересланное сообщение.
+        const msg = await tx.chat_messages.create({
+          data: {
+            uuid: randomUUID(),
+            chat_uuid: chatUuid,
+            user_uuid: userUuid,
+            kind: original.kind,
+            content: original.content,
+
+            forwarded_from_message_uuid: original.uuid,
+            forwarded_from_chat_uuid: original.chat_uuid,
+            forwarded_from_user_uuid: original.user_uuid,
+
+            created_at: now,
+
+            attachments: newAttachmentData.length
+              ? {
+                  create: newAttachmentData,
+                }
+              : undefined,
+          },
+          select: {
+            uuid: true,
+          },
+        });
+
+        // Обновляем последнее сообщение чата.
+        await tx.chats.update({
+          where: {
+            uuid: chatUuid,
+          },
+          data: {
+            last_message_at: now,
+            updated_at: now,
+          },
+        });
+
+        // Увеличиваем счётчик непрочитанных сообщений.
+        await tx.chat_members.updateMany({
+          where: {
+            chat_uuid: chatUuid,
+            user_uuid: {
+              not: userUuid,
+            },
+          },
+          data: {
+            unread_count: {
+              increment: 1,
+            },
+          },
+        });
+
+        // Отправитель уже прочитал своё сообщение.
+        await tx.chat_members.update({
+          where: {
+            chat_uuid_user_uuid: {
+              chat_uuid: chatUuid,
+              user_uuid: userUuid,
+            },
+          },
+          data: {
+            last_read_at: now,
+            unread_count: 0,
+          },
+        });
+
+        created.push(msg.uuid);
+      }
+
+      return {
+        forwarded: created.length,
+        messageUuids: created,
+      };
+    });
+  } catch (error) {
+    // Prisma откатила транзакцию.
+    // Удаляем созданные копии из S3.
+    const cleanupResults = await Promise.allSettled(
+      copiedObjectKeys.map((key) =>
+        deletePrivateS3Object(key),
+      ),
+    );
+
+    cleanupResults.forEach((result, index) => {
+      if (result.status === "rejected") {
+        console.error(
+          "[chat forward] Failed to cleanup copied S3 object:",
+          {
+            key: copiedObjectKeys[index],
+            error: result.reason,
+          },
+        );
+      }
     });
 
-    await prisma.chats.update({
-      where: { uuid: chatUuid },
-      data: { last_message_at: now, updated_at: now },
-    });
-
-    await prisma.chat_members.updateMany({
-      where: { chat_uuid: chatUuid, user_uuid: { not: userUuid } },
-      data: { unread_count: { increment: 1 } },
-    });
-
-    created.push(msg.uuid);
+    throw error;
   }
-
-  return { forwarded: created.length, messageUuids: created };
 }
 
 // --------------------------------------------
@@ -850,6 +1224,7 @@ export async function markChatAsRead(chatUuid: string, userUuid: string) {
         chat_uuid_user_uuid: { chat_uuid: chatUuid, user_uuid: userUuid },
       },
     });
+
     if (!membership) {
       throw new Error("Вы больше не участник этого чата");
     }
@@ -895,6 +1270,7 @@ export async function markChatAsUnread(chatUuid: string, userUuid: string) {
       chat_uuid_user_uuid: { chat_uuid: chatUuid, user_uuid: userUuid },
     },
   });
+
   if (!membership) throw new Error("Нет доступа");
 
   return serialize(
@@ -914,17 +1290,14 @@ function canManageMember(
   actor: ActorRole,
   target: ActorRole,
 ): { allowed: boolean; reason?: string } {
-  // Только owner и admin могут управлять
   if (actor === "member") {
     return { allowed: false, reason: "Недостаточно прав" };
   }
 
-  // Владельца не трогает никто
   if (target === "owner") {
     return { allowed: false, reason: "Нельзя изменять владельца чата" };
   }
 
-  // Админ не управляет другими админами
   if (actor === "admin" && target === "admin") {
     return {
       allowed: false,
@@ -945,12 +1318,15 @@ function canPinForEveryone(
       reason: "В Saved Messages закрепление недоступно",
     };
   }
+
   if (chatKind === "direct" || chatKind === "ticket") {
     return { allowed: true };
   }
+
   if (memberRole === "owner" || memberRole === "admin") {
     return { allowed: true };
   }
+
   return {
     allowed: false,
     reason: "Закреплять для всех может только владелец или админ",
@@ -971,6 +1347,7 @@ export async function addChatMember(
   const by = await prisma.chat_members.findUnique({
     where: { chat_uuid_user_uuid: { chat_uuid: chatUuid, user_uuid: byUuid } },
   });
+
   if (!by || (by.role !== "owner" && by.role !== "admin")) {
     throw new Error("Только owner или admin может добавлять участников");
   }
@@ -998,6 +1375,7 @@ export async function addChatMember(
       select: { full_name: true, username: true },
     }),
   ]);
+
   const actorName = actor?.full_name ?? actor?.username ?? "Кто-то";
   const targetName = target?.full_name ?? target?.username ?? "пользователя";
 
@@ -1036,6 +1414,7 @@ export async function removeChatMember(
   }
 
   const check = canManageMember(by.role as ActorRole, target.role as ActorRole);
+
   if (!check.allowed) {
     throw new Error(check.reason ?? "Недостаточно прав");
   }
@@ -1050,6 +1429,7 @@ export async function removeChatMember(
       select: { full_name: true, username: true },
     }),
   ]);
+
   const actorName = actor?.full_name ?? actor?.username ?? "Кто-то";
   const targetName =
     targetUser?.full_name ?? targetUser?.username ?? "пользователя";
@@ -1100,6 +1480,7 @@ export async function toggleReaction(
       created_at: new Date(),
     },
   });
+
   return { action: "added" as const };
 }
 
@@ -1112,6 +1493,7 @@ export async function searchUsersForChat(
   limit = 20,
 ) {
   const q = query.trim();
+
   if (q.length < 2) return [];
 
   return prisma.users.findMany({
@@ -1151,6 +1533,7 @@ export async function getOrCreateSavedChat(userUuid: string) {
   const existing = await prisma.chats.findUnique({
     where: { direct_key: directKey },
   });
+
   if (existing) return serialize(existing);
 
   return prisma.$transaction(async (tx) => {
@@ -1194,6 +1577,7 @@ export async function updateChat(params: {
   const by = await prisma.chat_members.findUnique({
     where: { chat_uuid_user_uuid: { chat_uuid: chatUuid, user_uuid: byUuid } },
   });
+
   if (!by || (by.role !== "owner" && by.role !== "admin")) {
     throw new Error("Нет прав на редактирование чата");
   }
@@ -1202,6 +1586,7 @@ export async function updateChat(params: {
     where: { uuid: chatUuid },
     select: { kind: true },
   });
+
   if (!chat || chat.kind === "direct" || chat.kind === "saved") {
     throw new Error("Этот чат нельзя редактировать");
   }
@@ -1234,12 +1619,14 @@ export async function deleteChat(
       chat_uuid_user_uuid: { chat_uuid: chatUuid, user_uuid: userUuid },
     },
   });
+
   if (!membership) throw new Error("Нет доступа");
 
   const chat = await prisma.chats.findUnique({
     where: { uuid: chatUuid },
     select: { kind: true },
   });
+
   if (!chat) throw new Error("Чат не найден");
 
   const isGroup =
@@ -1249,15 +1636,13 @@ export async function deleteChat(
 
   const canDeleteForEveryone = isGroup && membership.role === "owner";
 
-  // Если scope не передан — сохраняем старое поведение:
-  // owner группы → удалить для всех, остальные → скрыть у себя.
-  // Если scope передан — уважаем выбор, но «everyone» разрешён
-  // только владельцу группы/канала.
   let effectiveScope: "self" | "everyone";
+
   if (scope === "everyone") {
     if (!canDeleteForEveryone) {
       throw new Error("Удалить для всех может только владелец");
     }
+
     effectiveScope = "everyone";
   } else if (scope === "self") {
     effectiveScope = "self";
@@ -1274,6 +1659,7 @@ export async function deleteChat(
     where: { id: membership.id },
     data: { hidden_at: new Date() },
   });
+
   return { deleted: true, scope: "self" as const };
 }
 
@@ -1286,6 +1672,7 @@ export async function toggleMuteChat(chatUuid: string, userUuid: string) {
       chat_uuid_user_uuid: { chat_uuid: chatUuid, user_uuid: userUuid },
     },
   });
+
   if (!membership) throw new Error("Нет доступа");
 
   return serialize(
@@ -1302,6 +1689,7 @@ export async function togglePinChat(chatUuid: string, userUuid: string) {
       chat_uuid_user_uuid: { chat_uuid: chatUuid, user_uuid: userUuid },
     },
   });
+
   if (!membership) throw new Error("Нет доступа");
 
   return serialize(
@@ -1350,11 +1738,11 @@ export async function changeMemberRole(params: {
   }
 
   const check = canManageMember(by.role as ActorRole, target.role as ActorRole);
+
   if (!check.allowed) {
     throw new Error(check.reason ?? "Недостаточно прав");
   }
 
-  // admin не может снять админа (понизить до member)
   if (by.role === "admin" && target.role === "admin" && role === "member") {
     throw new Error("Админ не может снять другого админа");
   }
@@ -1404,11 +1792,11 @@ export async function transferOwnership(params: {
       throw new Error("Передать владение может только текущий владелец");
     }
 
-    // Старый владелец → admin, новый → owner
     await tx.chat_members.update({
       where: { id: from.id },
       data: { role: "admin" },
     });
+
     await tx.chat_members.update({
       where: { id: to.id },
       data: { role: "owner" },
@@ -1426,7 +1814,9 @@ export async function transferOwnership(params: {
   });
 }
 
-// Тип строки, как её возвращает Prisma с нужными include
+// --------------------------------------------
+// Тип строки сообщения
+// --------------------------------------------
 type MessageRow = {
   uuid: string;
   chat_uuid: string;
@@ -1471,6 +1861,7 @@ function mapRowToChatMessage(row: MessageRow): ChatMessageItem {
     edited_at: row.edited_at,
     deleted_at: row.deleted_at,
     created_at: row.created_at,
+
     user: row.user
       ? {
           uuid: row.user.uuid,
@@ -1479,15 +1870,25 @@ function mapRowToChatMessage(row: MessageRow): ChatMessageItem {
           avatar_url: row.user.avatar_url ?? row.user.avatar?.url ?? null,
         }
       : null,
-    attachments: row.attachments.map((a) => ({ uuid: a.uuid, file: a.file })),
+
+    attachments: row.attachments.map((a) => ({
+      uuid: a.uuid,
+      file: a.file,
+    })),
+
     reactions: row.reactions,
     read_receipts: row.read_receipts,
+
     forwarded_from_message_uuid: row.forwarded_from_message_uuid,
     forwarded_from_chat_uuid: row.forwarded_from_chat_uuid,
     forwarded_from_user_uuid: row.forwarded_from_user_uuid,
   };
 }
 
+
+// --------------------------------------------
+// Закрепление сообщения
+// --------------------------------------------
 export async function pinMessage(params: {
   messageUuid: string;
   userUuid: string;
@@ -1525,9 +1926,14 @@ export async function pinMessage(params: {
       read_receipts: { select: { user_uuid: true, read_at: true } },
     },
   });
-  if (!message) throw new Error("Сообщение не найдено");
-  if (message.deleted_at)
+
+  if (!message) {
+    throw new Error("Сообщение не найдено");
+  }
+
+  if (message.deleted_at) {
     throw new Error("Нельзя закрепить удалённое сообщение");
+  }
 
   const member = await prisma.chat_members.findUnique({
     where: {
@@ -1536,22 +1942,37 @@ export async function pinMessage(params: {
         user_uuid: userUuid,
       },
     },
-    include: { chat: { select: { kind: true } } },
+    include: {
+      chat: {
+        select: { kind: true },
+      },
+    },
   });
-  if (!member) throw new Error("Нет доступа к чату");
+
+  if (!member) {
+    throw new Error("Нет доступа к чату");
+  }
 
   if (scope === "everyone") {
     const check = canPinForEveryone(
       member.chat.kind as ChatKind,
       member.role as ChatMemberRole,
     );
-    if (!check.allowed) throw new Error(check.reason ?? "Недостаточно прав");
+
+    if (!check.allowed) {
+      throw new Error(check.reason ?? "Недостаточно прав");
+    }
   }
 
-  const now = new Date();
+  let pinnedAt: Date | null;
+  let pinnedBy: {
+    uuid: string;
+    full_name: string | null;
+    username: string | null;
+  } | null = null;
 
   if (scope === "everyone") {
-    await prisma.chat_pinned_messages.upsert({
+    const pin = await prisma.chat_pinned_messages.upsert({
       where: {
         chat_uuid_message_uuid: {
           chat_uuid: message.chat_uuid,
@@ -1562,15 +1983,25 @@ export async function pinMessage(params: {
         chat_uuid: message.chat_uuid,
         message_uuid: messageUuid,
         pinned_by_uuid: userUuid,
-        created_at: now,
+        created_at: new Date(),
       },
-      update: {
-        pinned_by_uuid: userUuid,
-        created_at: now,
+      // Повторное закрепление не меняет автора и дату.
+      update: {},
+      include: {
+        pinned_by: {
+          select: {
+            uuid: true,
+            full_name: true,
+            username: true,
+          },
+        },
       },
     });
+
+    pinnedAt = pin.created_at;
+    pinnedBy = pin.pinned_by;
   } else {
-    await prisma.user_pinned_messages.upsert({
+    const pin = await prisma.user_pinned_messages.upsert({
       where: {
         chat_uuid_message_uuid_user_uuid: {
           chat_uuid: message.chat_uuid,
@@ -1582,26 +2013,21 @@ export async function pinMessage(params: {
         chat_uuid: message.chat_uuid,
         message_uuid: messageUuid,
         user_uuid: userUuid,
-        created_at: now,
+        created_at: new Date(),
       },
-      update: { created_at: now },
+      // Персональное закрепление тоже идемпотентно.
+      update: {},
     });
+
+    pinnedAt = pin.created_at;
   }
 
-  const pinnedBy =
-    scope === "everyone"
-      ? await prisma.users.findUnique({
-          where: { uuid: userUuid },
-          select: { uuid: true, full_name: true, username: true },
-        })
-      : null;
-
   return {
-    uuid: messageUuid,
+    uuid: message.uuid,
     scope,
     message: mapRowToChatMessage(message),
     pinned_by: pinnedBy,
-    pinned_at: now,
+    pinned_at: pinnedAt,
   };
 }
 
@@ -1616,7 +2042,10 @@ export async function unpinMessage(params: {
     where: { uuid: messageUuid },
     select: { chat_uuid: true },
   });
-  if (!message) throw new Error("Сообщение не найдено");
+
+  if (!message) {
+    throw new Error("Сообщение не найдено");
+  }
 
   const member = await prisma.chat_members.findUnique({
     where: {
@@ -1625,19 +2054,32 @@ export async function unpinMessage(params: {
         user_uuid: userUuid,
       },
     },
-    include: { chat: { select: { kind: true } } },
+    include: {
+      chat: {
+        select: { kind: true },
+      },
+    },
   });
-  if (!member) throw new Error("Нет доступа к чату");
+
+  if (!member) {
+    throw new Error("Нет доступа к чату");
+  }
 
   if (scope === "everyone") {
     const check = canPinForEveryone(
       member.chat.kind as ChatKind,
       member.role as ChatMemberRole,
     );
-    if (!check.allowed) throw new Error(check.reason ?? "Недостаточно прав");
+
+    if (!check.allowed) {
+      throw new Error(check.reason ?? "Недостаточно прав");
+    }
 
     await prisma.chat_pinned_messages.deleteMany({
-      where: { chat_uuid: message.chat_uuid, message_uuid: messageUuid },
+      where: {
+        chat_uuid: message.chat_uuid,
+        message_uuid: messageUuid,
+      },
     });
   } else {
     await prisma.user_pinned_messages.deleteMany({
@@ -1649,7 +2091,10 @@ export async function unpinMessage(params: {
     });
   }
 
-  return { chatUuid: message.chat_uuid, scope };
+  return {
+    chatUuid: message.chat_uuid,
+    scope,
+  };
 }
 
 export async function listPinnedMessages(
@@ -1682,47 +2127,91 @@ export async function listPinnedMessages(
         },
       },
     },
-    reactions: { select: { emoji: true, user_uuid: true } },
-    read_receipts: { select: { user_uuid: true, read_at: true } },
+    reactions: {
+      select: {
+        emoji: true,
+        user_uuid: true,
+      },
+    },
+    read_receipts: {
+      select: {
+        user_uuid: true,
+        read_at: true,
+      },
+    },
   } as const;
 
   const [globalPins, personalPins] = await Promise.all([
     prisma.chat_pinned_messages.findMany({
-      where: { chat_uuid: chatUuid },
-      orderBy: { created_at: "desc" },
+      where: {
+        chat_uuid: chatUuid,
+        message: {
+          is: {
+            deleted_at: null,
+          },
+        },
+      },
+      orderBy: {
+        created_at: "desc",
+      },
       include: {
-        pinned_by: { select: { uuid: true, full_name: true, username: true } },
-        message: { include: includeMessage },
+        pinned_by: {
+          select: {
+            uuid: true,
+            full_name: true,
+            username: true,
+          },
+        },
+        message: {
+          include: includeMessage,
+        },
       },
     }),
+
     prisma.user_pinned_messages.findMany({
-      where: { chat_uuid: chatUuid, user_uuid: userUuid },
-      orderBy: { created_at: "desc" },
+      where: {
+        chat_uuid: chatUuid,
+        user_uuid: userUuid,
+        message: {
+          is: {
+            deleted_at: null,
+          },
+        },
+      },
+      orderBy: {
+        created_at: "desc",
+      },
       include: {
-        message: { include: includeMessage },
+        message: {
+          include: includeMessage,
+        },
       },
     }),
   ]);
 
-  const global: PinnedMessageItem[] = globalPins.map((p) => ({
-    uuid: p.uuid,
+  const global: PinnedMessageItem[] = globalPins.map((pin) => ({
+    // UUID всегда соответствует сообщению, а не записи закрепления.
+    uuid: pin.message.uuid,
     scope: "everyone",
-    message: mapRowToChatMessage(p.message),
-    pinned_by: p.pinned_by,
-    pinned_at: p.created_at,
+    message: mapRowToChatMessage(pin.message),
+    pinned_by: pin.pinned_by,
+    pinned_at: pin.created_at,
   }));
 
-  const personal: PinnedMessageItem[] = personalPins.map((p) => ({
-    uuid: p.uuid,
+  const personal: PinnedMessageItem[] = personalPins.map((pin) => ({
+    uuid: pin.message.uuid,
     scope: "self",
-    message: mapRowToChatMessage(p.message),
+    message: mapRowToChatMessage(pin.message),
     pinned_by: null,
-    pinned_at: p.created_at,
+    pinned_at: pin.created_at,
   }));
 
   return [...global, ...personal];
 }
 
+// --------------------------------------------
+// Системное сообщение
+// --------------------------------------------
 export async function createSystemMessage(params: {
   chatUuid: string;
   actorUuid: string;

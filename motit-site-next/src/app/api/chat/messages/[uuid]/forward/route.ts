@@ -1,7 +1,11 @@
+
 // src/app/api/chat/messages/[uuid]/forward/route.ts
+
 export const dynamic = "force-dynamic";
+
 import { NextResponse } from "next/server";
 import { z } from "zod";
+
 import { getCurrentUser } from "@/lib/auth";
 import { forwardMessage } from "@/lib/db/chat";
 import { prisma } from "@/lib/prisma";
@@ -16,53 +20,123 @@ export async function POST(
   { params }: { params: Promise<{ uuid: string }> },
 ) {
   const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Не авторизован" }, { status: 401 });
+
+  if (!user) {
+    return NextResponse.json(
+      { error: "Не авторизован" },
+      { status: 401 },
+    );
+  }
 
   const { uuid } = await params;
-  const parsed = schema.safeParse(await req.json());
+
+  let body: unknown;
+
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Некорректный JSON" },
+      { status: 400 },
+    );
+  }
+
+  const parsed = schema.safeParse(body);
+
   if (!parsed.success) {
-    return NextResponse.json({ error: "Неверные данные" }, { status: 400 });
+    return NextResponse.json(
+      {
+        error: "Неверные данные",
+        details: parsed.error.flatten(),
+      },
+      { status: 400 },
+    );
   }
 
   try {
     const result = await forwardMessage({
       messageUuid: uuid,
-      targetChatUuids: parsed.data.targetChatUuids,
+      targetChatUuids: [...new Set(parsed.data.targetChatUuids)],
       userUuid: user.uuid,
     });
 
-    // Broadcast — в каждый целевой чат отправим событие message:new
-    for (const chatUuid of parsed.data.targetChatUuids) {
-      const created = await prisma.chat_messages.findFirst({
-        where: { chat_uuid: chatUuid, user_uuid: user.uuid },
-        orderBy: { created_at: "desc" },
-        include: {
-          user: {
-            select: {
-              uuid: true,
-              full_name: true,
-              username: true,
-              avatar_url: true,
-            },
-          },
-          attachments: { include: { file: true } },
-          reactions: { select: { emoji: true, user_uuid: true } },
-          read_receipts: { select: { user_uuid: true, read_at: true } },
-        },
-      });
-
-      if (created) {
-        await redis.publish(
-          `chat:${chatUuid}:messages`,
-          JSON.stringify(created),
-        );
-      }
+    // Если ни в один чат сообщение не удалось переслать.
+    if (result.messageUuids.length === 0) {
+      return NextResponse.json(
+        { error: "Не удалось переслать сообщение: нет доступа к целевым чатам" },
+        { status: 403 },
+      );
     }
 
-    return NextResponse.json({ data: result });
+    // Получаем именно созданные сообщения, а не последние сообщения автора.
+    const createdMessages = await prisma.chat_messages.findMany({
+      where: {
+        uuid: {
+          in: result.messageUuids,
+        },
+      },
+      include: {
+        user: {
+          select: {
+            uuid: true,
+            full_name: true,
+            username: true,
+            avatar_url: true,
+          },
+        },
+        attachments: {
+          include: {
+            file: true,
+          },
+        },
+        reactions: {
+          select: {
+            emoji: true,
+            user_uuid: true,
+          },
+        },
+        read_receipts: {
+          select: {
+            user_uuid: true,
+            read_at: true,
+          },
+        },
+      },
+    });
+
+    // Отправляем событие в соответствующий чат.
+    // Ошибка Redis не должна превращать уже успешную пересылку в HTTP 400.
+    const publishResults = await Promise.allSettled(
+      createdMessages.map((message) =>
+        redis.publish(
+          `chat:${message.chat_uuid}:messages`,
+          JSON.stringify(message),
+        ),
+      ),
+    );
+
+    const failedPublishes = publishResults.filter(
+      (result) => result.status === "rejected",
+    );
+
+    if (failedPublishes.length > 0) {
+      console.error(
+        "[chat:forward] Не удалось отправить часть Redis-событий:",
+        failedPublishes,
+      );
+    }
+
+    return NextResponse.json({
+      data: result,
+    });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Ошибка";
-    return NextResponse.json({ error: msg }, { status: 400 });
+    console.error("[chat:forward] Ошибка пересылки:", err);
+
+    const msg = err instanceof Error ? err.message : "Ошибка пересылки";
+
+    return NextResponse.json(
+      { error: msg },
+      { status: 400 },
+    );
   }
 }
