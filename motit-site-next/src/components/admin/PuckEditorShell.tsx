@@ -55,138 +55,165 @@ const BASE_VIEWPORTS = [
 // поэтому превью сайта и данные не затрагиваются.
 const EDITOR_STYLE_KEY = "motit:puck-editor-style";
 
-
 const EDITOR_STYLES: Record<string, Record<string, string>> = {
-  // Автоматически наследуем тему сайта / админки
   auto: {
     "--puck-color-surface": "var(--bg-card)",
     "--puck-color-surface-muted": "var(--bg-primary)",
     "--puck-color-surface-subtle": "var(--bg-card-hover)",
+    "--puck-color-surface-inverse": "var(--text-primary)",
 
     "--puck-color-border": "var(--border)",
     "--puck-color-border-hover": "var(--border-hover)",
     "--puck-color-border-muted": "var(--border)",
+    "--puck-color-border-inverse": "var(--border-hover)",
 
     "--puck-color-text": "var(--text-primary)",
     "--puck-color-text-secondary": "var(--text-secondary)",
     "--puck-color-text-muted": "var(--text-muted)",
+    "--puck-color-text-subtle": "var(--text-muted)",
+    "--puck-color-text-inverse": "#ffffff",
 
     "--puck-color-interactive": "var(--accent)",
     "--puck-color-interactive-hover": "var(--accent-hover)",
     "--puck-color-interactive-active": "var(--accent)",
+    "--puck-color-interactive-subtle": "var(--accent-dim)",
+    "--puck-color-interactive-soft": "var(--accent-dim)",
+    "--puck-color-interactive-soft-hover": "var(--accent-dim)",
+    "--puck-color-interactive-neutral-hover": "var(--bg-card-hover)",
 
     "--puck-color-focus-ring": "var(--border-hover)",
     "--puck-color-highlight": "var(--accent-dim)",
     "--puck-color-selection-bg": "var(--accent-dim)",
     "--puck-color-selection-border": "var(--accent)",
+    "--puck-color-line-placeholder": "var(--accent)",
+    "--puck-color-bg-disabled": "var(--bg-secondary)",
+    "--puck-color-text-disabled": "var(--text-muted)",
+    "--puck-color-overlay-backdrop": "rgba(0, 0, 0, 0.65)",
 
     "--puck-field-color-bg": "var(--bg-secondary)",
     "--puck-field-color-text": "var(--text-primary)",
     "--puck-field-color-border": "var(--border)",
     "--puck-field-color-border-hover": "var(--border-hover)",
-
-    "--puck-button-primary-color-bg": "var(--accent)",
-    "--puck-button-primary-color-bg-hover": "var(--accent-hover)",
-    "--puck-button-primary-color-text": "#ffffff",
   },
 
-  // Светлая тема сайта
   light: {
     "--puck-color-surface": "#ffffff",
     "--puck-color-surface-muted": "#f2f6f4",
     "--puck-color-surface-subtle": "#eaf3ef",
+    "--puck-color-surface-inverse": "#14231e",
 
-    "--puck-color-border": "rgba(8, 20, 16, 0.08)",
-    "--puck-color-border-hover": "rgba(11, 143, 134, 0.4)",
-    "--puck-color-border-muted": "#e2ebe7",
+    "--puck-color-border": "#e2ebe7",
+    "--puck-color-border-hover": "#0b8f86",
+    "--puck-color-border-muted": "#edf2ef",
+    "--puck-color-border-inverse": "#647c72",
 
     "--puck-color-text": "#081410",
     "--puck-color-text-secondary": "#3c534b",
     "--puck-color-text-muted": "#6a7f77",
+    "--puck-color-text-subtle": "#8a9b94",
+    "--puck-color-text-inverse": "#ffffff",
 
     "--puck-color-interactive": "#0b8f86",
     "--puck-color-interactive-hover": "#14b8a6",
-    "--puck-color-interactive-active": "#0b8f86",
+    "--puck-color-interactive-active": "#08776f",
+    "--puck-color-interactive-subtle": "#d9f3ed",
+    "--puck-color-interactive-soft": "#eaf8f4",
+    "--puck-color-interactive-soft-hover": "#d9f3ed",
+    "--puck-color-interactive-neutral-hover": "#edf2ef",
 
     "--puck-color-focus-ring": "rgba(11, 143, 134, 0.4)",
-    "--puck-color-highlight": "rgba(11, 143, 134, 0.1)",
+    "--puck-color-highlight": "#d9f3ed",
     "--puck-color-selection-bg": "rgba(11, 143, 134, 0.12)",
     "--puck-color-selection-border": "#0b8f86",
+    "--puck-color-line-placeholder": "#0b8f86",
+    "--puck-color-bg-disabled": "#e5ebe8",
+    "--puck-color-text-disabled": "#8a9b94",
+    "--puck-color-overlay-backdrop": "rgba(0, 0, 0, 0.45)",
 
     "--puck-field-color-bg": "#ffffff",
     "--puck-field-color-text": "#081410",
-    "--puck-field-color-border": "rgba(8, 20, 16, 0.08)",
-    "--puck-field-color-border-hover": "rgba(11, 143, 134, 0.4)",
-
-    "--puck-button-primary-color-bg": "#0b8f86",
-    "--puck-button-primary-color-bg-hover": "#14b8a6",
-    "--puck-button-primary-color-text": "#ffffff",
+    "--puck-field-color-border": "#e2ebe7",
+    "--puck-field-color-border-hover": "#0b8f86",
   },
 
-  // Тёмная тема сайта
   dark: {
     "--puck-color-surface": "#0e1815",
     "--puck-color-surface-muted": "#060b09",
     "--puck-color-surface-subtle": "#14231e",
+    "--puck-color-surface-inverse": "#f3fbf8",
 
     "--puck-color-border": "rgba(45, 212, 191, 0.12)",
-    "--puck-color-border-hover": "rgba(45, 212, 191, 0.3)",
-    "--puck-color-border-muted": "rgba(45, 212, 191, 0.1)",
+    "--puck-color-border-hover": "rgba(45, 212, 191, 0.4)",
+    "--puck-color-border-muted": "rgba(45, 212, 191, 0.08)",
+    "--puck-color-border-inverse": "#6d8a7f",
 
     "--puck-color-text": "#f3fbf8",
     "--puck-color-text-secondary": "#a6c0b6",
     "--puck-color-text-muted": "#6d8a7f",
+    "--puck-color-text-subtle": "#526c61",
+    "--puck-color-text-inverse": "#081410",
 
     "--puck-color-interactive": "#2dd4bf",
     "--puck-color-interactive-hover": "#5eead4",
-    "--puck-color-interactive-active": "#2dd4bf",
+    "--puck-color-interactive-active": "#14b8a6",
+    "--puck-color-interactive-subtle": "rgba(45, 212, 191, 0.14)",
+    "--puck-color-interactive-soft": "rgba(45, 212, 191, 0.08)",
+    "--puck-color-interactive-soft-hover": "rgba(45, 212, 191, 0.14)",
+    "--puck-color-interactive-neutral-hover": "rgba(255, 255, 255, 0.06)",
 
     "--puck-color-focus-ring": "rgba(45, 212, 191, 0.4)",
     "--puck-color-highlight": "rgba(45, 212, 191, 0.15)",
     "--puck-color-selection-bg": "rgba(45, 212, 191, 0.16)",
     "--puck-color-selection-border": "#2dd4bf",
+    "--puck-color-line-placeholder": "#2dd4bf",
+    "--puck-color-bg-disabled": "#263b34",
+    "--puck-color-text-disabled": "#789087",
+    "--puck-color-overlay-backdrop": "rgba(0, 0, 0, 0.75)",
 
     "--puck-field-color-bg": "#0a1210",
     "--puck-field-color-text": "#f3fbf8",
     "--puck-field-color-border": "rgba(45, 212, 191, 0.12)",
     "--puck-field-color-border-hover": "rgba(45, 212, 191, 0.3)",
-
-    "--puck-button-primary-color-bg": "#0b8f86",
-    "--puck-button-primary-color-bg-hover": "#14b8a6",
-    "--puck-button-primary-color-text": "#ffffff",
   },
 
-  // Более глубокий тёмный вариант
   midnight: {
     "--puck-color-surface": "#0a1210",
     "--puck-color-surface-muted": "#040907",
     "--puck-color-surface-subtle": "#0f1d18",
+    "--puck-color-surface-inverse": "#f3fbf8",
 
     "--puck-color-border": "rgba(45, 212, 191, 0.16)",
     "--puck-color-border-hover": "#2dd4bf",
-    "--puck-color-border-muted": "rgba(45, 212, 191, 0.1)",
+    "--puck-color-border-muted": "rgba(45, 212, 191, 0.08)",
+    "--puck-color-border-inverse": "#6d8a7f",
 
     "--puck-color-text": "#f3fbf8",
     "--puck-color-text-secondary": "#a6c0b6",
     "--puck-color-text-muted": "#6d8a7f",
+    "--puck-color-text-subtle": "#526c61",
+    "--puck-color-text-inverse": "#081410",
 
     "--puck-color-interactive": "#2dd4bf",
     "--puck-color-interactive-hover": "#5eead4",
-    "--puck-color-interactive-active": "#2dd4bf",
+    "--puck-color-interactive-active": "#14b8a6",
+    "--puck-color-interactive-subtle": "rgba(45, 212, 191, 0.18)",
+    "--puck-color-interactive-soft": "rgba(45, 212, 191, 0.08)",
+    "--puck-color-interactive-soft-hover": "rgba(45, 212, 191, 0.16)",
+    "--puck-color-interactive-neutral-hover": "rgba(255, 255, 255, 0.04)",
 
-    "--puck-color-focus-ring": "rgba(45, 212, 191, 0.4)",
+    "--puck-color-focus-ring": "rgba(45, 212, 191, 0.45)",
     "--puck-color-highlight": "rgba(45, 212, 191, 0.15)",
     "--puck-color-selection-bg": "rgba(45, 212, 191, 0.18)",
     "--puck-color-selection-border": "#2dd4bf",
+    "--puck-color-line-placeholder": "#2dd4bf",
+    "--puck-color-bg-disabled": "#1b2b24",
+    "--puck-color-text-disabled": "#6d8a7f",
+    "--puck-color-overlay-backdrop": "rgba(0, 0, 0, 0.82)",
 
     "--puck-field-color-bg": "#060b09",
     "--puck-field-color-text": "#f3fbf8",
     "--puck-field-color-border": "rgba(45, 212, 191, 0.16)",
     "--puck-field-color-border-hover": "#2dd4bf",
-
-    "--puck-button-primary-color-bg": "#0b8f86",
-    "--puck-button-primary-color-bg-hover": "#14b8a6",
-    "--puck-button-primary-color-text": "#ffffff",
   },
 };
 
@@ -206,8 +233,9 @@ function useSyncPreviewTheme(previewTheme: "light" | "dark") {
   useEffect(() => {
     const applyTheme = () => {
       const iframe = document.querySelector(
-        "iframe",
+        ".puck-theme-wrapper iframe",
       ) as HTMLIFrameElement | null;
+
       if (!iframe) return;
 
       try {
@@ -215,30 +243,27 @@ function useSyncPreviewTheme(previewTheme: "light" | "dark") {
         if (!doc) return;
 
         const html = doc.documentElement;
-        if (previewTheme === "dark") {
-          html.classList.add("dark");
-          html.setAttribute("data-theme", "dark");
-          html.style.colorScheme = "dark";
-        } else {
-          html.classList.remove("dark");
-          html.setAttribute("data-theme", "light");
-          html.style.colorScheme = "light";
-        }
+
+        html.classList.toggle("dark", previewTheme === "dark");
+        html.setAttribute("data-theme", previewTheme);
+        html.style.colorScheme = previewTheme;
       } catch {
-        // cross-origin iframe — пропускаем
+        // iframe недоступен
       }
     };
 
-    // Пытаемся сразу и несколько раз с интервалом, пока iframe не появится
     applyTheme();
-    const interval = setInterval(applyTheme, 300);
 
-    // Также наблюдаем за изменениями в DOM
-    const observer = new MutationObserver(applyTheme);
-    observer.observe(document.body, { childList: true, subtree: true });
+    const observer = new MutationObserver(() => {
+      applyTheme();
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
 
     return () => {
-      clearInterval(interval);
       observer.disconnect();
     };
   }, [previewTheme]);
@@ -873,7 +898,10 @@ export function PuckEditorShell({
         config={config}
         data={initial}
         onPublish={onPublish}
-        iframe={{ enabled: true }}
+        iframe={{
+          enabled: true,
+          syncHostStyles: true,
+        }}
       >
         <InnerPuckShell
           onPublish={onPublish}
