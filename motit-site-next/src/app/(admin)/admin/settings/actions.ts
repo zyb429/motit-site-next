@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@generated/prisma/client";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { CUSTOM_SOCIAL_VALUE } from "@/lib/social-options";
@@ -70,6 +71,16 @@ const SETTING_FIELD_LABELS: Record<string, string> = {
   // social_options
   social_options: "Список соцсетей",
 };
+
+function toJsonValue(value: unknown): Prisma.InputJsonValue {
+  const serialized = JSON.stringify(value);
+
+  if (serialized === undefined) {
+    return null as unknown as Prisma.InputJsonValue;
+  }
+
+  return JSON.parse(serialized) as Prisma.InputJsonValue;
+}
 
 function isSameSettingValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -142,12 +153,12 @@ async function updateSite(
       targetType: "settings",
       targetId: id,
       action: "update",
-      meta: {
+      meta: toJsonValue({
         section,
         changes,
         changedFields: changes.map((c) => c.field),
         fields: Object.keys(data),
-      },
+      }),
     });
 
     revalidatePath("/", "layout");
@@ -383,7 +394,7 @@ export async function updateSocialOptions(fd: FormData): Promise<Result> {
       targetType: "settings",
       targetId: null,
       action: "update",
-      meta: {
+      meta: toJsonValue({
         section: "social_options",
         changes: [
           {
@@ -395,7 +406,7 @@ export async function updateSocialOptions(fd: FormData): Promise<Result> {
         ],
         changedFields: ["social_options"],
         count: items.length,
-      },
+      }),
     });
 
     revalidatePath("/admin/settings/social");
