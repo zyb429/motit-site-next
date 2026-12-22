@@ -7,6 +7,7 @@ import { prisma } from "./src/lib/prisma";
 import { verifySocketToken } from "./src/lib/socket-token";
 
 const PORT = Number(process.env.WS_PORT ?? 3001);
+
 const REDIS_URL =
   process.env.REDIS_URL ?? "redis://127.0.0.1:6379";
 
@@ -32,8 +33,6 @@ type AuthenticatedSocket = Socket & {
     userUuid: string;
   };
 };
-
-const presenceTimers = new Map<string, NodeJS.Timeout>();
 
 function isUuid(value: unknown): value is string {
   return (
@@ -72,13 +71,71 @@ async function isChatMember(
   }
 }
 
+/**
+ * Возвращает пользовательские комнаты всех участников чата.
+ * Это позволяет доставлять события во все вкладки и на все
+ * устройства каждого участника, а не только в активный чат.
+ */
+async function getChatMemberRooms(
+  chatUuid: string,
+): Promise<string[]> {
+  try {
+    const members = await prisma.chat_members.findMany({
+      where: {
+        chat_uuid: chatUuid,
+      },
+      select: {
+        user_uuid: true,
+      },
+    });
+
+    return [
+      ...new Set(
+        members
+          .map((member) => member.user_uuid)
+          .filter((uuid): uuid is string => isUuid(uuid))
+          .map((uuid) => `user:${uuid}`),
+      ),
+    ];
+  } catch (error) {
+    console.error("[ws] failed to load chat members:", error);
+    return [];
+  }
+}
+
+/**
+ * Отправляет событие в комнату чата и комнаты его участников.
+ *
+ * Socket.IO объединяет комнаты при такой цепочке .to(),
+ * поэтому сокет, состоящий одновременно в chat и user room,
+ * получит событие только один раз.
+ */
+async function emitToChatMembers(
+  chatUuid: string,
+  event: string,
+  payload: unknown,
+) {
+  const rooms = await getChatMemberRooms(chatUuid);
+
+  let broadcaster = io.to(`chat:${chatUuid}`);
+
+  for (const room of rooms) {
+    broadcaster = broadcaster.to(room);
+  }
+
+  broadcaster.emit(event, payload);
+}
+
 async function publishPresence(
   userUuid: string,
   status: "online" | "offline",
 ) {
   await pub.publish(
     `presence:${userUuid}`,
-    JSON.stringify({ userUuid, status }),
+    JSON.stringify({
+      userUuid,
+      status,
+    }),
   );
 }
 
@@ -113,8 +170,7 @@ async function loadOnlineUsers(
         .map((key) => key.replace("presence:", ""))
         .filter(
           (uuid) =>
-            uuid !== currentUserUuid &&
-            isUuid(uuid),
+            uuid !== currentUserUuid && isUuid(uuid),
         );
 
       if (userUuids.length === 0) continue;
@@ -133,66 +189,106 @@ async function loadOnlineUsers(
       });
     } while (cursor !== "0");
   } catch (error) {
-    console.error("[ws] failed to load online users:", error);
+    console.error(
+      "[ws] failed to load online users:",
+      error,
+    );
   }
 }
 
 // Redis subscriptions
+
+sub.on("error", (error) => {
+  console.error("[ws] Redis subscriber error:", error);
+});
+
+pub.on("error", (error) => {
+  console.error("[ws] Redis publisher error:", error);
+});
+
+presence.on("error", (error) => {
+  console.error("[ws] Redis presence error:", error);
+});
+
 sub.psubscribe(
   "chat:*",
   "typing:*",
   "presence:*",
   "user:*",
-);
+).catch((error) => {
+  console.error("[ws] Redis subscription failed:", error);
+});
 
 sub.on(
   "pmessage",
-  (_pattern: string, channel: string, message: string) => {
+  async (_pattern: string, channel: string, message: string) => {
     try {
       const payload = JSON.parse(message);
+
+      // --------------------------------------------------
+      // События чатов
+      // --------------------------------------------------
 
       if (channel.startsWith("chat:")) {
         const parts = channel.split(":");
         const chatUuid = parts[1];
         const kind = parts[2];
 
+        if (!isUuid(chatUuid)) return;
+
         if (kind === "read") {
-          io.to(`chat:${chatUuid}`).emit(
+          await emitToChatMembers(
+            chatUuid,
             "message:read",
             payload,
           );
-        } else if (payload.event === "message:deleted") {
-          io.to(`chat:${chatUuid}`).emit(
-            "message:deleted",
-            payload,
-          );
-        } else if (payload.event === "message:edited") {
-          io.to(`chat:${chatUuid}`).emit(
-            "message:edited",
-            payload,
-          );
-        } else if (payload.event === "message:pinned") {
-          io.to(`chat:${chatUuid}`).emit(
-            "message:pinned",
-            payload,
-          );
-        } else if (payload.event === "message:unpinned") {
-          io.to(`chat:${chatUuid}`).emit(
-            "message:unpinned",
-            payload,
-          );
-        } else {
-          io.to(`chat:${chatUuid}`).emit(
-            "message:new",
-            payload,
-          );
+
+          return;
         }
+
+        let eventName: string;
+
+        switch (payload?.event) {
+          case "message:deleted":
+            eventName = "message:deleted";
+            break;
+
+          case "message:edited":
+            eventName = "message:edited";
+            break;
+
+          case "message:pinned":
+            eventName = "message:pinned";
+            break;
+
+          case "message:unpinned":
+            eventName = "message:unpinned";
+            break;
+
+          default:
+            // Старый API использует канал :messages.
+            // Он также должен доставлять message:new.
+            eventName = "message:new";
+            break;
+        }
+
+        await emitToChatMembers(
+          chatUuid,
+          eventName,
+          payload,
+        );
 
         return;
       }
 
+      // --------------------------------------------------
+      // Индикатор набора текста
+      // --------------------------------------------------
+
       if (channel.startsWith("typing:")) {
         const chatUuid = channel.split(":")[1];
+
+        if (!isUuid(chatUuid)) return;
 
         io.to(`chat:${chatUuid}`).emit(
           "typing",
@@ -202,17 +298,27 @@ sub.on(
         return;
       }
 
+      // --------------------------------------------------
+      // Присутствие пользователей
+      // --------------------------------------------------
+
       if (channel.startsWith("presence:")) {
         io.emit("presence:update", payload);
         return;
       }
+
+      // --------------------------------------------------
+      // События конкретного пользователя
+      // --------------------------------------------------
 
       if (channel.startsWith("user:")) {
         const parts = channel.split(":");
         const userUuid = parts[1];
         const kind = parts[2];
 
-        if (kind !== "chats") return;
+        if (!isUuid(userUuid) || kind !== "chats") {
+          return;
+        }
 
         const userRoom = `user:${userUuid}`;
 
@@ -220,7 +326,7 @@ sub.on(
           io.to(userRoom).emit("chat:updated", payload);
         } else if (payload.event === "chat:created") {
           io.to(userRoom).emit("chat:created", payload);
-        } else {
+        } else if (payload.event === "chat:removed") {
           io.to(userRoom).emit("chat:removed", payload);
 
           if (isUuid(payload.chatUuid)) {
@@ -231,12 +337,18 @@ sub.on(
         }
       }
     } catch (error) {
-      console.error("[ws] failed to parse Redis message:", error);
+      console.error(
+        "[ws] failed to process Redis message:",
+        error,
+      );
     }
   },
 );
 
+// ------------------------------------------------------
 // Authentication middleware
+// ------------------------------------------------------
+
 io.use(async (socket, next) => {
   try {
     const token = socket.handshake.auth?.token;
@@ -269,51 +381,128 @@ io.use(async (socket, next) => {
   }
 });
 
-io.on("connection", async (socket) => {
+// ------------------------------------------------------
+// Socket connection
+// ------------------------------------------------------
+
+io.on("connection", (socket) => {
   if (!isAuthenticatedSocket(socket)) {
     socket.disconnect(true);
     return;
   }
 
   const userUuid = socket.data.userUuid;
+  const userRoom = `user:${userUuid}`;
 
-  socket.join(`user:${userUuid}`);
+  // Все устройства и вкладки пользователя входят
+  // в одну пользовательскую комнату.
+  void socket.join(userRoom);
 
   console.log(`[ws] + ${userUuid} (${socket.id})`);
 
-  await loadOnlineUsers(socket, userUuid);
+  // ----------------------------------------------------
+  // Presence
+  // ----------------------------------------------------
 
-  try {
-    await refreshPresence(userUuid);
-    await publishPresence(userUuid, "online");
-  } catch (error) {
-    console.error("[ws] presence initialization failed:", error);
-  }
+  socket.on("presence:sync", async () => {
+    await loadOnlineUsers(socket, userUuid);
+  });
+
+  const initializePresence = async () => {
+    try {
+      await refreshPresence(userUuid);
+      await publishPresence(userUuid, "online");
+      await loadOnlineUsers(socket, userUuid);
+    } catch (error) {
+      console.error(
+        "[ws] presence initialization failed:",
+        error,
+      );
+    }
+  };
+
+  void initializePresence();
 
   const heartbeat = setInterval(() => {
     void refreshPresence(userUuid).catch((error) => {
-      console.error("[ws] presence heartbeat failed:", error);
+      console.error(
+        "[ws] presence heartbeat failed:",
+        error,
+      );
     });
   }, 30_000);
 
-  socket.on("chat:join", async (chatUuid: unknown) => {
-    if (!isUuid(chatUuid)) return;
+  // ----------------------------------------------------
+  // Chat rooms
+  // ----------------------------------------------------
+  socket.on(
+    "chat:join",
+    async (
+      chatUuid: unknown,
+      acknowledge?: (result: { ok: boolean }) => void,
+    ) => {
+      const reply = (ok: boolean) => {
+        if (typeof acknowledge === "function") {
+          acknowledge({ ok });
+        }
+      };
 
-    const allowed = await isChatMember(chatUuid, userUuid);
+      if (!isUuid(chatUuid)) {
+        reply(false);
+        return;
+      }
 
-    if (!allowed) {
-      socket.emit("chat:access_denied", { chatUuid });
-      return;
-    }
+      try {
+        const allowed = await isChatMember(
+          chatUuid,
+          userUuid,
+        );
 
-    await socket.join(`chat:${chatUuid}`);
-  });
+        if (!allowed) {
+          console.warn(
+            "[ws] chat access denied:",
+            userUuid,
+            chatUuid,
+          );
 
-  socket.on("chat:leave", (chatUuid: unknown) => {
-    if (!isUuid(chatUuid)) return;
+          socket.emit("chat:access_denied", {
+            chatUuid,
+          });
 
-    void socket.leave(`chat:${chatUuid}`);
-  });
+          reply(false);
+          return;
+        }
+
+        if (!socket.connected) {
+          reply(false);
+          return;
+        }
+
+        await socket.join(`chat:${chatUuid}`);
+
+        console.log(
+          "[ws] joined chat:",
+          userUuid,
+          chatUuid,
+        );
+
+        reply(true);
+      } catch (error) {
+        console.error(
+          "[ws] chat:join failed:",
+          userUuid,
+          chatUuid,
+          error,
+        );
+
+        reply(false);
+      }
+    },
+  );
+
+  // ----------------------------------------------------
+  // Typing indicator
+  // ----------------------------------------------------
 
   socket.on(
     "typing:start",
@@ -322,23 +511,28 @@ io.on("connection", async (socket) => {
 
       if (!isUuid(chatUuid)) return;
 
-      if (!socket.rooms.has(`chat:${chatUuid}`)) return;
-
-      const allowed = await isChatMember(chatUuid, userUuid);
-
-      if (!allowed) {
-        await socket.leave(`chat:${chatUuid}`);
-        return;
-      }
-
-      await pub.publish(
-        `typing:${chatUuid}`,
-        JSON.stringify({
-          chatUuid,
-          userUuid,
-          typing: true,
-        }),
+      const allowed = await isChatMember(
+        chatUuid,
+        userUuid,
       );
+
+      if (!allowed) return;
+
+      try {
+        await pub.publish(
+          `typing:${chatUuid}`,
+          JSON.stringify({
+            chatUuid,
+            userUuid,
+            typing: true,
+          }),
+        );
+      } catch (error) {
+        console.error(
+          "[ws] typing:start publish failed:",
+          error,
+        );
+      }
     },
   );
 
@@ -349,57 +543,74 @@ io.on("connection", async (socket) => {
 
       if (!isUuid(chatUuid)) return;
 
-      if (!socket.rooms.has(`chat:${chatUuid}`)) return;
-
-      const allowed = await isChatMember(chatUuid, userUuid);
-
-      if (!allowed) {
-        await socket.leave(`chat:${chatUuid}`);
-        return;
-      }
-
-      await pub.publish(
-        `typing:${chatUuid}`,
-        JSON.stringify({
-          chatUuid,
-          userUuid,
-          typing: false,
-        }),
+      const allowed = await isChatMember(
+        chatUuid,
+        userUuid,
       );
+
+      if (!allowed) return;
+
+      try {
+        await pub.publish(
+          `typing:${chatUuid}`,
+          JSON.stringify({
+            chatUuid,
+            userUuid,
+            typing: false,
+          }),
+        );
+      } catch (error) {
+        console.error(
+          "[ws] typing:stop publish failed:",
+          error,
+        );
+      }
     },
   );
+
+  // ----------------------------------------------------
+  // Disconnect
+  // ----------------------------------------------------
 
   socket.on("disconnect", async () => {
     clearInterval(heartbeat);
 
     try {
-      // Не отключаем пользователя от presence,
-      // если у него остались другие активные соединения.
-      const sockets = await io.in(`user:${userUuid}`).fetchSockets();
+      const sockets = await io
+        .in(userRoom)
+        .fetchSockets();
 
+      // Не переводим пользователя offline,
+      // если у него осталась другая вкладка или устройство.
       if (sockets.length === 0) {
         await presence.del(`presence:${userUuid}`);
-
         await publishPresence(userUuid, "offline");
       }
     } catch (error) {
-      console.error("[ws] disconnect presence error:", error);
+      console.error(
+        "[ws] disconnect presence error:",
+        error,
+      );
     }
 
     console.log(`[ws] - ${userUuid} (${socket.id})`);
   });
 });
 
+// ------------------------------------------------------
+// Start server
+// ------------------------------------------------------
+
 httpServer.listen(PORT, () => {
   console.log(`[ws] listening on :${PORT}`);
 });
 
+// ------------------------------------------------------
+// Shutdown
+// ------------------------------------------------------
+
 async function shutdown() {
   console.log("[ws] shutting down...");
-
-  for (const timer of presenceTimers.values()) {
-    clearInterval(timer);
-  }
 
   io.close();
 

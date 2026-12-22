@@ -1,0 +1,1 @@
+UPDATE GlobalSettings SET value = '{"root":{"props":{}},"content":[],"zones":{}}' WHERE `key` = 'puck_footer';

@@ -63,7 +63,7 @@ export async function POST(
     });
 
     // Broadcast через Redis
-    await redis.publish(`chat:${uuid}:messages`, JSON.stringify(message));
+    await redis.publish(`chat:${uuid}:new`, JSON.stringify(message));
 
     return NextResponse.json({ data: message }, { status: 201 });
   } catch (err) {

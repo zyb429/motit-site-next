@@ -1,7 +1,6 @@
-// src/hooks/useTypingIndicator.ts
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { getSocket } from "@/lib/socket-client";
 
 export function useTypingIndicator(
@@ -9,32 +8,100 @@ export function useTypingIndicator(
   chatUuid: string,
   delay = 2000,
 ) {
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
   const isTypingRef = useRef(false);
+
+  const stopTimer = useCallback(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  const sendStart = useCallback(() => {
+    const socket = getSocket(userUuid);
+
+    if (!socket.connected) return;
+
+    socket.emit("typing:start", { chatUuid });
+
+    console.log("[typing] start sent:", chatUuid);
+  }, [userUuid, chatUuid]);
+
+  const sendStop = useCallback(() => {
+    const socket = getSocket(userUuid);
+
+    if (!socket.connected) return;
+
+    socket.emit("typing:stop", { chatUuid });
+
+    console.log("[typing] stop sent:", chatUuid);
+  }, [userUuid, chatUuid]);
 
   const signalTyping = useCallback(() => {
     const socket = getSocket(userUuid);
 
     if (!isTypingRef.current) {
-      socket.emit("typing:start", { chatUuid });
       isTypingRef.current = true;
+
+      if (socket.connected) {
+        sendStart();
+      }
     }
 
-    if (timerRef.current) clearTimeout(timerRef.current);
+    stopTimer();
+
     timerRef.current = setTimeout(() => {
-      socket.emit("typing:stop", { chatUuid });
-      isTypingRef.current = false;
+      if (isTypingRef.current) {
+        isTypingRef.current = false;
+        sendStop();
+      }
+
+      timerRef.current = null;
     }, delay);
-  }, [userUuid, chatUuid, delay]);
+  }, [userUuid, delay, sendStart, sendStop, stopTimer]);
 
   const stopTyping = useCallback(() => {
-    const socket = getSocket(userUuid);
-    if (timerRef.current) clearTimeout(timerRef.current);
-    if (isTypingRef.current) {
-      socket.emit("typing:stop", { chatUuid });
-      isTypingRef.current = false;
-    }
-  }, [userUuid, chatUuid]);
+    stopTimer();
 
-  return { signalTyping, stopTyping };
+    if (isTypingRef.current) {
+      isTypingRef.current = false;
+      sendStop();
+    }
+  }, [sendStop, stopTimer]);
+
+  useEffect(() => {
+    const socket = getSocket(userUuid);
+
+    const handleConnect = () => {
+      if (isTypingRef.current) {
+        sendStart();
+      }
+    };
+
+    socket.on("connect", handleConnect);
+
+    return () => {
+      socket.off("connect", handleConnect);
+    };
+  }, [userUuid, sendStart]);
+
+  useEffect(() => {
+    return () => {
+      stopTimer();
+
+      if (isTypingRef.current) {
+        isTypingRef.current = false;
+        sendStop();
+      }
+    };
+  }, [chatUuid, sendStop, stopTimer]);
+
+  return {
+    signalTyping,
+    stopTyping,
+  };
 }

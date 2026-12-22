@@ -43,6 +43,7 @@ export function getSocket(userUuid: string): Socket {
   }
 
   if (socket) {
+    socket.removeAllListeners();
     socket.disconnect();
     socket = null;
   }
@@ -55,22 +56,19 @@ export function getSocket(userUuid: string): Socket {
     {
       auth: (callback) => {
         requestSocketToken()
-          .then((token) => {
-            callback({ token });
-          })
+          .then((token) => callback({ token }))
           .catch((error) => {
             console.error(
               "[socket] authorization error:",
               error,
             );
-
             callback({ token: "" });
           });
       },
 
       transports: ["websocket", "polling"],
 
-      autoConnect: true,
+      autoConnect: false,
 
       reconnection: true,
       reconnectionAttempts: Infinity,
@@ -79,15 +77,29 @@ export function getSocket(userUuid: string): Socket {
     },
   );
 
+  socket.on("connect", () => {
+    console.log("[socket] connected:", socket?.id);
+  });
+
+  socket.on("disconnect", (reason) => {
+    console.log("[socket] disconnected:", reason);
+  });
+
   socket.on("connect_error", (error) => {
-    console.error("[socket] connection error:", error.message);
+    console.error(
+      "[socket] connection error:",
+      error.message,
+    );
   });
 
   return socket;
 }
 
 export function disconnectSocket() {
-  socket?.disconnect();
+  if (socket) {
+    socket.removeAllListeners();
+    socket.disconnect();
+  }
 
   socket = null;
   currentUuid = null;

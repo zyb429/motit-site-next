@@ -1,26 +1,30 @@
-// src/components/chat/ChatListSidebar.tsx
+
 "use client";
 
 import {
   useState,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
+  type Dispatch,
+  type SetStateAction,
 } from "react";
 import { useRouter } from "next/navigation";
 import { ChatList } from "./ChatList";
 import { NewChatDialog } from "./NewChatDialog";
 import { ChatContextMenu } from "./ChatContextMenu";
-import { useChatSocket } from "@/hooks/useChatSocket";
+import {
+  useChatSocket,
+  type NewMessageHandler,
+  type MessageReadHandler,
+} from "@/hooks/useChatSocket";
 import type { ChatListItem } from "@/lib/db/chat";
-import type { NewMessageHandler } from "@/hooks/useChatSocket";
 
 function sortChats(items: ChatListItem[]): ChatListItem[] {
   return [...items].sort((a, b) => {
-    // Закреплённые чаты всегда выше обычных.
     const pinOrder =
-      Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned));
+      Number(Boolean(b.is_pinned)) -
+      Number(Boolean(a.is_pinned));
 
     if (pinOrder !== 0) return pinOrder;
 
@@ -47,7 +51,21 @@ export function ChatListSidebar({
 }) {
   const router = useRouter();
 
-  const [chats, setChats] = useState(initialChats);
+  const [chats, setChatsState] = useState(initialChats);
+  const chatsRef = useRef<ChatListItem[]>(initialChats);
+
+  const setChats = useCallback<
+    Dispatch<SetStateAction<ChatListItem[]>>
+  >((value) => {
+    const next =
+      typeof value === "function"
+        ? value(chatsRef.current)
+        : value;
+
+    // Ref обновляется синхронно, до следующего рендера.
+    chatsRef.current = next;
+    setChatsState(next);
+  }, []);
   const [showNewDialog, setShowNewDialog] = useState(false);
 
   const [menu, setMenu] = useState<{
@@ -57,7 +75,7 @@ export function ChatListSidebar({
   } | null>(null);
 
   // Защита от перезаписи свежих Socket.IO-событий
-  // результатом более старого запроса списка чатов.
+  // результатом старого HTTP-запроса.
   const messageRevisionRef = useRef(0);
   const refreshRequestRef = useRef(0);
 
@@ -66,14 +84,14 @@ export function ChatListSidebar({
     const revisionAtStart = messageRevisionRef.current;
 
     try {
-      const res = await fetch("/api/chat/chats");
+      const response = await fetch("/api/chat/chats", {
+        cache: "no-store",
+      });
 
-      if (!res.ok) return;
+      if (!response.ok) return;
 
-      const data = await res.json();
+      const data = await response.json();
 
-      // Если после начала запроса пришло новое сообщение,
-      // не перезаписываем актуальное состояние устаревшими данными.
       if (
         requestId !== refreshRequestRef.current ||
         revisionAtStart !== messageRevisionRef.current
@@ -83,131 +101,198 @@ export function ChatListSidebar({
 
       setChats(sortChats(data.data ?? []));
     } catch (error) {
-      console.error("[ChatListSidebar] refreshChats error:", error);
+      console.error(
+        "[ChatListSidebar] refreshChats error:",
+        error,
+      );
     }
   }, []);
 
-  // Обновляем роли и список чатов при входе.
   useEffect(() => {
     void refreshChats();
   }, [currentUserUuid, refreshChats]);
 
-  const chatUuids = useMemo(
-    () => chats.map((c) => c.uuid).sort(),
-    [chats],
-  );
+  // ----------------------------------------------------
+  // New messages
+  // ----------------------------------------------------
 
-  useChatSocket({
-    userUuid: currentUserUuid,
-    chatUuids,
+  const handleNewMessage = useCallback<NewMessageHandler>(
+    (msg) => {
+      if (!msg?.uuid || !msg.chat_uuid) return;
 
-    onMessageAction: useCallback<NewMessageHandler>(
-      (msg) => {
-        const isMine = msg.user?.uuid === currentUserUuid;
-        const createdAt = new Date(msg.created_at);
+      const isMine = msg.user?.uuid === currentUserUuid;
+      const createdAt = new Date(msg.created_at);
 
-        // Сообщение новее любого запроса, начатого ранее.
-        messageRevisionRef.current += 1;
-
-        setChats((prev) => {
-          const index = prev.findIndex(
-            (chat) => chat.uuid === msg.chat_uuid,
-          );
-
-          // Чата нет в текущем списке.
-          if (index === -1) return prev;
-
-          const currentChat = prev[index];
-
-          const nextUser =
-            msg.kind === "system" || msg.kind === "status_change"
-              ? (msg.user ?? currentChat.last_message?.user ?? null)
-              : (msg.user ?? null);
-
-          const updatedChat: ChatListItem = {
-            ...currentChat,
-
-            // Обновляем время последнего сообщения.
-            last_message_at: createdAt,
-
-            // Обновляем превью.
-            last_message: {
-              content: msg.content,
-              kind: msg.kind as
-                | "text"
-                | "file"
-                | "system"
-                | "status_change",
-              created_at: createdAt,
-              user: nextUser,
-              attachments: msg.attachments ?? [],
-              forwarded_from_message_uuid:
-                msg.forwarded_from_message_uuid ?? null,
-              forwarded_from_chat_uuid:
-                msg.forwarded_from_chat_uuid ?? null,
-              forwarded_from_user_uuid:
-                msg.forwarded_from_user_uuid ?? null,
-            },
-
-            // Собственные сообщения не увеличивают счётчик.
-            unread_count: isMine
-              ? currentChat.unread_count
-              : currentChat.unread_count + 1,
-          };
-
-          const next = [...prev];
-          next[index] = updatedChat;
-
-          // Пересортировываем список:
-          // закреплённые выше, остальные по времени сообщения.
-          return sortChats(next);
-        });
-      },
-      [currentUserUuid],
-    ),
-
-    onChatRemovedAction: useCallback(
-      (payload: { event: "chat:removed"; chatUuid: string }) => {
-        setChats((prev) =>
-          prev.filter((c) => c.uuid !== payload.chatUuid),
+      if (Number.isNaN(createdAt.getTime())) {
+        console.warn(
+          "[ChatListSidebar] invalid message date:",
+          msg,
         );
+        return;
+      }
+
+      messageRevisionRef.current += 1;
+
+      const currentChat = chatsRef.current.find(
+        (chat) => chat.uuid === msg.chat_uuid,
+      );
+
+      // Чат отсутствует в локальном списке:
+      // возможно, пользователя только что добавили в него.
+      if (!currentChat) {
+        void refreshChats();
+        return;
+      }
+
+      setChats((prev) => {
+        const index = prev.findIndex(
+          (chat) => chat.uuid === msg.chat_uuid,
+        );
+
+        if (index === -1) return prev;
+
+        const chat = prev[index];
+
+        // Не позволяем старому событию вернуть более раннее
+        // последнее сообщение в списке.
+        const currentLastMessageAt = chat.last_message_at
+          ? new Date(chat.last_message_at).getTime()
+          : 0;
 
         if (
-          typeof window !== "undefined" &&
-          window.location.pathname.includes(payload.chatUuid)
+          currentLastMessageAt > 0 &&
+          createdAt.getTime() < currentLastMessageAt
         ) {
-          router.push(basePath);
+          return prev;
         }
-      },
-      [router, basePath],
-    ),
 
-    onChatUpdatedAction: useCallback(
-      (payload: {
-        event: "chat:updated";
-        chatUuid: string;
-        patch: Partial<{
-          is_muted: boolean;
-          is_pinned: boolean;
-        }>;
-      }) => {
-        setChats((prev) =>
-          sortChats(
-            prev.map((c) =>
-              c.uuid === payload.chatUuid
-                ? { ...c, ...payload.patch }
-                : c,
-            ),
+        const nextUser =
+          msg.kind === "system" ||
+          msg.kind === "status_change"
+            ? msg.user ?? chat.last_message?.user ?? null
+            : msg.user ?? null;
+
+        const updatedChat: ChatListItem = {
+          ...chat,
+          last_message_at: createdAt,
+          last_message: {
+            content: msg.content,
+            kind: msg.kind as
+              | "text"
+              | "file"
+              | "system"
+              | "status_change",
+            created_at: createdAt,
+            user: nextUser,
+            attachments: msg.attachments ?? [],
+            forwarded_from_message_uuid:
+              msg.forwarded_from_message_uuid ?? null,
+            forwarded_from_chat_uuid:
+              msg.forwarded_from_chat_uuid ?? null,
+            forwarded_from_user_uuid:
+              msg.forwarded_from_user_uuid ?? null,
+          },
+          unread_count: isMine
+            ? chat.unread_count
+            : chat.unread_count + 1,
+        };
+
+        const next = [...prev];
+        next[index] = updatedChat;
+
+        return sortChats(next);
+      });
+    },
+    [currentUserUuid, refreshChats, setChats],
+  );
+
+  // ----------------------------------------------------
+  // Read receipts
+  // ----------------------------------------------------
+
+  const handleRead = useCallback<MessageReadHandler>(
+    (payload) => {
+      if (payload.userUuid !== currentUserUuid) return;
+
+      // Тот же пользователь прочитал чат в другой вкладке
+      // или на другом устройстве.
+      setChats((prev) =>
+        prev.map((chat) =>
+          chat.uuid === payload.chatUuid
+            ? { ...chat, unread_count: 0 }
+            : chat,
+        ),
+      );
+    },
+    [currentUserUuid],
+  );
+
+  // ----------------------------------------------------
+  // Chat events
+  // ----------------------------------------------------
+
+  const handleChatRemoved = useCallback(
+    (payload: {
+      event: "chat:removed";
+      chatUuid: string;
+    }) => {
+      setChats((prev) =>
+        prev.filter(
+          (chat) => chat.uuid !== payload.chatUuid,
+        ),
+      );
+
+      if (
+        typeof window !== "undefined" &&
+        window.location.pathname.includes(payload.chatUuid)
+      ) {
+        router.push(basePath);
+      }
+    },
+    [router, basePath],
+  );
+
+  const handleChatUpdated = useCallback(
+    (payload: {
+      event: "chat:updated";
+      chatUuid: string;
+      patch: Partial<{
+        is_muted: boolean;
+        is_pinned: boolean;
+      }>;
+    }) => {
+      setChats((prev) =>
+        sortChats(
+          prev.map((chat) =>
+            chat.uuid === payload.chatUuid
+              ? { ...chat, ...payload.patch }
+              : chat,
           ),
-        );
-      },
-      [],
-    ),
+        ),
+      );
+    },
+    [],
+  );
 
-    onChatCreatedAction: useCallback(() => {
-      void refreshChats();
-    }, [refreshChats]),
+  const handleChatCreated = useCallback(() => {
+    void refreshChats();
+  }, [refreshChats]);
+
+  // Список чатов больше не вступает во все комнаты чатов.
+  // Все сообщения поступают в user:${currentUserUuid}.
+  useChatSocket({
+    userUuid: currentUserUuid,
+    chatUuids: [],
+    onMessageAction: handleNewMessage,
+    onReadAction: handleRead,
+    onChatRemovedAction: handleChatRemoved,
+    onChatUpdatedAction: handleChatUpdated,
+    onChatCreatedAction: handleChatCreated,
   });
+
+  // ----------------------------------------------------
+  // Create chat
+  // ----------------------------------------------------
 
   function handleCreated(chatUuid: string) {
     setShowNewDialog(false);
@@ -215,42 +300,53 @@ export function ChatListSidebar({
     router.push(`${basePath}/${chatUuid}`);
   }
 
-  async function openSaved() {
-    const res = await fetch("/api/chat/chats/saved", {
-      method: "POST",
-    });
+  // ----------------------------------------------------
+  // Saved messages
+  // ----------------------------------------------------
 
-    if (res.ok) {
-      const data = await res.json();
+  async function openSaved() {
+    const response = await fetch(
+      "/api/chat/chats/saved",
+      { method: "POST" },
+    );
+
+    if (response.ok) {
+      const data = await response.json();
+
       router.push(`${basePath}/${data.data.uuid}`);
       void refreshChats();
     }
   }
+
+  // ----------------------------------------------------
+  // Pin
+  // ----------------------------------------------------
 
   async function handlePin(chat: ChatListItem) {
     const next = !chat.is_pinned;
 
     setChats((prev) =>
       sortChats(
-        prev.map((c) =>
-          c.uuid === chat.uuid
-            ? { ...c, is_pinned: next }
-            : c,
+        prev.map((item) =>
+          item.uuid === chat.uuid
+            ? { ...item, is_pinned: next }
+            : item,
         ),
       ),
     );
 
-    const res = await fetch(`/api/chat/chats/${chat.uuid}/pin`, {
-      method: "POST",
-    });
+    const response = await fetch(
+      `/api/chat/chats/${chat.uuid}/pin`,
+      { method: "POST" },
+    );
 
-    if (!res.ok) {
+    if (!response.ok) {
       setChats((prev) =>
         sortChats(
-          prev.map((c) =>
-            c.uuid === chat.uuid
-              ? { ...c, is_pinned: !next }
-              : c,
+          prev.map((item) =>
+            item.uuid === chat.uuid
+              ? { ...item, is_pinned: !next }
+              : item,
           ),
         ),
       );
@@ -259,79 +355,103 @@ export function ChatListSidebar({
     }
   }
 
+  // ----------------------------------------------------
+  // Mute
+  // ----------------------------------------------------
+
   async function handleMute(chat: ChatListItem) {
     const next = !chat.is_muted;
 
     setChats((prev) =>
-      prev.map((c) =>
-        c.uuid === chat.uuid
-          ? { ...c, is_muted: next }
-          : c,
+      prev.map((item) =>
+        item.uuid === chat.uuid
+          ? { ...item, is_muted: next }
+          : item,
       ),
     );
 
-    const res = await fetch(`/api/chat/chats/${chat.uuid}/mute`, {
-      method: "POST",
-    });
+    const response = await fetch(
+      `/api/chat/chats/${chat.uuid}/mute`,
+      { method: "POST" },
+    );
 
-    if (!res.ok) {
+    if (!response.ok) {
       setChats((prev) =>
-        prev.map((c) =>
-          c.uuid === chat.uuid
-            ? { ...c, is_muted: !next }
-            : c,
+        prev.map((item) =>
+          item.uuid === chat.uuid
+            ? { ...item, is_muted: !next }
+            : item,
         ),
       );
+    } else {
+      void refreshChats();
     }
   }
+
+  // ----------------------------------------------------
+  // Mark unread
+  // ----------------------------------------------------
 
   async function handleMarkUnread(chat: ChatListItem) {
     setChats((prev) =>
-      prev.map((c) =>
-        c.uuid === chat.uuid
-          ? { ...c, unread_count: Math.max(c.unread_count, 1) }
-          : c,
+      prev.map((item) =>
+        item.uuid === chat.uuid
+          ? {
+              ...item,
+              unread_count: Math.max(item.unread_count, 1),
+            }
+          : item,
       ),
     );
 
-    const res = await fetch(`/api/chat/chats/${chat.uuid}/unread`, {
-      method: "POST",
-    });
+    const response = await fetch(
+      `/api/chat/chats/${chat.uuid}/unread`,
+      { method: "POST" },
+    );
 
-    if (!res.ok) {
+    if (!response.ok) {
       setChats((prev) =>
-        prev.map((c) =>
-          c.uuid === chat.uuid
-            ? { ...c, unread_count: chat.unread_count }
-            : c,
+        prev.map((item) =>
+          item.uuid === chat.uuid
+            ? { ...item, unread_count: chat.unread_count }
+            : item,
         ),
       );
     }
   }
+
+  // ----------------------------------------------------
+  // Mark read
+  // ----------------------------------------------------
 
   async function handleMarkRead(chat: ChatListItem) {
     setChats((prev) =>
-      prev.map((c) =>
-        c.uuid === chat.uuid
-          ? { ...c, unread_count: 0 }
-          : c,
+      prev.map((item) =>
+        item.uuid === chat.uuid
+          ? { ...item, unread_count: 0 }
+          : item,
       ),
     );
 
-    const res = await fetch(`/api/chat/chats/${chat.uuid}/read`, {
-      method: "POST",
-    });
+    const response = await fetch(
+      `/api/chat/chats/${chat.uuid}/read`,
+      { method: "POST" },
+    );
 
-    if (!res.ok) {
+    if (!response.ok) {
       setChats((prev) =>
-        prev.map((c) =>
-          c.uuid === chat.uuid
-            ? { ...c, unread_count: chat.unread_count }
-            : c,
+        prev.map((item) =>
+          item.uuid === chat.uuid
+            ? { ...item, unread_count: chat.unread_count }
+            : item,
         ),
       );
     }
   }
+
+  // ----------------------------------------------------
+  // Delete
+  // ----------------------------------------------------
 
   async function handleDelete(
     chat: ChatListItem,
@@ -344,14 +464,14 @@ export function ChatListSidebar({
 
     if (!confirm(label)) return;
 
-    const res = await fetch(
+    const response = await fetch(
       `/api/chat/chats/${chat.uuid}?scope=${scope}`,
       { method: "DELETE" },
     );
 
-    if (res.ok) {
+    if (response.ok) {
       setChats((prev) =>
-        prev.filter((c) => c.uuid !== chat.uuid),
+        prev.filter((item) => item.uuid !== chat.uuid),
       );
 
       if (
@@ -361,31 +481,37 @@ export function ChatListSidebar({
         router.push(basePath);
       }
     } else {
-      const d = await res.json().catch(() => ({}));
+      const data = await response.json().catch(() => ({}));
 
       alert(
-        typeof d.error === "string"
-          ? d.error
+        typeof data.error === "string"
+          ? data.error
           : "Не удалось удалить чат",
       );
     }
   }
 
+  // ----------------------------------------------------
+  // Leave
+  // ----------------------------------------------------
+
   async function handleLeave(chat: ChatListItem) {
     if (
-      !confirm(`Покинуть чат «${chat.name ?? "без названия"}»?`)
+      !confirm(
+        `Покинуть чат «${chat.name ?? "без названия"}»?`,
+      )
     ) {
       return;
     }
 
-    const res = await fetch(
+    const response = await fetch(
       `/api/chat/chats/${chat.uuid}/leave`,
       { method: "POST" },
     );
 
-    if (res.ok) {
+    if (response.ok) {
       setChats((prev) =>
-        prev.filter((c) => c.uuid !== chat.uuid),
+        prev.filter((item) => item.uuid !== chat.uuid),
       );
 
       if (
@@ -395,32 +521,42 @@ export function ChatListSidebar({
         router.push(basePath);
       }
     } else {
-      const d = await res.json().catch(() => ({}));
+      const data = await response.json().catch(() => ({}));
 
       alert(
-        typeof d.error === "string"
-          ? d.error
+        typeof data.error === "string"
+          ? data.error
           : "Не удалось покинуть чат",
       );
     }
   }
 
+  // ----------------------------------------------------
+  // Chat click
+  // ----------------------------------------------------
+
   function handleChatClick(chat: ChatListItem) {
     if (chat.unread_count > 0) {
       setChats((prev) =>
-        prev.map((c) =>
-          c.uuid === chat.uuid
-            ? { ...c, unread_count: 0 }
-            : c,
+        prev.map((item) =>
+          item.uuid === chat.uuid
+            ? { ...item, unread_count: 0 }
+            : item,
         ),
       );
     }
   }
 
-  // Контекстное меню всегда получает актуальный объект чата.
+  // Контекстное меню использует актуальный объект чата.
   const menuChat = menu
-    ? chats.find((c) => c.uuid === menu.chat.uuid) ?? menu.chat
+    ? chats.find(
+        (chat) => chat.uuid === menu.chat.uuid,
+      ) ?? menu.chat
     : null;
+
+  // ----------------------------------------------------
+  // Render
+  // ----------------------------------------------------
 
   return (
     <>
