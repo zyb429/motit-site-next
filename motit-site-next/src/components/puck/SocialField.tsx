@@ -52,12 +52,13 @@ type PuckPopoverSelectProps = {
 const fieldInputClass = cn(
   "h-10 w-full rounded-lg border",
   "border-(--puck-color-border)",
-  "bg-(--puck-color-white) px-3 text-sm",
-  "text-(--puck-color-foreground)",
+  "bg-(--puck-color-surface-subtle) px-3 text-sm",
+  "text-(--puck-color-text)",
   "outline-none transition",
   "placeholder:text-(--puck-color-text-muted)",
-  "focus-visible:border-(--puck-color-azure-8)",
-  "focus-visible:ring-2 focus-visible:ring-(--puck-color-azure-8)/15",
+  "focus-visible:border-(--puck-color-interactive)",
+  "focus-visible:ring-2 focus-visible:ring-(--puck-color-interactive)/20",
+  "disabled:cursor-not-allowed disabled:opacity-50",
 );
 
 const fieldLabelClass =
@@ -125,11 +126,11 @@ export function PuckPopoverSelect({
           className={cn(
             "flex h-10 w-full items-center justify-between gap-3",
             "rounded-lg border border-(--puck-color-border)",
-            "bg-(--puck-color-white) px-3",
-            "text-left text-sm text-(--puck-color-foreground)",
+            "bg-(--puck-color-surface-subtle) px-3",
+            "text-left text-sm text-(--puck-color-text)",
             "outline-none transition-colors",
-            "hover:bg-(--puck-color-grey-8)",
-            "focus-visible:ring-2 focus-visible:ring-(--puck-color-azure-8)/20",
+            "hover:bg-(--puck-color-interactive-soft)",
+            "focus-visible:ring-2 focus-visible:ring-(--puck-color-focus-ring)",
             "disabled:cursor-not-allowed disabled:opacity-50",
           )}
         >
@@ -164,7 +165,8 @@ export function PuckPopoverSelect({
           "z-[9999] w-[var(--radix-popover-trigger-width)]",
           "min-w-[180px] overflow-hidden rounded-xl",
           "border border-(--puck-color-border)",
-          "bg-(--puck-color-white) p-1.5 shadow-xl",
+          "bg-(--puck-color-surface) p-1.5 shadow-xl",
+          "text-(--puck-color-text)",
         )}
       >
         <div
@@ -194,9 +196,10 @@ export function PuckPopoverSelect({
                     "flex w-full items-center gap-2.5",
                     "rounded-lg px-3 py-2.5",
                     "text-left text-sm transition-colors",
-                    "text-(--puck-color-foreground)",
-                    "hover:bg-(--puck-color-grey-8)",
-                    selected && "bg-(--puck-color-grey-8) font-medium",
+                    "text-(--puck-color-text)",
+                    "hover:bg-(--puck-color-interactive-soft)",
+                    selected &&
+                      "bg-(--puck-color-interactive-subtle) font-medium",
                   )}
                 >
                   <PlatformIcon src={option.icon} />
@@ -208,7 +211,7 @@ export function PuckPopoverSelect({
                   {selected && (
                     <Check
                       size={15}
-                      className="shrink-0 text-(--puck-color-azure-8)"
+                      className="shrink-0 text-(--puck-color-interactive)"
                     />
                   )}
                 </button>
@@ -292,13 +295,20 @@ function SocialFieldContent({
   return (
     <div className="space-y-3">
       {value.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-(--puck-color-border) px-4 py-7 text-center">
+        <div
+          className={cn(
+            "rounded-xl border border-dashed",
+            "border-(--puck-color-border)",
+            "bg-(--puck-color-surface-muted)",
+            "px-4 py-7 text-center",
+          )}
+        >
           <Globe
             size={22}
             className="mx-auto mb-2 text-(--puck-color-text-muted)"
           />
 
-          <p className="text-xs font-medium text-(--puck-color-foreground)">
+          <p className="text-xs font-medium text-(--puck-color-text)">
             Социальные сети не добавлены
           </p>
 
@@ -316,7 +326,7 @@ function SocialFieldContent({
 
           const previewIcon = isCustom
             ? item.customIcon
-            : selectedPlatform?.icon;
+            : selectedPlatform?.icon ?? item.icon;
 
           return (
             <article
@@ -324,11 +334,17 @@ function SocialFieldContent({
               className={cn(
                 "overflow-visible rounded-xl border",
                 "border-(--puck-color-border)",
-                "bg-(--puck-color-white)",
+                "bg-(--puck-color-surface)",
               )}
             >
               <div className="flex items-center gap-2.5 p-3">
-                <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-(--puck-color-grey-8)">
+                <div
+                  className={cn(
+                    "flex size-9 shrink-0 items-center justify-center",
+                    "overflow-hidden rounded-lg",
+                    "bg-(--puck-color-surface-subtle)",
+                  )}
+                >
                   {isCustom ? (
                     previewIcon ? (
                       <PlatformIcon src={previewIcon} />
@@ -344,7 +360,7 @@ function SocialFieldContent({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-(--puck-color-foreground)">
+                  <p className="truncate text-xs font-semibold text-(--puck-color-text)">
                     {getPlatformLabel(item)}
                   </p>
 
@@ -473,9 +489,9 @@ function SocialFieldContent({
           "px-3 py-3 text-xs font-medium",
           "text-(--puck-color-text-secondary)",
           "transition-colors",
-          "hover:border-(--puck-color-interactive-active)",
-          "hover:bg-(--puck-color-grey-8)",
-          "hover:text-(--puck-color-interactive-active)",
+          "hover:border-(--puck-color-interactive)",
+          "hover:bg-(--puck-color-interactive-soft)",
+          "hover:text-(--puck-color-interactive)",
         )}
       >
         <Plus size={15} />

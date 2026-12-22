@@ -13,8 +13,7 @@ export const DEFAULT_SOCIAL_OPTIONS: SocialOption[] = [
   { label: "Twitter / X", value: "twitter" },
   { label: "Instagram", value: "instagram" },
   { label: "Facebook", value: "facebook" },
-  { label: "Twitch", value: "twitch" },
-  { label: "RSS", value: "rss" },
+  { label: "Helpdesk", value: "helpdesk" },
   { label: "Поддержка", value: "support" },
 ];
 
