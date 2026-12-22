@@ -1,4 +1,3 @@
-
 // src/app/api/chat/messages/[uuid]/forward/route.ts
 
 export const dynamic = "force-dynamic";
@@ -14,6 +13,18 @@ import { redis } from "@/lib/redis";
 const schema = z.object({
   targetChatUuids: z.array(z.uuid()).min(1).max(20),
 });
+
+/**
+ * Преобразует BigInt в строки для безопасной JSON-сериализации.
+ * Остальные значения сохраняют исходные типы.
+ */
+function serializeBigInt<T>(value: T): T {
+  return JSON.parse(
+    JSON.stringify(value, (_key, item) =>
+      typeof item === "bigint" ? item.toString() : item,
+    ),
+  ) as T;
+}
 
 export async function POST(
   req: Request,
@@ -60,15 +71,16 @@ export async function POST(
       userUuid: user.uuid,
     });
 
-    // Если ни в один чат сообщение не удалось переслать.
     if (result.messageUuids.length === 0) {
       return NextResponse.json(
-        { error: "Не удалось переслать сообщение: нет доступа к целевым чатам" },
+        {
+          error:
+            "Не удалось переслать сообщение: нет доступа к целевым чатам",
+        },
         { status: 403 },
       );
     }
 
-    // Получаем именно созданные сообщения, а не последние сообщения автора.
     const createdMessages = await prisma.chat_messages.findMany({
       where: {
         uuid: {
@@ -104,15 +116,15 @@ export async function POST(
       },
     });
 
-    // Отправляем событие в соответствующий чат.
-    // Ошибка Redis не должна превращать уже успешную пересылку в HTTP 400.
     const publishResults = await Promise.allSettled(
-      createdMessages.map((message) =>
-        redis.publish(
+      createdMessages.map((message) => {
+        const serializedMessage = serializeBigInt(message);
+
+        return redis.publish(
           `chat:${message.chat_uuid}:messages`,
-          JSON.stringify(message),
-        ),
-      ),
+          JSON.stringify(serializedMessage),
+        );
+      }),
     );
 
     const failedPublishes = publishResults.filter(
@@ -127,12 +139,13 @@ export async function POST(
     }
 
     return NextResponse.json({
-      data: result,
+      data: serializeBigInt(result),
     });
   } catch (err) {
     console.error("[chat:forward] Ошибка пересылки:", err);
 
-    const msg = err instanceof Error ? err.message : "Ошибка пересылки";
+    const msg =
+      err instanceof Error ? err.message : "Ошибка пересылки";
 
     return NextResponse.json(
       { error: msg },
