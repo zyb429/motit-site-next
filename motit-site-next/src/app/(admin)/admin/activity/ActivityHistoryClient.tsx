@@ -23,6 +23,7 @@ import {
   ChevronDown,
   CalendarDays,
   Check,
+  ArrowRight,
 } from "lucide-react";
 import { UnifiedPagination } from "@/components/ui/UnifiedPagination";
 import {
@@ -43,6 +44,13 @@ type ActivityItem = {
     full_name?: string | null;
     username?: string | null;
   } | null;
+};
+
+type ActivityChange = {
+  field: string;
+  label?: string;
+  oldValue?: unknown;
+  newValue?: unknown;
 };
 
 type ActivityHistoryClientProps = {
@@ -112,7 +120,6 @@ function CustomDropdown({
     setMounted(true);
 
     const media = window.matchMedia("(max-width: 1023px)");
-
     const updateDevice = () => setIsMobile(media.matches);
 
     updateDevice();
@@ -131,7 +138,6 @@ function CustomDropdown({
     if (!triggerRef.current || isMobile) return;
 
     const rect = triggerRef.current.getBoundingClientRect();
-
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
 
@@ -176,9 +182,7 @@ function CustomDropdown({
   useEffect(() => {
     if (!open) return;
 
-    if (!isMobile) {
-      updatePosition();
-    }
+    if (!isMobile) updatePosition();
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
@@ -253,11 +257,8 @@ function CustomDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => {
-          if (open) {
-            close();
-          } else {
-            setOpen(true);
-          }
+          if (open) close();
+          else setOpen(true);
         }}
         className="
           group flex h-11 w-full min-w-0 items-center justify-between gap-3
@@ -293,8 +294,7 @@ function CustomDropdown({
                 aria-label="Закрыть список"
                 onClick={close}
                 className="
-                  absolute inset-0
-                  bg-black/50
+                  absolute inset-0 bg-black/50
                   animate-in fade-in duration-200
                 "
               />
@@ -308,8 +308,7 @@ function CustomDropdown({
                   relative z-10 flex max-h-[85dvh] w-full flex-col
                   overflow-hidden rounded-t-3xl
                   border border-(--border)
-                  bg-(--bg-card)
-                  shadow-2xl
+                  bg-(--bg-card) shadow-2xl
                   animate-in slide-in-from-bottom duration-200
                   pb-[env(safe-area-inset-bottom)]
                 "
@@ -331,8 +330,7 @@ function CustomDropdown({
                     className="
                       flex h-9 w-9 items-center justify-center
                       rounded-xl text-(--text-muted)
-                      transition-colors
-                      hover:bg-(--bg-secondary)
+                      transition-colors hover:bg-(--bg-secondary)
                       hover:text-(--text-primary)
                     "
                   >
@@ -343,7 +341,6 @@ function CustomDropdown({
                 <div className="shrink-0 p-3">
                   <div className="relative">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--text-muted)" />
-
                     <input
                       ref={searchRef}
                       type="search"
@@ -351,12 +348,9 @@ function CustomDropdown({
                       onChange={(event) => setSearch(event.target.value)}
                       placeholder="Поиск..."
                       className="
-                        h-11 w-full rounded-xl
-                        border border-(--border)
-                        bg-(--bg-secondary)
-                        pl-10 pr-3 text-sm
-                        text-(--text-primary)
-                        outline-none transition-colors
+                        h-11 w-full rounded-xl border border-(--border)
+                        bg-(--bg-secondary) pl-10 pr-3 text-sm
+                        text-(--text-primary) outline-none transition-colors
                         placeholder:text-(--text-muted)
                         focus:border-(--accent)
                         focus:ring-2 focus:ring-(--accent)/15
@@ -400,7 +394,6 @@ function CustomDropdown({
                             <span className="block text-sm font-medium">
                               {option.label}
                             </span>
-
                             {option.description && (
                               <span className="mt-0.5 block text-xs text-(--text-muted)">
                                 {option.description}
@@ -422,8 +415,7 @@ function CustomDropdown({
                     type="button"
                     onClick={close}
                     className="
-                      h-11 w-full rounded-xl
-                      bg-(--accent) px-4
+                      h-11 w-full rounded-xl bg-(--accent) px-4
                       text-sm font-semibold text-white
                       transition-opacity hover:opacity-90
                     "
@@ -456,9 +448,8 @@ function CustomDropdown({
                     }
               }
               className="
-                z-[9999] overflow-hidden
-                rounded-xl border border-(--border)
-                bg-(--bg-card)
+                z-[9999] overflow-hidden rounded-xl
+                border border-(--border) bg-(--bg-card)
                 shadow-xl shadow-black/15
                 animate-in fade-in zoom-in-95 duration-150
               "
@@ -466,7 +457,6 @@ function CustomDropdown({
               <div className="border-b border-(--border) p-2">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-(--text-muted)" />
-
                   <input
                     ref={searchRef}
                     type="search"
@@ -474,10 +464,8 @@ function CustomDropdown({
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Поиск..."
                     className="
-                      h-9 w-full rounded-lg
-                      bg-(--bg-secondary)
-                      pl-8 pr-2 text-xs
-                      text-(--text-primary)
+                      h-9 w-full rounded-lg bg-(--bg-secondary)
+                      pl-8 pr-2 text-xs text-(--text-primary)
                       outline-none transition-colors
                       placeholder:text-(--text-muted)
                       focus:ring-1 focus:ring-(--accent)/40
@@ -504,8 +492,7 @@ function CustomDropdown({
                         onClick={() => selectOption(option.value)}
                         className={`
                           flex w-full items-center justify-between gap-3
-                          rounded-lg px-3 py-2.5 text-left
-                          transition-colors
+                          rounded-lg px-3 py-2.5 text-left transition-colors
                           ${
                             selected
                               ? "bg-(--accent-dim) text-(--accent)"
@@ -517,7 +504,6 @@ function CustomDropdown({
                           <span className="block truncate text-sm font-medium">
                             {option.label}
                           </span>
-
                           {option.description && (
                             <span className="mt-0.5 block truncate text-xs text-(--text-muted)">
                               {option.description}
@@ -575,6 +561,8 @@ const TARGET_LABELS: Record<string, string> = {
   post: "Пост",
   announcement: "Оповещение",
   user: "Учётная запись",
+  settings: "Настройки",
+  site: "Сайт",
 };
 
 const TARGET_ACCUSATIVE: Record<string, string> = {
@@ -582,6 +570,8 @@ const TARGET_ACCUSATIVE: Record<string, string> = {
   post: "пост",
   announcement: "оповещение",
   user: "учётную запись",
+  settings: "настройки",
+  site: "сайт",
 };
 
 const TARGET_ROUTES: Record<string, (id: string | number) => string> = {
@@ -622,45 +612,150 @@ const DEFAULT_ACTION_STYLE = {
   icon: "bg-(--bg-secondary) text-(--text-secondary)",
 };
 
+const FIELD_LABELS: Record<string, string> = {
+  username: "Логин",
+  full_name: "ФИО",
+  email: "Электронная почта",
+  phone: "Телефон",
+  password: "Пароль",
+  blocked: "Блокировка",
+  role: "Роль",
+  title: "Название",
+  description: "Описание",
+  status: "Статус",
+  priority: "Приоритет",
+  category: "Категория",
+  assigned_to: "Ответственный",
+  content: "Содержание",
+  isInternal: "Внутренний комментарий",
+
+  // Настройки сайта
+  siteName: "Название сайта",
+  language: "Язык",
+  siteLocale: "Язык публичного сайта",
+  adminLocale: "Язык админки",
+  timezone: "Часовой пояс",
+  contactEmail: "Контактный email",
+  contactEmails: "Контактные email-адреса",
+  contactPhone: "Контактный телефон",
+  contactPhones: "Контактные телефоны",
+  address: "Адрес",
+  addresses: "Адреса",
+  workHours: "Часы работы",
+  socialLinks: "Социальные ссылки",
+  seoTitle: "SEO Title",
+  seoDescription: "SEO Description",
+  seoKeywords: "SEO Keywords",
+  ogImageUrl: "OG Image URL",
+  ogImageSvg: "OG Image SVG",
+  robots: "Robots",
+  analyticsGaId: "Google Analytics ID",
+  analyticsYmId: "Yandex Metrika ID",
+  notificationEmails: "Email для уведомлений",
+  logoLightUrl: "Логотип (светлая тема)",
+  logoDarkUrl: "Логотип (тёмная тема)",
+  faviconUrl: "Favicon URL",
+  faviconSvg: "Favicon SVG",
+  social_options: "Список соцсетей",
+};
+
 /* ---------- Утилиты ---------- */
 
-function truncate(value: string, max = 120): string {
-  return value.length > max ? `${value.slice(0, max)}…` : value;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  );
 }
 
-function formatMeta(meta: unknown): { short: string; full: string } | null {
-  if (!meta || typeof meta !== "object") return null;
+function formatActivityValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") {
+    return "Не указано";
+  }
 
-  const entries = Object.entries(meta as Record<string, unknown>).filter(
-    ([, value]) => value !== null && value !== undefined && value !== "",
-  );
+  if (typeof value === "boolean") {
+    return value ? "Да" : "Нет";
+  }
 
-  if (entries.length === 0) return null;
-
-  const full = entries
-    .map(([key, value]) => {
-      let formattedValue: string;
-
-      if (Array.isArray(value)) {
-        formattedValue = value.map(String).join(", ");
-      } else if (typeof value === "object") {
-        try {
-          formattedValue = JSON.stringify(value);
-        } catch {
-          formattedValue = String(value);
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => {
+        if (isRecord(item)) {
+          const entries = Object.entries(item).filter(
+            ([, v]) => v !== null && v !== undefined && v !== "",
+          );
+          return entries
+            .map(
+              ([k, v]) =>
+                `${FIELD_LABELS[k] ?? k}: ${formatActivityValue(v)}`,
+            )
+            .join(" · ");
         }
-      } else {
-        formattedValue = String(value);
-      }
+        return formatActivityValue(item);
+      })
+      .join("; ");
+  }
 
-      return `${key}: ${formattedValue}`;
+  if (typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([key, nestedValue]) => {
+        return `${FIELD_LABELS[key] ?? key}: ${formatActivityValue(nestedValue)}`;
+      })
+      .join(" · ");
+  }
+
+  return String(value);
+}
+
+function getActivityChanges(meta: unknown): ActivityChange[] {
+  if (!isRecord(meta) || !Array.isArray(meta.changes)) {
+    return [];
+  }
+
+  return meta.changes.filter(
+    (change): change is ActivityChange =>
+      isRecord(change) &&
+      typeof change.field === "string" &&
+      ("oldValue" in change || "newValue" in change),
+  );
+}
+
+function getActivitySnapshot(
+  meta: unknown,
+): Array<{ label: string; value: string }> {
+  if (!isRecord(meta)) return [];
+
+  const ignoredFields = new Set([
+    "changes",
+    "changedFields",
+    "username",
+    "full_name",
+  ]);
+
+  return Object.entries(meta)
+    .filter(([key, value]) => {
+      return (
+        !ignoredFields.has(key) &&
+        value !== null &&
+        value !== undefined &&
+        value !== ""
+      );
     })
-    .join(" · ");
+    .map(([key, value]) => ({
+      label: FIELD_LABELS[key] ?? key,
+      value: formatActivityValue(value),
+    }));
+}
 
-  return {
-    short: truncate(full),
-    full,
-  };
+function getLegacyChangedFields(meta: unknown): string[] {
+  if (!isRecord(meta) || !Array.isArray(meta.changedFields)) {
+    return [];
+  }
+
+  return meta.changedFields.filter(
+    (field): field is string => typeof field === "string",
+  );
 }
 
 function buildQuery(params: {
@@ -671,18 +766,18 @@ function buildQuery(params: {
   dateTo: string;
   search?: string;
 }): string {
-  const search = new URLSearchParams({
+  const query = new URLSearchParams({
     page: String(params.page),
     pageSize: String(Math.min(PAGE_SIZE, MAX_PAGE_SIZE)),
   });
 
-  if (params.targetType) search.set("targetType", params.targetType);
-  if (params.action) search.set("action", params.action);
-  if (params.dateFrom) search.set("dateFrom", params.dateFrom);
-  if (params.dateTo) search.set("dateTo", params.dateTo);
-  if (params.search) search.set("search", params.search);
+  if (params.targetType) query.set("targetType", params.targetType);
+  if (params.action) query.set("action", params.action);
+  if (params.dateFrom) query.set("dateFrom", params.dateFrom);
+  if (params.dateTo) query.set("dateTo", params.dateTo);
+  if (params.search) query.set("search", params.search);
 
-  return search.toString();
+  return query.toString();
 }
 
 /* ---------- Компонент ---------- */
@@ -693,23 +788,29 @@ export function ActivityHistoryClient({
   initialPage = 1,
 }: ActivityHistoryClientProps = {}) {
   const router = useRouter();
+
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [page, setPage] = useState(Math.max(1, initialPage));
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
+
   const [targetType, setTargetType] = useState(initialTargetType);
   const [action, setAction] = useState(initialAction);
+
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+
   const [activeFilter, setActiveFilter] = useState<"period" | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       const next = search.trim().slice(0, MAX_SEARCH_LENGTH);
+
       setDebouncedSearch((previous) => {
         if (previous === next) return previous;
         setPage(1);
@@ -731,6 +832,7 @@ export function ActivityHistoryClient({
     };
 
     window.addEventListener("keydown", handleKeyDown);
+
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
@@ -747,9 +849,11 @@ export function ActivityHistoryClient({
       search: debouncedSearch,
     });
 
-    const url = `${window.location.pathname}?${query}`;
-
-    window.history.replaceState(null, "", url);
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}?${query}`,
+    );
   }, [page, targetType, action, dateFrom, dateTo, debouncedSearch]);
 
   useEffect(() => {
@@ -759,7 +863,14 @@ export function ActivityHistoryClient({
       setIsLoading(true);
       setError(null);
 
-      const query = buildQuery({ page, targetType, action, dateFrom, dateTo, search: debouncedSearch });
+      const query = buildQuery({
+        page,
+        targetType,
+        action,
+        dateFrom,
+        dateTo,
+        search: debouncedSearch,
+      });
 
       try {
         const response = await fetch(`/api/activity?${query}`, {
@@ -780,16 +891,16 @@ export function ActivityHistoryClient({
           throw new Error(`HTTP ${response.status} ${response.statusText}`);
         }
 
-        const text = await response.text();
+        const responseText = await response.text();
 
-        if (!text) {
+        if (!responseText) {
           setItems([]);
           setTotalPages(1);
           setTotal(0);
           return;
         }
 
-        const result = JSON.parse(text);
+        const result = JSON.parse(responseText);
 
         setItems(result.data ?? []);
         setTotalPages(result.meta?.totalPages ?? 1);
@@ -810,25 +921,45 @@ export function ActivityHistoryClient({
           setPage(serverPage);
         }
       } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
 
         console.error("Failed to load activity:", err);
+
         setError("Не удалось загрузить историю активности");
         setItems([]);
         setTotalPages(1);
         setTotal(0);
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     };
 
     load();
 
     return () => controller.abort();
-  }, [page, targetType, action, dateFrom, dateTo, debouncedSearch, router]);
+  }, [
+    page,
+    targetType,
+    action,
+    dateFrom,
+    dateTo,
+    debouncedSearch,
+    router,
+  ]);
 
   const hasFilters = useMemo(
-    () => Boolean(debouncedSearch || targetType || action || dateFrom || dateTo),
+    () =>
+      Boolean(
+        debouncedSearch ||
+          targetType ||
+          action ||
+          dateFrom ||
+          dateTo,
+      ),
     [debouncedSearch, targetType, action, dateFrom, dateTo],
   );
 
@@ -870,48 +1001,54 @@ export function ActivityHistoryClient({
 
   const handlePageChange = (nextPage: number) => {
     setPage(nextPage);
-    const el = document.getElementById("activity-list");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    const element = document.getElementById("activity-list");
+
+    if (element) {
+      element.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
     } else {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
     }
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-(--bg-primary)">
-      <header className="shrink-0 bg-(--bg-card) border-b border-(--border)">
-        <div className="min-h-14 sm:h-20 flex items-center px-3 sm:px-6 max-w-6xl mx-auto w-full py-2 sm:py-0">
-          <div className="flex items-center justify-between gap-2 sm:gap-3 w-full min-w-0">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-              <Link
-                href="/admin"
-                className="text-(--text-muted) hover:text-(--text-primary) transition-colors shrink-0 p-1"
-                aria-label="Назад"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </Link>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-(--bg-primary)">
+      <header className="shrink-0 border-b border-(--border) bg-(--bg-card)">
+        <div className="mx-auto flex min-h-14 w-full max-w-6xl items-center px-3 py-2 sm:h-20 sm:px-6 sm:py-0">
+          <div className="flex w-full min-w-0 items-center gap-2 sm:gap-3">
+            <Link
+              href="/admin"
+              className="shrink-0 p-1 text-(--text-muted) transition-colors hover:text-(--text-primary)"
+              aria-label="Назад"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
 
-              <div className="w-9 h-9 sm:w-12 sm:h-12 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
-                <Activity className="w-4 h-4 sm:w-6 sm:h-6 text-(--accent)" />
-              </div>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-(--accent-dim) sm:h-12 sm:w-12">
+              <Activity className="h-4 w-4 text-(--accent) sm:h-6 sm:w-6" />
+            </div>
 
-              <div className="min-w-0">
-                <h1 className="text-sm sm:text-xl font-bold text-(--text-primary) truncate">
-                  История активности
-                </h1>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-bold text-(--text-primary) sm:text-xl">
+                История активности
+              </h1>
 
-                <p className="text-[10px] sm:text-sm text-(--text-secondary) truncate">
-                  Все действия пользователей и системы
-                </p>
-              </div>
+              <p className="truncate text-[10px] text-(--text-secondary) sm:text-sm">
+                Все действия пользователей и системы
+              </p>
             </div>
           </div>
         </div>
       </header>
 
       <main
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain touch-pan-y px-3 py-4 sm:px-6 sm:py-6 lg:py-8"
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-3 py-4 touch-pan-y sm:px-6 sm:py-6 lg:py-8"
         style={{ WebkitOverflowScrolling: "touch" }}
       >
         <div className="mx-auto w-full max-w-6xl">
@@ -921,11 +1058,17 @@ export function ActivityHistoryClient({
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-(--accent-dim)">
                   <Search className="h-4 w-4 text-(--accent)" />
                 </div>
+
                 <div className="min-w-0">
-                  <h2 className="text-sm font-semibold text-(--text-primary)">Фильтрация событий</h2>
-                  <p className="text-[11px] text-(--text-muted)">Настройте параметры поиска</p>
+                  <h2 className="text-sm font-semibold text-(--text-primary)">
+                    Фильтрация событий
+                  </h2>
+                  <p className="text-[11px] text-(--text-muted)">
+                    Настройте параметры поиска
+                  </p>
                 </div>
               </div>
+
               {hasFilters && (
                 <button
                   type="button"
@@ -939,6 +1082,7 @@ export function ActivityHistoryClient({
 
             <div className="relative mb-4 min-w-0">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-(--text-muted)" />
+
               <input
                 type="search"
                 value={search}
@@ -946,8 +1090,15 @@ export function ActivityHistoryClient({
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Поиск по действиям, пользователям, объектам..."
                 aria-label="Поиск по истории активности"
-                className={`h-11 w-full min-w-0 rounded-xl border border-(--border) bg-(--bg-secondary) pl-10 text-sm text-(--text-primary) outline-none transition-colors placeholder:text-(--text-muted) focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/15 ${search ? "pr-10" : "pr-4"}`}
+                className={`
+                  h-11 w-full min-w-0 rounded-xl border border-(--border)
+                  bg-(--bg-secondary) pl-10 text-sm text-(--text-primary)
+                  outline-none transition-colors placeholder:text-(--text-muted)
+                  focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/15
+                  ${search ? "pr-10" : "pr-4"}
+                `}
               />
+
               {search && (
                 <button
                   type="button"
@@ -962,7 +1113,10 @@ export function ActivityHistoryClient({
 
             <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-xs font-medium text-(--text-secondary)">Объект</span>
+                <span className="text-xs font-medium text-(--text-secondary)">
+                  Объект
+                </span>
+
                 <CustomDropdown
                   value={targetType}
                   options={[
@@ -971,20 +1125,37 @@ export function ActivityHistoryClient({
                     { value: "post", label: "Посты" },
                     { value: "announcement", label: "Оповещения" },
                     { value: "user", label: "Учётные записи" },
+                    { value: "settings", label: "Настройки" },
+                    { value: "site", label: "Сайт" },
                   ]}
-                  onChange={(value) => { setTargetType(value); setPage(1); }}
+                  onChange={(value) => {
+                    setTargetType(value);
+                    setPage(1);
+                  }}
                   ariaLabel="Фильтр по объекту"
                 />
               </label>
+
               <label className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-xs font-medium text-(--text-secondary)">Действие</span>
+                <span className="text-xs font-medium text-(--text-secondary)">
+                  Действие
+                </span>
+
                 <CustomDropdown
                   value={action}
                   options={[
                     { value: "", label: "Все действия" },
-                    ...Object.entries(ACTION_LABELS).map(([value, label]) => ({ value, label })),
+                    ...Object.entries(ACTION_LABELS).map(
+                      ([value, label]) => ({
+                        value,
+                        label,
+                      }),
+                    ),
                   ]}
-                  onChange={(value) => { setAction(value); setPage(1); }}
+                  onChange={(value) => {
+                    setAction(value);
+                    setPage(1);
+                  }}
                   ariaLabel="Фильтр по действию"
                 />
               </label>
@@ -993,34 +1164,95 @@ export function ActivityHistoryClient({
             <button
               type="button"
               onClick={() => setActiveFilter("period")}
-              className={`mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors lg:hidden ${dateFrom || dateTo ? "border-(--accent)/50 bg-(--accent-dim)" : "border-(--border) bg-(--bg-secondary) hover:border-(--accent)/40"}`}
+              className={`
+                mt-3 flex min-h-11 w-full items-center justify-between gap-3
+                rounded-xl border px-3 py-2.5 text-left transition-colors lg:hidden
+                ${
+                  dateFrom || dateTo
+                    ? "border-(--accent)/50 bg-(--accent-dim)"
+                    : "border-(--border) bg-(--bg-secondary) hover:border-(--accent)/40"
+                }
+              `}
             >
               <span className="flex min-w-0 items-center gap-2">
-                <CalendarDays className={`h-4 w-4 shrink-0 ${dateFrom || dateTo ? "text-(--accent)" : "text-(--text-muted)"}`} />
+                <CalendarDays
+                  className={`h-4 w-4 shrink-0 ${
+                    dateFrom || dateTo
+                      ? "text-(--accent)"
+                      : "text-(--text-muted)"
+                  }`}
+                />
+
                 <span className="min-w-0">
-                  <span className="block text-[10px] font-medium text-(--text-muted)">Период событий</span>
-                  <span className={`block truncate text-xs font-semibold ${dateFrom || dateTo ? "text-(--accent)" : "text-(--text-primary)"}`}>
-                    {dateFrom || dateTo ? `${dateFrom || "Начало"} — ${dateTo || "Сейчас"}` : "За всё время"}
+                  <span className="block text-[10px] font-medium text-(--text-muted)">
+                    Период событий
+                  </span>
+
+                  <span
+                    className={`block truncate text-xs font-semibold ${
+                      dateFrom || dateTo
+                        ? "text-(--accent)"
+                        : "text-(--text-primary)"
+                    }`}
+                  >
+                    {dateFrom || dateTo
+                      ? `${dateFrom || "Начало"} — ${dateTo || "Сейчас"}`
+                      : "За всё время"}
                   </span>
                 </span>
               </span>
+
               <ChevronDown className="h-4 w-4 shrink-0 text-(--text-muted)" />
             </button>
 
             <div className="mt-4 hidden border-t border-(--border) pt-4 lg:block">
-              <div className="mb-3 text-xs font-medium text-(--text-secondary)">Период событий</div>
+              <div className="mb-3 text-xs font-medium text-(--text-secondary)">
+                Период событий
+              </div>
+
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-3">
                 <label className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-xs text-(--text-muted)">С даты и времени</span>
-                  <input type="datetime-local" value={dateFrom} max={dateTo || undefined} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} className={DATE_INPUT_CLASS} />
+                  <span className="text-xs text-(--text-muted)">
+                    С даты и времени
+                  </span>
+
+                  <input
+                    type="datetime-local"
+                    value={dateFrom}
+                    max={dateTo || undefined}
+                    onChange={(event) => {
+                      setDateFrom(event.target.value);
+                      setPage(1);
+                    }}
+                    className={DATE_INPUT_CLASS}
+                  />
                 </label>
+
                 <label className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-xs text-(--text-muted)">По дату и время</span>
-                  <input type="datetime-local" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} className={DATE_INPUT_CLASS} />
+                  <span className="text-xs text-(--text-muted)">
+                    По дату и время
+                  </span>
+
+                  <input
+                    type="datetime-local"
+                    value={dateTo}
+                    min={dateFrom || undefined}
+                    onChange={(event) => {
+                      setDateTo(event.target.value);
+                      setPage(1);
+                    }}
+                    className={DATE_INPUT_CLASS}
+                  />
                 </label>
+
                 {hasFilters && (
-                  <button type="button" onClick={resetFilters} className="flex h-11 items-center justify-center gap-2 rounded-xl border border-(--border) bg-(--bg-secondary) px-4 text-sm font-medium text-(--text-secondary) transition-colors hover:text-(--text-primary) active:scale-[0.98]">
-                    <X className="h-4 w-4" />Сбросить
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="flex h-11 items-center justify-center gap-2 rounded-xl border border-(--border) bg-(--bg-secondary) px-4 text-sm font-medium text-(--text-secondary) transition-colors hover:text-(--text-primary) active:scale-[0.98]"
+                  >
+                    <X className="h-4 w-4" />
+                    Сбросить
                   </button>
                 )}
               </div>
@@ -1033,17 +1265,19 @@ export function ActivityHistoryClient({
               onClick={() => setActiveFilter(null)}
             >
               <div
-                className="flex max-h-[90dvh] w-full min-h-0 flex-col overflow-hidden rounded-t-2xl border border-b-0 border-(--border) bg-(--bg-card) pb-[env(safe-area-inset-bottom)] shadow-2xl"
+                className="flex max-h-[90dvh] min-h-0 w-full flex-col overflow-hidden rounded-t-2xl border border-b-0 border-(--border) bg-(--bg-card) pb-[env(safe-area-inset-bottom)] shadow-2xl"
                 onClick={(event) => event.stopPropagation()}
               >
                 <div className="flex shrink-0 justify-center pb-2 pt-2.5">
                   <div className="h-1 w-10 rounded-full bg-(--border)" />
                 </div>
+
                 <div className="flex shrink-0 items-center justify-between border-b border-(--border) px-4 pb-3">
                   <h2 className="flex min-w-0 items-center gap-2 text-base font-semibold text-(--text-primary)">
                     <CalendarDays className="h-4 w-4 shrink-0 text-(--accent)" />
                     Период событий
                   </h2>
+
                   <button
                     type="button"
                     onClick={() => setActiveFilter(null)}
@@ -1053,23 +1287,54 @@ export function ActivityHistoryClient({
                     <X className="h-5 w-5" />
                   </button>
                 </div>
+
                 <div
                   className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
                   style={{ WebkitOverflowScrolling: "touch" }}
                 >
                   <div className="flex flex-col gap-4">
                     <label className="flex flex-col gap-2">
-                      <span className="text-sm font-medium text-(--text-secondary)">С даты и времени</span>
-                      <input type="datetime-local" value={dateFrom} max={dateTo || undefined} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} className={DATE_INPUT_CLASS} />
+                      <span className="text-sm font-medium text-(--text-secondary)">
+                        С даты и времени
+                      </span>
+
+                      <input
+                        type="datetime-local"
+                        value={dateFrom}
+                        max={dateTo || undefined}
+                        onChange={(event) => {
+                          setDateFrom(event.target.value);
+                          setPage(1);
+                        }}
+                        className={DATE_INPUT_CLASS}
+                      />
                     </label>
+
                     <label className="flex flex-col gap-2">
-                      <span className="text-sm font-medium text-(--text-secondary)">По дату и время</span>
-                      <input type="datetime-local" value={dateTo} min={dateFrom || undefined} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} className={DATE_INPUT_CLASS} />
+                      <span className="text-sm font-medium text-(--text-secondary)">
+                        По дату и время
+                      </span>
+
+                      <input
+                        type="datetime-local"
+                        value={dateTo}
+                        min={dateFrom || undefined}
+                        onChange={(event) => {
+                          setDateTo(event.target.value);
+                          setPage(1);
+                        }}
+                        className={DATE_INPUT_CLASS}
+                      />
                     </label>
+
                     {(dateFrom || dateTo) && (
                       <button
                         type="button"
-                        onClick={() => { setDateFrom(""); setDateTo(""); setPage(1); }}
+                        onClick={() => {
+                          setDateFrom("");
+                          setDateTo("");
+                          setPage(1);
+                        }}
                         className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-(--border) bg-(--bg-secondary) px-4 text-sm font-medium text-(--text-secondary) transition-colors hover:text-(--text-primary)"
                       >
                         <X className="h-4 w-4" />
@@ -1078,6 +1343,7 @@ export function ActivityHistoryClient({
                     )}
                   </div>
                 </div>
+
                 <div className="shrink-0 border-t border-(--border) bg-(--bg-card) p-3">
                   <button
                     type="button"
@@ -1093,50 +1359,55 @@ export function ActivityHistoryClient({
 
           <div
             id="activity-list"
-            className="bg-(--bg-card) rounded-xl border border-(--border) shadow-sm overflow-hidden"
+            className="overflow-hidden rounded-xl border border-(--border) bg-(--bg-card) shadow-sm"
             aria-busy={isLoading}
             aria-live="polite"
           >
             {isLoading ? (
               <ul className="divide-y divide-(--border)">
                 {Array.from({ length: 5 }).map((_, index) => (
-                  <li key={index} className="p-4 animate-pulse">
+                  <li
+                    key={index}
+                    className="animate-pulse p-4"
+                  >
                     <div className="flex items-start gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-(--bg-secondary) shrink-0" />
+                      <div className="h-9 w-9 shrink-0 rounded-lg bg-(--bg-secondary)" />
 
-                      <div className="flex-1 min-w-0 space-y-2">
+                      <div className="min-w-0 flex-1 space-y-2">
                         <div className="h-4 w-1/3 rounded bg-(--bg-secondary)" />
                         <div className="h-3 w-1/2 rounded bg-(--bg-secondary)" />
                       </div>
 
-                      <div className="h-3 w-16 rounded bg-(--bg-secondary) shrink-0" />
+                      <div className="h-3 w-16 shrink-0 rounded bg-(--bg-secondary)" />
                     </div>
                   </li>
                 ))}
               </ul>
             ) : error ? (
-              <div className="p-8 sm:p-12 text-center">
-                <div className="w-16 h-16 bg-(--bg-secondary) rounded-full flex items-center justify-center mx-auto mb-4">
-                  <X className="w-8 h-8 text-red-500" />
+              <div className="p-8 text-center sm:p-12">
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-(--bg-secondary)">
+                  <X className="h-8 w-8 text-red-500" />
                 </div>
 
-                <h3 className="text-lg font-semibold text-(--text-primary) mb-1">
+                <h3 className="mb-1 text-lg font-semibold text-(--text-primary)">
                   Ошибка загрузки
                 </h3>
 
-                <p className="text-sm text-(--text-secondary)">{error}</p>
+                <p className="text-sm text-(--text-secondary)">
+                  {error}
+                </p>
               </div>
             ) : items.length === 0 ? (
-              <div className="p-8 sm:p-12 text-center">
-                <div className="w-16 h-16 bg-(--bg-secondary) rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Activity className="w-8 h-8 text-(--text-muted)" />
+              <div className="p-8 text-center sm:p-12">
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-(--bg-secondary)">
+                  <Activity className="h-8 w-8 text-(--text-muted)" />
                 </div>
 
-                <h3 className="text-lg font-semibold text-(--text-primary) mb-1">
+                <h3 className="mb-1 text-lg font-semibold text-(--text-primary)">
                   {hasFilters ? "Ничего не найдено" : "Пока нет событий"}
                 </h3>
 
-                <p className="text-sm text-(--text-secondary) mb-4">
+                <p className="mb-4 text-sm text-(--text-secondary)">
                   {hasFilters
                     ? "Попробуйте изменить фильтры"
                     : "Здесь будет отображаться история активности"}
@@ -1146,9 +1417,9 @@ export function ActivityHistoryClient({
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-(--accent) text-(--bg-primary) rounded-lg hover:bg-(--accent-hover) transition-colors font-medium text-sm"
+                    className="inline-flex items-center gap-2 rounded-lg bg-(--accent) px-4 py-2 text-sm font-medium text-(--bg-primary) transition-colors hover:bg-(--accent-hover)"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="h-4 w-4" />
                     Сбросить фильтры
                   </button>
                 )}
@@ -1157,13 +1428,16 @@ export function ActivityHistoryClient({
               <div>
                 {grouped.map((group) => (
                   <section key={group.key}>
-                    <h2 className="sticky top-0 z-10 border-b border-(--border) bg-(--bg-secondary) px-4 py-2 text-[10px] sm:text-xs font-medium uppercase tracking-wider text-(--text-muted)">
+                    <h2 className="sticky top-0 z-10 border-b border-(--border) bg-(--bg-secondary) px-4 py-2 text-[10px] font-medium uppercase tracking-wider text-(--text-muted) sm:text-xs">
                       {group.label}
                     </h2>
 
                     <ul className="divide-y divide-(--border)">
                       {group.items.map((item) => (
-                        <ActivityRow key={item.uuid} item={item} />
+                        <ActivityRow
+                          key={item.uuid}
+                          item={item}
+                        />
                       ))}
                     </ul>
                   </section>
@@ -1191,40 +1465,65 @@ export function ActivityHistoryClient({
 /* ---------- Строка события ---------- */
 
 function ActivityRow({ item }: { item: ActivityItem }) {
-  const actor = item.actor?.full_name || item.actor?.username || "Система";
+  const actor =
+    item.actor?.full_name ||
+    item.actor?.username ||
+    "Неизвестный пользователь";
+
   const actionVerb = ACTION_VERBS[item.action] ?? item.action;
   const actionLabel = ACTION_LABELS[item.action] ?? item.action;
-  const targetLabel = TARGET_LABELS[item.target_type] ?? item.target_type;
+
+  const targetLabel =
+    TARGET_LABELS[item.target_type] ?? item.target_type;
+
   const targetAccusative =
     TARGET_ACCUSATIVE[item.target_type] ?? item.target_type;
-  const styles = ACTION_STYLES[item.action] ?? DEFAULT_ACTION_STYLE;
+
+  const styles =
+    ACTION_STYLES[item.action] ?? DEFAULT_ACTION_STYLE;
+
   const Icon = ACTION_ICONS[item.action] ?? Activity;
-  const meta = formatMeta(item.meta);
+
+  const changes = getActivityChanges(item.meta);
+  const snapshot = getActivitySnapshot(item.meta);
+  const legacyFields = getLegacyChangedFields(item.meta);
+
+  const meta = isRecord(item.meta) ? item.meta : null;
 
   const routeFn = TARGET_ROUTES[item.target_type];
 
   const targetHref =
-    item.target_id != null && item.target_type in TARGET_ROUTES
+    item.target_id != null && routeFn
       ? routeFn(item.target_id)
       : null;
 
+  const username =
+    typeof meta?.username === "string"
+      ? meta.username
+      : null;
+
+  const fullName =
+    typeof meta?.full_name === "string"
+      ? meta.full_name
+      : null;
+
   return (
-    <li className="p-3 sm:p-4 hover:bg-(--bg-secondary)/50 transition-colors">
+    <li className="p-3 transition-colors hover:bg-(--bg-secondary)/50 sm:p-4">
       <div className="flex items-start gap-3">
         <div
-          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${styles.icon}`}
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${styles.icon}`}
         >
-          <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+          <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <span className="font-medium text-(--text-primary)">
               {actor}
             </span>
 
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-medium ${styles.badge}`}
+              className={`rounded-full px-2 py-0.5 text-[10px] font-medium sm:text-xs ${styles.badge}`}
             >
               {actionLabel}
             </span>
@@ -1232,7 +1531,7 @@ function ActivityRow({ item }: { item: ActivityItem }) {
             {targetHref ? (
               <Link
                 href={targetHref}
-                className="font-medium text-(--accent) hover:underline underline-offset-2"
+                className="font-medium text-(--accent) underline-offset-2 hover:underline"
               >
                 {targetLabel}
                 {item.target_id != null && ` #${item.target_id}`}
@@ -1243,26 +1542,135 @@ function ActivityRow({ item }: { item: ActivityItem }) {
                 {item.target_id != null && ` #${item.target_id}`}
               </span>
             )}
-          </p>
+          </div>
 
-          <p className="text-xs text-(--text-secondary) mt-0.5">
+          <p className="mt-0.5 text-xs text-(--text-secondary)">
             {actor} {actionVerb} {targetAccusative}
           </p>
 
-          {meta && (
-            <p
-              className="mt-1 text-[11px] sm:text-xs text-(--text-muted) truncate"
-              title={meta.full}
-            >
-              {meta.short}
-            </p>
+          {(username || fullName) && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {fullName && (
+                <span className="rounded-lg border border-(--border) bg-(--bg-secondary) px-2 py-1 text-[11px] text-(--text-secondary)">
+                  {fullName}
+                </span>
+              )}
+
+              {username && (
+                <span className="rounded-lg border border-(--border) bg-(--bg-secondary) px-2 py-1 text-[11px] text-(--text-secondary)">
+                  @{username}
+                </span>
+              )}
+            </div>
           )}
+
+          {changes.length > 0 && (
+            <div className="mt-3 space-y-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
+                Изменённые данные
+              </p>
+
+              <div className="space-y-2">
+                {changes.map((change, index) => (
+                  <div
+                    key={`${change.field}-${index}`}
+                    className="rounded-xl border border-(--border) bg-(--bg-secondary)/60 p-3"
+                  >
+                    <p className="mb-2 text-xs font-semibold text-(--text-primary)">
+                      {change.label ||
+                        FIELD_LABELS[change.field] ||
+                        change.field}
+                    </p>
+
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                      <div className="min-w-0">
+                        <span className="mb-1 block text-[10px] text-(--text-muted)">
+                          Было
+                        </span>
+
+                        <p className="break-words text-xs text-(--text-secondary)">
+                          {formatActivityValue(change.oldValue)}
+                        </p>
+                      </div>
+
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-(--accent-dim)">
+                        <ArrowRight className="h-3.5 w-3.5 text-(--accent)" />
+                      </div>
+
+                      <div className="min-w-0">
+                        <span className="mb-1 block text-[10px] text-(--text-muted)">
+                          Стало
+                        </span>
+
+                        <p className="break-words text-xs font-medium text-(--text-primary)">
+                          {formatActivityValue(change.newValue)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {item.action === "update" &&
+            changes.length === 0 &&
+            legacyFields.length > 0 && (
+              <div className="mt-3 rounded-xl border border-(--border) bg-(--bg-secondary)/60 p-3">
+                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
+                  Изменённые поля
+                </p>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {legacyFields.map((field) => (
+                    <span
+                      key={field}
+                      className="rounded-lg border border-(--border) bg-(--bg-card) px-2 py-1 text-xs text-(--text-secondary)"
+                    >
+                      {FIELD_LABELS[field] ?? field}
+                    </span>
+                  ))}
+                </div>
+
+                <p className="mt-2 text-[11px] text-(--text-muted)">
+                  Старые и новые значения для этой записи не сохранены.
+                </p>
+              </div>
+            )}
+
+          {(item.action === "create" || item.action === "delete") &&
+            snapshot.length > 0 && (
+              <div className="mt-3 rounded-xl border border-(--border) bg-(--bg-secondary)/60 p-3">
+                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
+                  {item.action === "create"
+                    ? "Созданные данные"
+                    : "Данные удалённого объекта"}
+                </p>
+
+                <div className="space-y-2">
+                  {snapshot.map((entry) => (
+                    <div
+                      key={entry.label}
+                      className="flex flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+                    >
+                      <span className="shrink-0 text-xs text-(--text-muted)">
+                        {entry.label}
+                      </span>
+
+                      <span className="break-words text-xs font-medium text-(--text-primary) sm:text-right">
+                        {entry.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
         </div>
 
         <time
           dateTime={item.created_at}
           title={formatFullDateTime(item.created_at)}
-          className="shrink-0 whitespace-nowrap text-[10px] sm:text-xs text-(--text-muted)"
+          className="shrink-0 whitespace-nowrap text-[10px] text-(--text-muted) sm:text-xs"
         >
           {formatRelativeTime(item.created_at)}
         </time>
