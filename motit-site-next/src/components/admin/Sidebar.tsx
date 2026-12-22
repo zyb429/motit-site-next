@@ -25,6 +25,7 @@ import {
   ShieldAlert,
   Bookmark,
   Bell,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import type { CurrentUser } from "@/lib/auth";
@@ -173,6 +174,30 @@ function SidebarContent({
   }, []);
 
 
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => setMobileOpen(false), 0);
+    return () => window.clearTimeout(timeoutId);
+  }, [pathname, currentQuery]);
+
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia("(min-width: 1024px)");
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+
+    desktopQuery.addEventListener("change", closeOnDesktop);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      desktopQuery.removeEventListener("change", closeOnDesktop);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
+
+
   const isActive = (href: string, exact?: boolean) => {
     const [hrefPath, hrefQuery] = href.split("?");
 
@@ -211,7 +236,7 @@ function SidebarContent({
       <aside
         className={`
           ${collapsed ? "w-20" : "w-64"}
-          h-full shrink-0 border-r border-(--border) bg-(--bg-card)
+          h-dvh shrink-0 border-r border-(--border) bg-(--bg-card)
           flex flex-col transition-all duration-200
           fixed inset-y-0 left-0 z-50
           lg:static lg:z-auto
@@ -255,6 +280,17 @@ function SidebarContent({
 
               <button
                 type="button"
+                onClick={() => setMobileOpen(false)}
+                title="Закрыть"
+                aria-label="Закрыть меню"
+                className="shrink-0 rounded-lg p-1.5 text-(--text-muted) transition-colors hover:bg-(--accent-dim) hover:text-(--accent) lg:hidden"
+              >
+                <X size={16} />
+              </button>
+
+
+              <button
+                type="button"
                 onClick={toggleCollapsed}
                 title="Свернуть"
                 aria-label="Свернуть меню"
@@ -284,6 +320,17 @@ function SidebarContent({
 
 
               <NotificationBell />
+
+
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                title="Закрыть"
+                aria-label="Закрыть меню"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-(--text-muted) transition-colors hover:bg-(--accent-dim) hover:text-(--accent) lg:hidden"
+              >
+                <X size={18} />
+              </button>
 
 
               <button

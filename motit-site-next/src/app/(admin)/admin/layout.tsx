@@ -39,8 +39,8 @@ export default async function AdminLayout({
           fallback={
             <aside
               className={`${
-                initialCollapsed ? "w-16" : "w-64"
-              } shrink-0 border-r border-(--border) bg-(--bg-card)`}
+                initialCollapsed ? "w-20" : "w-64"
+              } h-dvh shrink-0 border-r border-(--border) bg-(--bg-card)`}
             />
           }
         >
