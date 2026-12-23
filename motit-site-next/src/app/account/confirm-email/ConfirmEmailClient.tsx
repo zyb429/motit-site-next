@@ -6,70 +6,95 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 
 type State =
-  | { kind: "idle" }
-  | { kind: "loading" }
-  | { kind: "ok" }
-  | { kind: "error"; message: string };
+    { kind: "loading" } | { kind: "ok" } | { kind: "error"; message: string };
 
 export function ConfirmEmailClient() {
-  const params = useSearchParams();
-  const token = params.get("token");
-  const [state, setState] = useState<State>({ kind: "idle" });
-  const started = useRef(false); // ← защита от двойного вызова в StrictMode
+    const params = useSearchParams();
+    const token = params.get("token");
 
-  useEffect(() => {
-    if (!token) {
-      setState({ kind: "error", message: "Токен не передан" }); /* eslint-disable-line react-hooks/set-state-in-effect -- намеренная синхронизация состояния */
-      return;
-    }
-    if (started.current) return;
-    started.current = true;
+    const [state, setState] = useState<State>(() =>
+        token
+            ? { kind: "loading" }
+            : { kind: "error", message: "Токен не передан" },
+    );
 
-    setState({ kind: "loading" });
+    const startedToken = useRef<string | null>(null);
 
-    fetch("/api/account/email/confirm", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token }),
-    })
-      .then(async (res) => {
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setState({
-            kind: "error",
-            message: data.error ?? "Не удалось подтвердить email",
-          });
-          return;
+    useEffect(() => {
+        if (!token || startedToken.current === token) return;
+
+        startedToken.current = token;
+
+        let cancelled = false;
+
+        async function confirmEmail() {
+            try {
+                const res = await fetch("/api/account/email/confirm", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ token }),
+                });
+
+                const data = await res.json().catch(() => ({}));
+
+                if (cancelled) return;
+
+                if (!res.ok) {
+                    setState({
+                        kind: "error",
+                        message: data.error ?? "Не удалось подтвердить email",
+                    });
+                    return;
+                }
+
+                setState({ kind: "ok" });
+            } catch {
+                if (!cancelled) {
+                    setState({
+                        kind: "error",
+                        message: "Ошибка сети",
+                    });
+                }
+            }
         }
-        setState({ kind: "ok" });
-      })
-      .catch(() => {
-        setState({ kind: "error", message: "Ошибка сети" });
-      });
-  }, [token]);
 
-  if (state.kind === "loading") {
-    return <Result ok={true} message="Подтверждаем email…" />;
-  }
-  if (state.kind === "ok") {
-    return <Result ok={true} message="Email успешно изменён" />;
-  }
-  if (state.kind === "error") {
+        void confirmEmail();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [token]);
+
+    if (state.kind === "loading") {
+        return <Result ok={true} message="Подтверждаем email…" />;
+    }
+
+    if (state.kind === "ok") {
+        return <Result ok={true} message="Email успешно изменён" />;
+    }
+
     return <Result ok={false} message={state.message} />;
-  }
-  return <Result ok={true} message="Подготавливаем…" />;
 }
 
 function Result({ ok, message }: { ok: boolean; message: string }) {
-  return (
-    <div className="max-w-md mx-auto mt-20 p-6 rounded-lg border border-(--border) bg-(--bg-card)">
-      <h1 className={`text-lg font-medium mb-2 ${ok ? "text-(--accent)" : "text-red-400"}`}>
-        {ok ? "Готово" : "Ошибка"}
-      </h1>
-      <p className="text-sm text-(--text-secondary) mb-4">{message}</p>
-      <Link href="/cabinet/profile" className="text-sm text-(--accent) hover:underline">
-        Вернуться в профиль
-      </Link>
-    </div>
-  );
+    return (
+        <div className="max-w-md mx-auto mt-20 p-6 rounded-lg border border-(--border) bg-(--bg-card)">
+            <h1
+                className={`text-lg font-medium mb-2 ${
+                    ok ? "text-(--accent)" : "text-red-400"
+                }`}
+            >
+                {ok ? "Готово" : "Ошибка"}
+            </h1>
+
+            <p className="text-sm text-(--text-secondary) mb-4">{message}</p>
+
+            <Link
+                href="/cabinet/profile"
+                className="text-sm text-(--accent) hover:underline"
+            >
+                Вернуться в профиль
+            </Link>
+        </div>
+    );
 }
