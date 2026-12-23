@@ -5,37 +5,40 @@ import { useEffect, useRef } from "react";
 import { Pagination } from "./Pagination";
 
 interface PaginationClientProps {
-  currentPage: number;
-  totalPages: number;
-  baseUrl: string;
+    currentPage: number;
+    totalPages: number;
+    baseUrl: string;
 }
 
 export function PaginationClient({
-  currentPage,
-  totalPages,
-  baseUrl,
+    currentPage,
+    totalPages,
+    baseUrl,
 }: PaginationClientProps) {
-  const isFirstRender = useRef(true);
+    const isFirstRender = useRef(true);
 
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
+    useEffect(() => {
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+            return;
+        }
 
-    const postsContainer = document.getElementById("blog-posts");
-    if (postsContainer) {
-      postsContainer.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  }, [currentPage]);
+        const postsContainer = document.getElementById("blog-posts");
+        if (postsContainer) {
+            postsContainer.scrollIntoView({
+                behavior: "smooth",
+                block: "start",
+            });
+        } else {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+    }, [currentPage]);
 
-  return (
-    <Pagination
-      currentPage={currentPage}
-      totalPages={totalPages}
-      baseUrl={baseUrl}
-    />
-  );
+    return (
+        <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            baseUrl={baseUrl}
+        />
+    );
 }

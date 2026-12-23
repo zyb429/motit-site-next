@@ -1,233 +1,234 @@
 .tiptap.ProseMirror {
-  --tt-checklist-bg-color: var(--tt-gray-light-a-100);
-  --tt-checklist-bg-active-color: var(--tt-gray-light-a-900);
-  --tt-checklist-border-color: var(--tt-gray-light-a-200);
-  --tt-checklist-border-active-color: var(--tt-gray-light-a-900);
-  --tt-checklist-check-icon-color: var(--white);
-  --tt-checklist-text-active: var(--tt-gray-light-a-500);
+    --tt-checklist-bg-color: var(--tt-gray-light-a-100);
+    --tt-checklist-bg-active-color: var(--tt-gray-light-a-900);
+    --tt-checklist-border-color: var(--tt-gray-light-a-200);
+    --tt-checklist-border-active-color: var(--tt-gray-light-a-900);
+    --tt-checklist-check-icon-color: var(--white);
+    --tt-checklist-text-active: var(--tt-gray-light-a-500);
 
-  .dark & {
-    --tt-checklist-bg-color: var(--tt-gray-dark-a-100);
-    --tt-checklist-bg-active-color: var(--tt-gray-dark-a-900);
-    --tt-checklist-border-color: var(--tt-gray-dark-a-200);
-    --tt-checklist-border-active-color: var(--tt-gray-dark-a-900);
-    --tt-checklist-check-icon-color: var(--black);
-    --tt-checklist-text-active: var(--tt-gray-dark-a-500);
-  }
+    .dark & {
+        --tt-checklist-bg-color: var(--tt-gray-dark-a-100);
+        --tt-checklist-bg-active-color: var(--tt-gray-dark-a-900);
+        --tt-checklist-border-color: var(--tt-gray-dark-a-200);
+        --tt-checklist-border-active-color: var(--tt-gray-dark-a-900);
+        --tt-checklist-check-icon-color: var(--black);
+        --tt-checklist-text-active: var(--tt-gray-dark-a-500);
+    }
 }
 
 /* =====================
      LISTS
      ===================== */
 .tiptap.ProseMirror {
-  /* Common list styles */
-  ol,
-  ul {
-    margin-top: 1.5em;
-    margin-bottom: 1.5em;
-    padding-left: 1.5em;
-
-    &:first-child {
-      margin-top: 0;
-    }
-    &:last-child {
-      margin-bottom: 0;
-    }
-
+    /* Common list styles */
     ol,
     ul {
-      margin-top: 0;
-      margin-bottom: 0;
+        margin-top: 1.5em;
+        margin-bottom: 1.5em;
+        padding-left: 1.5em;
+
+        &:first-child {
+            margin-top: 0;
+        }
+        &:last-child {
+            margin-bottom: 0;
+        }
+
+        ol,
+        ul {
+            margin-top: 0;
+            margin-bottom: 0;
+        }
     }
-  }
 
-  li {
-    p:not(:first-child):not(td p):not(th p) {
-      margin-top: 0;
-      line-height: 1.6;
+    li {
+        p:not(:first-child):not(td p):not(th p) {
+            margin-top: 0;
+            line-height: 1.6;
+        }
     }
-  }
 
-  /* Ordered lists */
-  ol {
-    list-style: decimal;
-
+    /* Ordered lists */
     ol {
-      list-style: lower-alpha;
-
-      ol {
-        list-style: lower-roman;
+        list-style: decimal;
 
         ol {
-          list-style: decimal;
-
-          ol {
             list-style: lower-alpha;
 
             ol {
-              list-style: lower-roman;
-
-              ol {
-                list-style: decimal;
+                list-style: lower-roman;
 
                 ol {
-                  list-style: lower-alpha;
+                    list-style: decimal;
 
-                  ol {
-                    list-style: lower-roman;
-                  }
+                    ol {
+                        list-style: lower-alpha;
+
+                        ol {
+                            list-style: lower-roman;
+
+                            ol {
+                                list-style: decimal;
+
+                                ol {
+                                    list-style: lower-alpha;
+
+                                    ol {
+                                        list-style: lower-roman;
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-              }
             }
-          }
         }
-      }
     }
-  }
 
-  /* Unordered lists */
-  ul:not([data-type="taskList"]) {
-    list-style: disc;
-
-    ul {
-      list-style: circle;
-
-      ul {
-        list-style: square;
+    /* Unordered lists */
+    ul:not([data-type="taskList"]) {
+        list-style: disc;
 
         ul {
-          list-style: disc;
-
-          ul {
             list-style: circle;
 
             ul {
-              list-style: square;
-
-              ul {
-                list-style: disc;
+                list-style: square;
 
                 ul {
-                  list-style: circle;
+                    list-style: disc;
 
-                  ul {
-                    list-style: square;
-                  }
+                    ul {
+                        list-style: circle;
+
+                        ul {
+                            list-style: square;
+
+                            ul {
+                                list-style: disc;
+
+                                ul {
+                                    list-style: circle;
+
+                                    ul {
+                                        list-style: square;
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-              }
             }
-          }
         }
-      }
     }
-  }
 
-  /* =====================
+    /* =====================
      TASK LIST
      ===================== */
-  ul[data-type="taskList"] {
-    padding-left: 0.25em;
-    margin: 1.5em 0;
-    list-style: none;
+    ul[data-type="taskList"] {
+        padding-left: 0.25em;
+        margin: 1.5em 0;
+        list-style: none;
 
-    li {
-      display: flex;
-      flex-direction: row;
-      align-items: flex-start;
-      margin-bottom: 0.5rem;
-      padding-left: 0;
-      list-style-type: none;
+        li {
+            display: flex;
+            flex-direction: row;
+            align-items: flex-start;
+            margin-bottom: 0.5rem;
+            padding-left: 0;
+            list-style-type: none;
 
-      &[data-checked="true"] {
-        > div > p {
-          opacity: 0.5;
-          text-decoration: line-through;
+            &[data-checked="true"] {
+                > div > p {
+                    opacity: 0.5;
+                    text-decoration: line-through;
+                }
+
+                > div > p span {
+                    text-decoration: line-through;
+                }
+            }
+
+            label {
+                position: relative;
+                flex: 0 0 auto;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding-top: 0.25rem;
+                padding-right: 0.5rem;
+                margin: 0;
+                cursor: pointer;
+
+                input[type="checkbox"] {
+                    position: absolute;
+                    opacity: 0;
+                    width: 0;
+                    height: 0;
+                    margin: 0;
+                    pointer-events: none;
+                }
+
+                /* Видимый квадратик */
+                span {
+                    display: block;
+                    width: 1.1em;
+                    height: 1.1em;
+                    min-width: 1.1em;
+                    min-height: 1.1em;
+                    border: 1.5px solid
+                        var(--tt-checklist-border-color, #94a3b8);
+                    border-radius: 0.25rem;
+                    position: relative;
+                    cursor: pointer;
+                    background-color: var(--tt-checklist-bg-color, #f8fafc);
+                    box-sizing: border-box;
+                    transition:
+                        background-color 80ms ease-out,
+                        border-color 80ms ease-out;
+
+                    /* Галочка через border (не mask) */
+                    &::before {
+                        content: "";
+                        position: absolute;
+                        top: 45%;
+                        left: 50%;
+                        width: 0.3em;
+                        height: 0.6em;
+                        border: solid var(--tt-checklist-check-icon-color, #fff);
+                        border-width: 0 2px 2px 0;
+                        transform: translate(-50%, -50%) rotate(45deg);
+                        opacity: 0;
+                        background: none;
+                        -webkit-mask: none;
+                        mask: none;
+                    }
+                }
+
+                input[type="checkbox"]:checked + span {
+                    background: var(
+                        --tt-checklist-bg-active-color,
+                        var(--accent, #2dd4bf)
+                    );
+                    border-color: var(
+                        --tt-checklist-border-active-color,
+                        var(--accent, #2dd4bf)
+                    );
+
+                    &::before {
+                        opacity: 1;
+                    }
+                }
+            }
+
+            div {
+                flex: 1 1 0%;
+                min-width: 0;
+
+                p {
+                    margin: 0;
+                }
+            }
         }
-
-        > div > p span {
-          text-decoration: line-through;
-        }
-      }
-
-      label {
-        position: relative;
-        flex: 0 0 auto;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding-top: 0.25rem;
-        padding-right: 0.5rem;
-        margin: 0;
-        cursor: pointer;
-
-        input[type="checkbox"] {
-          position: absolute;
-          opacity: 0;
-          width: 0;
-          height: 0;
-          margin: 0;
-          pointer-events: none;
-        }
-
-        /* Видимый квадратик */
-        span {
-          display: block;
-          width: 1.1em;
-          height: 1.1em;
-          min-width: 1.1em;
-          min-height: 1.1em;
-          border: 1.5px solid var(--tt-checklist-border-color, #94a3b8);
-          border-radius: 0.25rem;
-          position: relative;
-          cursor: pointer;
-          background-color: var(--tt-checklist-bg-color, #f8fafc);
-          box-sizing: border-box;
-          transition:
-            background-color 80ms ease-out,
-            border-color 80ms ease-out;
-
-          /* Галочка через border (не mask) */
-          &::before {
-            content: "";
-            position: absolute;
-            top: 45%;
-            left: 50%;
-            width: 0.3em;
-            height: 0.6em;
-            border: solid var(--tt-checklist-check-icon-color, #fff);
-            border-width: 0 2px 2px 0;
-            transform: translate(-50%, -50%) rotate(45deg);
-            opacity: 0;
-            background: none;
-            -webkit-mask: none;
-            mask: none;
-          }
-        }
-
-        input[type="checkbox"]:checked + span {
-          background: var(
-            --tt-checklist-bg-active-color,
-            var(--accent, #2dd4bf)
-          );
-          border-color: var(
-            --tt-checklist-border-active-color,
-            var(--accent, #2dd4bf)
-          );
-
-          &::before {
-            opacity: 1;
-          }
-        }
-      }
-
-      div {
-        flex: 1 1 0%;
-        min-width: 0;
-
-        p {
-          margin: 0;
-        }
-      }
     }
-  }
 }

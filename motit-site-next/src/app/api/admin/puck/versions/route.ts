@@ -5,18 +5,18 @@ import { getCurrentUser } from "@/lib/auth";
 import { isPuckKey, listPuckVersions } from "@/lib/db/puck";
 
 export async function GET(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user?.isAdmin) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+    const user = await getCurrentUser();
+    if (!user?.isAdmin) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-  const key = req.nextUrl.searchParams.get("key") ?? "";
-  if (!isPuckKey(key)) {
-    return NextResponse.json({ error: "Unknown key" }, { status: 400 });
-  }
+    const key = req.nextUrl.searchParams.get("key") ?? "";
+    if (!isPuckKey(key)) {
+        return NextResponse.json({ error: "Unknown key" }, { status: 400 });
+    }
 
-  const versions = await listPuckVersions(key);
-  return NextResponse.json(versions, {
-    headers: { "Cache-Control": "no-store" },
-  });
+    const versions = await listPuckVersions(key);
+    return NextResponse.json(versions, {
+        headers: { "Cache-Control": "no-store" },
+    });
 }

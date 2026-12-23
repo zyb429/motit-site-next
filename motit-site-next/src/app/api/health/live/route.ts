@@ -5,8 +5,8 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export function GET() {
-  return NextResponse.json(
-    { status: "ok", uptime: process.uptime() },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+    return NextResponse.json(
+        { status: "ok", uptime: process.uptime() },
+        { headers: { "Cache-Control": "no-store" } },
+    );
 }

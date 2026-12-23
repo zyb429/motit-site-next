@@ -7,18 +7,18 @@ import { useRef, useEffect } from "react";
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const useUnmount = (callback: (...args: Array<any>) => any) => {
-  const ref = useRef(callback);
+    const ref = useRef(callback);
 
-  useEffect(() => {
-    ref.current = callback;
-  }, [callback]);
+    useEffect(() => {
+        ref.current = callback;
+    }, [callback]);
 
-  useEffect(
-    () => () => {
-      ref.current();
-    },
-    [],
-  );
+    useEffect(
+        () => () => {
+            ref.current();
+        },
+        [],
+    );
 };
 
 export default useUnmount;

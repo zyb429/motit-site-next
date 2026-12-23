@@ -18,55 +18,55 @@ import { CustomBlockquote } from "@/components/tiptap-node/blockquote-node/block
 import { HorizontalRule } from "@/components/tiptap-node/horizontal-rule-node/horizontal-rule-node-extension";
 
 const EXTENSIONS = [
-  StarterKit.configure({
-    horizontalRule: false,
-    blockquote: false,
-    codeBlock: false,
-    link: { openOnClick: false, enableClickSelection: true },
-  }),
-  // Те же кастомные ноды, что и в SimpleEditor
-  CustomBlockquote,
-  HorizontalRule,
-  CodeBlockLowlight.configure({
-    lowlight,
-    defaultLanguage: "plaintext",
-    enableTabIndentation: true,
-    tabSize: 2,
-  }),
-  TableKit.configure({ table: { resizable: false } }),
-  TextAlign.configure({ types: ["heading", "paragraph"] }),
-  TaskList,
-  TaskItem.configure({ nested: true }),
-  Highlight.configure({ multicolor: true }),
-  Image,
-  Superscript,
-  Subscript,
-  Typography,
+    StarterKit.configure({
+        horizontalRule: false,
+        blockquote: false,
+        codeBlock: false,
+        link: { openOnClick: false, enableClickSelection: true },
+    }),
+    // Те же кастомные ноды, что и в SimpleEditor
+    CustomBlockquote,
+    HorizontalRule,
+    CodeBlockLowlight.configure({
+        lowlight,
+        defaultLanguage: "plaintext",
+        enableTabIndentation: true,
+        tabSize: 2,
+    }),
+    TableKit.configure({ table: { resizable: false } }),
+    TextAlign.configure({ types: ["heading", "paragraph"] }),
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    Highlight.configure({ multicolor: true }),
+    Image,
+    Superscript,
+    Subscript,
+    Typography,
 ];
 
 export function PrivacyRenderer({ content }: { content: unknown }) {
-  if (!content) return null;
+    if (!content) return null;
 
-  let json: JSONContent | null = null;
+    let json: JSONContent | null = null;
 
-  if (typeof content === "string") {
-    try {
-      json = JSON.parse(content) as JSONContent;
-    } catch {
-      return null;
+    if (typeof content === "string") {
+        try {
+            json = JSON.parse(content) as JSONContent;
+        } catch {
+            return null;
+        }
+    } else if (typeof content === "object") {
+        json = content as JSONContent;
     }
-  } else if (typeof content === "object") {
-    json = content as JSONContent;
-  }
 
-  if (!json || Array.isArray(json) || json.type !== "doc") return null;
+    if (!json || Array.isArray(json) || json.type !== "doc") return null;
 
-  const html = generateHTML(json, EXTENSIONS);
+    const html = generateHTML(json, EXTENSIONS);
 
-  return (
-    <div
-      className="post-content prose prose-sm sm:prose-base lg:prose-lg dark:prose-invert max-w-none"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
-  );
+    return (
+        <div
+            className="post-content prose prose-sm sm:prose-base lg:prose-lg dark:prose-invert max-w-none"
+            dangerouslySetInnerHTML={{ __html: html }}
+        />
+    );
 }

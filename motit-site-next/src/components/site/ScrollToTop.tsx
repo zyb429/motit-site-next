@@ -1,40 +1,39 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import { ArrowUp } from "lucide-react";
 
 export default function ScrollToTop() {
-  const [visible, setVisible] = useState(false);
+    const [visible, setVisible] = useState(false);
 
-  useEffect(() => {
-    const handleScroll = () => {
-      setVisible(window.scrollY > 300);
-    };
+    useEffect(() => {
+        const handleScroll = () => {
+            setVisible(window.scrollY > 300);
+        };
 
-    handleScroll();
+        handleScroll();
 
-    window.addEventListener("scroll", handleScroll, { passive: true });
+        window.addEventListener("scroll", handleScroll, { passive: true });
 
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-    };
-  }, []);
+        return () => {
+            window.removeEventListener("scroll", handleScroll);
+        };
+    }, []);
 
-  if (!visible) return null;
+    if (!visible) return null;
 
-  return (
-    <button
-      type="button"
-      onClick={() =>
-        window.scrollTo({
-          top: 0,
-          behavior: "smooth",
-        })
-      }
-      aria-label="Наверх"
-      title="Наверх"
-      className="
+    return (
+        <button
+            type="button"
+            onClick={() =>
+                window.scrollTo({
+                    top: 0,
+                    behavior: "smooth",
+                })
+            }
+            aria-label="Наверх"
+            title="Наверх"
+            className="
         fixed bottom-6 right-7 z-[60]
         flex h-12 w-12 items-center justify-center
         rounded-full
@@ -49,8 +48,8 @@ export default function ScrollToTop() {
         focus-visible:ring-(--accent)
         focus-visible:ring-offset-2
       "
-    >
-      <ArrowUp size={22} strokeWidth={2.5} />
-    </button>
-  );
+        >
+            <ArrowUp size={22} strokeWidth={2.5} />
+        </button>
+    );
 }

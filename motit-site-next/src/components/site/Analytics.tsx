@@ -3,39 +3,39 @@
 import Script from "next/script";
 
 export function Analytics({
-  gaId,
-  ymId,
+    gaId,
+    ymId,
 }: {
-  gaId?: string | null;
-  ymId?: string | null;
+    gaId?: string | null;
+    ymId?: string | null;
 }) {
-  const safeYmId = ymId && /^\d+$/.test(String(ymId)) ? String(ymId) : null;
+    const safeYmId = ymId && /^\d+$/.test(String(ymId)) ? String(ymId) : null;
 
-  return (
-    <>
-      {/* Google Analytics */}
-      {gaId && (
+    return (
         <>
-          <Script
-            src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
-            strategy="afterInteractive"
-          />
-          <Script id="ga4-init" strategy="afterInteractive">
-            {`
+            {/* Google Analytics */}
+            {gaId && (
+                <>
+                    <Script
+                        src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
+                        strategy="afterInteractive"
+                    />
+                    <Script id="ga4-init" strategy="afterInteractive">
+                        {`
               window.dataLayer = window.dataLayer || [];
               function gtag(){dataLayer.push(arguments);}
               gtag('js', new Date());
               gtag('config', '${gaId}');
             `}
-          </Script>
-        </>
-      )}
+                    </Script>
+                </>
+            )}
 
-      {/* Яндекс.Метрика */}
-      {safeYmId && (
-        <>
-          <Script id="ym-init" strategy="afterInteractive">
-            {`
+            {/* Яндекс.Метрика */}
+            {safeYmId && (
+                <>
+                    <Script id="ym-init" strategy="afterInteractive">
+                        {`
               (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
               m[i].l=1*new Date();
               for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
@@ -49,19 +49,22 @@ export function Analytics({
                 webvisor: true,
               });
             `}
-          </Script>
+                    </Script>
 
-          <noscript>
-            <div>
-              <img
-                src={`https://mc.yandex.ru/watch/${safeYmId}`}
-                style={{ position: "absolute", left: "-9999px" }}
-                alt=""
-              />
-            </div>
-          </noscript>
+                    <noscript>
+                        <div>
+                            <img
+                                src={`https://mc.yandex.ru/watch/${safeYmId}`}
+                                style={{
+                                    position: "absolute",
+                                    left: "-9999px",
+                                }}
+                                alt=""
+                            />
+                        </div>
+                    </noscript>
+                </>
+            )}
         </>
-      )}
-    </>
-  );
+    );
 }

@@ -10,15 +10,15 @@ import type { SocialOption } from "@/lib/social-options";
  * socialOptions — актуальные опции соцсетей из БД (через mergeSocialOptions).
  */
 export function createPuckConfig(socialOptions: SocialOption[]): Config {
-  const home = createHomeConfig();
-  const header = createHeaderConfig();
-  const footer = createFooterConfig(socialOptions);
+    const home = createHomeConfig();
+    const header = createHeaderConfig();
+    const footer = createFooterConfig(socialOptions);
 
-  return {
-    components: {
-      ...home.components,
-      ...header.components,
-      ...footer.components,
-    },
-  } as Config;
+    return {
+        components: {
+            ...home.components,
+            ...header.components,
+            ...footer.components,
+        },
+    } as Config;
 }

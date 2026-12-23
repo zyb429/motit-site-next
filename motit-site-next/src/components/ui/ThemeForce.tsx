@@ -9,24 +9,24 @@ import { useEffect } from "react";
  * независимо от выбора пользователя в админке.
  */
 export function ThemeForce({ theme }: { theme: "light" | "dark" }) {
-  useEffect(() => {
-    const html = document.documentElement;
-    const hadDark = html.classList.contains("dark");
+    useEffect(() => {
+        const html = document.documentElement;
+        const hadDark = html.classList.contains("dark");
 
-    if (theme === "dark") {
-      html.classList.add("dark");
-    } else {
-      html.classList.remove("dark");
-    }
+        if (theme === "dark") {
+            html.classList.add("dark");
+        } else {
+            html.classList.remove("dark");
+        }
 
-    return () => {
-      if (hadDark) {
-        html.classList.add("dark");
-      } else {
-        html.classList.remove("dark");
-      }
-    };
-  }, [theme]);
+        return () => {
+            if (hadDark) {
+                html.classList.add("dark");
+            } else {
+                html.classList.remove("dark");
+            }
+        };
+    }, [theme]);
 
-  return null;
+    return null;
 }
