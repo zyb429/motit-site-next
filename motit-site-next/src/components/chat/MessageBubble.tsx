@@ -1,4 +1,4 @@
-// src/components/chat/MessageBubble.tsx
+
 "use client";
 
 import { useState, useSyncExternalStore, type MouseEvent } from "react";
@@ -13,11 +13,14 @@ import { formatMessageTime } from "@/lib/format-time";
 import { Linkify } from "./Linkify";
 import { LinkPreview } from "./LinkPreview";
 
+type PinScope = "self" | "everyone";
+
 export function MessageBubble({
     message,
     currentUserUuid,
     replyToMessage,
     isPinned,
+    pinnedScopes = [],
     onReplyAction,
     onCopyAction,
     onEditAction,
@@ -25,6 +28,7 @@ export function MessageBubble({
     onReactAction,
     onForwardAction,
     onPinAction,
+    onUnpinAction,
     onJumpToReplyAction,
     onPreviewFileAction,
 }: {
@@ -32,19 +36,18 @@ export function MessageBubble({
     currentUserUuid: string;
     replyToMessage?: ChatMessageItem | null;
     isPinned?: boolean;
+    pinnedScopes?: PinScope[];
     onReplyAction?: (message: ChatMessageItem) => void;
     onCopyAction?: (message: ChatMessageItem) => void;
     onEditAction?: (message: ChatMessageItem) => void;
     onDeleteAction?: (
         message: ChatMessageItem,
-        scope: "self" | "everyone",
+        scope: PinScope,
     ) => void;
     onReactAction?: (message: ChatMessageItem, emoji: string) => void;
     onForwardAction?: (message: ChatMessageItem) => void;
-    onPinAction?: (
-        message: ChatMessageItem,
-        scope: "self" | "everyone",
-    ) => void;
+    onPinAction?: (message: ChatMessageItem, scope: PinScope) => void;
+    onUnpinAction?: (message: ChatMessageItem, scope: PinScope) => void;
     onJumpToReplyAction?: (messageUuid: string) => void;
     onPreviewFileAction?: (file: PreviewFile, allFiles: PreviewFile[]) => void;
 }) {
@@ -73,6 +76,7 @@ export function MessageBubble({
         const deleter = message.deleted_by;
         const isMe = deleter?.uuid === currentUserUuid;
         const name = deleter?.full_name ?? deleter?.username;
+
         return (
             <div className="text-center py-1">
                 <span className="text-xs text-(--text-muted) italic px-2 py-0.5 rounded-full bg-(--bg-primary)">
@@ -209,7 +213,6 @@ export function MessageBubble({
                             </div>
                         )}
 
-                        {/* Превью первой ссылки (как в Telegram) */}
                         {message.content && (
                             <LinkPreview text={message.content} />
                         )}
@@ -290,6 +293,7 @@ export function MessageBubble({
                         x={menu.x}
                         y={menu.y}
                         isOwn={isOwn}
+                        pinnedScopes={pinnedScopes}
                         onCloseAction={() => setMenu(null)}
                         onReplyAction={() => onReplyAction?.(message)}
                         onCopyAction={() => onCopyAction?.(message)}
@@ -305,9 +309,15 @@ export function MessageBubble({
                                 ? (scope) => onPinAction(message, scope)
                                 : undefined
                         }
+                        onUnpinAction={
+                            onUnpinAction
+                                ? (scope) => onUnpinAction(message, scope)
+                                : undefined
+                        }
                         onReactAction={(emoji) => {
-                            if (emoji !== "more")
+                            if (emoji !== "more") {
                                 onReactAction?.(message, emoji);
+                            }
                         }}
                     />,
                     document.body,

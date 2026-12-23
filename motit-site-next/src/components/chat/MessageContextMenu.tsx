@@ -1,10 +1,20 @@
-// src/components/chat/MessageContextMenu.tsx
+
 "use client";
 
 import { useEffect, useState } from "react";
-import { Reply, Copy, Pencil, Trash2, Forward, Pin } from "lucide-react";
+import {
+    Reply,
+    Copy,
+    Pencil,
+    Trash2,
+    Forward,
+    Pin,
+    PinOff,
+} from "lucide-react";
 import { EmojiPickerButton } from "./EmojiPickerButton";
 import { useFloatingPosition } from "@/hooks/useFloatingPosition";
+
+type PinScope = "self" | "everyone";
 
 export type MessageContextMenuProps = {
     x: number;
@@ -17,7 +27,9 @@ export type MessageContextMenuProps = {
     onDeleteAction?: (scope: "self" | "everyone") => void;
     onReactAction?: (emoji: string) => void;
     onForwardAction?: () => void;
-    onPinAction?: (scope: "self" | "everyone") => void;
+    onPinAction?: (scope: PinScope) => void;
+    onUnpinAction?: (scope: PinScope) => void;
+    pinnedScopes?: PinScope[];
 };
 
 const QUICK_EMOJI = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
@@ -34,10 +46,23 @@ export function MessageContextMenu({
     onReactAction,
     onForwardAction,
     onPinAction,
+    onUnpinAction,
+    pinnedScopes = [],
 }: MessageContextMenuProps) {
     const { ref: menuRef, pos } = useFloatingPosition({ x, y });
+
     const [pinSubmenu, setPinSubmenu] = useState(false);
+    const [unpinSubmenu, setUnpinSubmenu] = useState(false);
     const [deleteSubmenu, setDeleteSubmenu] = useState(false);
+
+    const isPinnedSelf = pinnedScopes.includes("self");
+    const isPinnedEveryone = pinnedScopes.includes("everyone");
+
+    const canPinSelf = !isPinnedSelf;
+    const canPinEveryone = !isPinnedEveryone;
+
+    const canUnpinSelf = isPinnedSelf;
+    const canUnpinEveryone = isPinnedEveryone;
 
     useEffect(() => {
         const onMouseDown = (e: MouseEvent) => {
@@ -48,8 +73,11 @@ export function MessageContextMenu({
                 onCloseAction();
             }
         };
+
         const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onCloseAction();
+            if (e.key === "Escape") {
+                onCloseAction();
+            }
         };
 
         document.addEventListener("mousedown", onMouseDown);
@@ -105,6 +133,7 @@ export function MessageContextMenu({
                         onClickAction={() => run(onReplyAction)}
                     />
                 )}
+
                 {onForwardAction && (
                     <MenuItem
                         icon={<Forward size={14} />}
@@ -113,34 +142,89 @@ export function MessageContextMenu({
                     />
                 )}
 
-                {onPinAction && (
+                {onPinAction && (canPinSelf || canPinEveryone) && (
                     <>
                         <MenuItem
                             icon={<Pin size={14} />}
                             label="Закрепить"
-                            onClickAction={() => setPinSubmenu((v) => !v)}
+                            onClickAction={() => {
+                                setPinSubmenu((value) => !value);
+                                setUnpinSubmenu(false);
+                            }}
                             trailing={pinSubmenu ? "▾" : "▸"}
                         />
+
                         {pinSubmenu && (
                             <div className="pl-3">
-                                <MenuItem
-                                    icon={<Pin size={12} />}
-                                    label="Для себя"
-                                    onClickAction={() =>
-                                        run(() => onPinAction("self"))
-                                    }
-                                />
-                                <MenuItem
-                                    icon={<Pin size={12} />}
-                                    label="Для всех"
-                                    onClickAction={() =>
-                                        run(() => onPinAction("everyone"))
-                                    }
-                                />
+                                {canPinSelf && (
+                                    <MenuItem
+                                        icon={<Pin size={12} />}
+                                        label="У себя"
+                                        onClickAction={() =>
+                                            run(() => onPinAction("self"))
+                                        }
+                                    />
+                                )}
+
+                                {canPinEveryone && (
+                                    <MenuItem
+                                        icon={<Pin size={12} />}
+                                        label="У всех"
+                                        onClickAction={() =>
+                                            run(() => onPinAction("everyone"))
+                                        }
+                                    />
+                                )}
                             </div>
                         )}
                     </>
                 )}
+
+                {onUnpinAction &&
+                    (canUnpinSelf || canUnpinEveryone) && (
+                        <>
+                            <MenuItem
+                                icon={<PinOff size={14} />}
+                                label="Открепить"
+                                onClickAction={() => {
+                                    setUnpinSubmenu((value) => !value);
+                                    setPinSubmenu(false);
+                                }}
+                                trailing={unpinSubmenu ? "▾" : "▸"}
+                                danger
+                            />
+
+                            {unpinSubmenu && (
+                                <div className="pl-3">
+                                    {canUnpinSelf && (
+                                        <MenuItem
+                                            icon={<PinOff size={12} />}
+                                            label="У себя"
+                                            onClickAction={() =>
+                                                run(() =>
+                                                    onUnpinAction("self"),
+                                                )
+                                            }
+                                            danger
+                                        />
+                                    )}
+
+                                    {canUnpinEveryone && (
+                                        <MenuItem
+                                            icon={<PinOff size={12} />}
+                                            label="У всех"
+                                            onClickAction={() =>
+                                                run(() =>
+                                                    onUnpinAction("everyone"),
+                                                )
+                                            }
+                                            danger
+                                        />
+                                    )}
+                                </div>
+                            )}
+                        </>
+                    )}
 
                 {onCopyAction && (
                     <MenuItem
@@ -149,6 +233,7 @@ export function MessageContextMenu({
                         onClickAction={() => run(onCopyAction)}
                     />
                 )}
+
                 {isOwn && onEditAction && (
                     <MenuItem
                         icon={<Pencil size={14} />}
@@ -162,10 +247,13 @@ export function MessageContextMenu({
                         <MenuItem
                             icon={<Trash2 size={14} />}
                             label="Удалить"
-                            onClickAction={() => setDeleteSubmenu((v) => !v)}
+                            onClickAction={() =>
+                                setDeleteSubmenu((value) => !value)
+                            }
                             trailing={deleteSubmenu ? "▾" : "▸"}
                             danger
                         />
+
                         {deleteSubmenu && (
                             <div className="pl-3">
                                 <MenuItem
@@ -176,6 +264,7 @@ export function MessageContextMenu({
                                     }
                                     danger
                                 />
+
                                 {isOwn && (
                                     <MenuItem
                                         icon={<Trash2 size={12} />}

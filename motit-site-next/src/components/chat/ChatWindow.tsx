@@ -1,3 +1,4 @@
+
 "use client";
 
 import { ChatHeader } from "./ChatHeader";
@@ -7,6 +8,8 @@ import { TypingIndicator } from "./TypingIndicator";
 import type { ChatMessageItem, PinnedMessageItem } from "@/lib/db/chat";
 import type { PreviewFile } from "./MediaPreviewModal";
 import { PinnedBanner } from "./PinnedBanner";
+
+type PinScope = "self" | "everyone";
 
 type ChatWindowProps = {
     chat: {
@@ -47,21 +50,18 @@ type ChatWindowProps = {
     ) => Promise<void>;
     onDeleteAction?: (
         message: ChatMessageItem,
-        scope: "self" | "everyone",
+        scope: PinScope,
     ) => void;
     onCopyAction?: (message: ChatMessageItem) => void;
     onReactAction?: (message: ChatMessageItem, emoji: string) => void;
     onForwardAction?: (message: ChatMessageItem) => void;
-    onPinAction?: (
-        message: ChatMessageItem,
-        scope: "self" | "everyone",
-    ) => void;
+    onPinAction?: (message: ChatMessageItem, scope: PinScope) => void;
     onAttachAction?: (files: File[], content: string) => Promise<void>;
     inputDisabled?: boolean;
     pinned?: PinnedMessageItem[];
     pinnedUuids?: Set<string>;
     onJumpToPinnedAction?: (messageUuid: string) => void;
-    onUnpinAction?: (messageUuid: string, scope: "self" | "everyone") => void;
+    onUnpinAction?: (messageUuid: string, scope: PinScope) => void;
 
     onChatInfoAction?: () => void;
     onChatSettingsAction?: () => void;
@@ -103,6 +103,7 @@ export function ChatWindow({
     pinned,
     pinnedUuids,
     onJumpToPinnedAction,
+    onUnpinAction,
     onOpenPinnedAction,
     onChatInfoAction,
     onChatSettingsAction,
@@ -154,7 +155,9 @@ export function ChatWindow({
                 currentUserUuid={currentUserUuid}
                 onLoadMoreAction={onLoadMoreAction}
                 hasMore={hasMore}
+                pinned={pinned}
                 pinnedUuids={pinnedUuids}
+                onUnpinAction={onUnpinAction}
                 onReplyAction={onReplyAction}
                 onCopyAction={onCopyAction}
                 onEditAction={onEditAction}
