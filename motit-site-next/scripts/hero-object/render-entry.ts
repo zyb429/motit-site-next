@@ -6,16 +6,16 @@
 import { createHeroScene, LOOP_SECONDS } from "./scene";
 
 declare global {
-  interface Window {
-    __hero?: {
-      ready: boolean;
-      loopSeconds: number;
-      /** Строка GL_RENDERER — для логов, кто именно рисует кадры. */
-      glRenderer: string;
-      /** Отрисовать кадр в момент `time` и вернуть PNG data URL. */
-      frameAt: (time: number) => string;
-    };
-  }
+    interface Window {
+        __hero?: {
+            ready: boolean;
+            loopSeconds: number;
+            /** Строка GL_RENDERER — для логов, кто именно рисует кадры. */
+            glRenderer: string;
+            /** Отрисовать кадр в момент `time` и вернуть PNG data URL. */
+            frameAt: (time: number) => string;
+        };
+    }
 }
 
 const params = new URLSearchParams(window.location.search);
@@ -38,19 +38,15 @@ document.body.appendChild(canvas);
 const gl = canvas.getContext("webgl2");
 const debugInfo = gl?.getExtension("WEBGL_debug_renderer_info");
 const glRenderer = gl
-  ? String(
-      gl.getParameter(
-        debugInfo?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER,
-      ),
-    )
-  : "unknown";
+    ? String(gl.getParameter(debugInfo?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER))
+    : "unknown";
 
 window.__hero = {
-  ready: true,
-  loopSeconds,
-  glRenderer,
-  frameAt(time: number) {
-    scene.renderAt(time);
-    return canvas.toDataURL("image/png");
-  },
+    ready: true,
+    loopSeconds,
+    glRenderer,
+    frameAt(time: number) {
+        scene.renderAt(time);
+        return canvas.toDataURL("image/png");
+    },
 };
