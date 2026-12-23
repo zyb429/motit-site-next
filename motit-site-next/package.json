@@ -24,7 +24,9 @@
     "backfill:chats": "npx tsx scripts/backfill-chats.ts",
     "seed:languages": "npx tsx scripts/seed-languages.ts",
     "ws": "npx tsx server.ts",
-    "render:hero": "bun run scripts/hero-object/render.ts"
+    "render:hero": "bun run scripts/hero-object/render.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1135.0",
@@ -152,6 +154,7 @@
     "eslint-config-next": "16.4.2",
     "eslint-formatter-compact": "^9.0.1",
     "postcss": "^8.5.6",
+    "prettier": "^3.10.3",
     "prisma": "6.19.0",
     "sass": "^1.105.2",
     "tailwindcss": "^4.3.3",

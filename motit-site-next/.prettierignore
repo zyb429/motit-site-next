@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+build
+dist
+coverage
+generated
+public
+package-lock.json
+bun.lock
+bun.lockb
+*.min.js
+*.min.css
