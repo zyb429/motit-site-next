@@ -77,6 +77,7 @@ export function ChatListSidebar({
     chatsRef.current = next;
     setChatsState(next);
   }, []);
+
   const [showNewDialog, setShowNewDialog] = useState(false);
 
   const [menu, setMenu] = useState<{
@@ -384,13 +385,16 @@ export function ChatListSidebar({
     [currentUserUuid],
   );
 
+  // Очищаем все таймеры при размонтировании компонента.
   useEffect(() => {
+    const timers = typingTimersRef.current;
+
     return () => {
-      for (const timer of typingTimersRef.current.values()) {
+      for (const timer of timers.values()) {
         clearTimeout(timer);
       }
 
-      typingTimersRef.current.clear();
+      timers.clear();
     };
   }, []);
 

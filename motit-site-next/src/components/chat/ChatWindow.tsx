@@ -1,11 +1,13 @@
-// src/components/chat/ChatWindow.tsx
 "use client";
 
 import { ChatHeader } from "./ChatHeader";
 import { MessageList } from "./MessageList";
 import { MessageInput } from "./MessageInput";
 import { TypingIndicator } from "./TypingIndicator";
-import type { ChatMessageItem, PinnedMessageItem } from "@/lib/db/chat";
+import type {
+  ChatMessageItem,
+  PinnedMessageItem,
+} from "@/lib/db/chat";
 import type { PreviewFile } from "./MediaPreviewModal";
 import { PinnedBanner } from "./PinnedBanner";
 
@@ -34,29 +36,47 @@ type ChatWindowProps = {
   hasMore?: boolean;
   isOnlineAction?: (userUuid: string) => boolean;
   typingUsers?: string[];
-  onPreviewFileAction?: (file: PreviewFile, allFiles: PreviewFile[]) => void;
-
+  onPreviewFileAction?: (
+    file: PreviewFile,
+    allFiles: PreviewFile[],
+  ) => void;
+  onOpenPinnedAction?: () => void;
   replyTo?: ChatMessageItem | null;
   onReplyAction?: (message: ChatMessageItem) => void;
   onCancelReplyAction?: () => void;
   editing?: ChatMessageItem | null;
   onEditAction?: (message: ChatMessageItem) => void;
   onCancelEditAction?: () => void;
-  onEditSubmitAction?: (messageUuid: string, content: string) => Promise<void>;
+  onEditSubmitAction?: (
+    messageUuid: string,
+    content: string,
+  ) => Promise<void>;
   onDeleteAction?: (
     message: ChatMessageItem,
     scope: "self" | "everyone",
   ) => void;
   onCopyAction?: (message: ChatMessageItem) => void;
-  onReactAction?: (message: ChatMessageItem, emoji: string) => void;
+  onReactAction?: (
+    message: ChatMessageItem,
+    emoji: string,
+  ) => void;
   onForwardAction?: (message: ChatMessageItem) => void;
-  onPinAction?: (message: ChatMessageItem, scope: "self" | "everyone") => void;
-  onAttachAction?: (files: File[], content: string) => Promise<void>;
+  onPinAction?: (
+    message: ChatMessageItem,
+    scope: "self" | "everyone",
+  ) => void;
+  onAttachAction?: (
+    files: File[],
+    content: string,
+  ) => Promise<void>;
   inputDisabled?: boolean;
   pinned?: PinnedMessageItem[];
   pinnedUuids?: Set<string>;
   onJumpToPinnedAction?: (messageUuid: string) => void;
-  onUnpinAction?: (messageUuid: string, scope: "self" | "everyone") => void;
+  onUnpinAction?: (
+    messageUuid: string,
+    scope: "self" | "everyone",
+  ) => void;
 
   onChatInfoAction?: () => void;
   onChatSettingsAction?: () => void;
@@ -98,7 +118,7 @@ export function ChatWindow({
   pinned,
   pinnedUuids,
   onJumpToPinnedAction,
-  onUnpinAction,
+  onOpenPinnedAction,
   onChatInfoAction,
   onChatSettingsAction,
   onChatAddMembersAction,
@@ -111,8 +131,15 @@ export function ChatWindow({
   const typingNames = typingUsers
     .filter((uuid) => uuid !== currentUserUuid)
     .map((uuid) => {
-      const m = chat.members.find((m) => m.user.uuid === uuid);
-      return m?.user.full_name ?? m?.user.username ?? "Кто-то";
+      const member = chat.members.find(
+        (item) => item.user.uuid === uuid,
+      );
+
+      return (
+        member?.user.full_name ??
+        member?.user.username ??
+        "Кто-то"
+      );
     });
 
   return (
@@ -132,13 +159,16 @@ export function ChatWindow({
         attachmentsOpen={attachmentsOpen}
       />
 
-      {pinned && pinned.length > 0 && onJumpToPinnedAction && onUnpinAction && (
-        <PinnedBanner
-          pinned={pinned}
-          onJumpAction={onJumpToPinnedAction}
-          onUnpinAction={onUnpinAction}
-        />
-      )}
+      {pinned &&
+        pinned.length > 0 &&
+        onJumpToPinnedAction &&
+        onOpenPinnedAction && (
+          <PinnedBanner
+            pinned={pinned}
+            onJumpAction={onJumpToPinnedAction}
+            onOpenListAction={onOpenPinnedAction}
+          />
+        )}
 
       <MessageList
         messages={messages}

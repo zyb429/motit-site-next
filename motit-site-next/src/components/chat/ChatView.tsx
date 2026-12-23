@@ -1006,6 +1006,47 @@ export function ChatView({
     [],
   );
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const messageUuid = params.get("message");
+
+    if (!messageUuid) return;
+
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const tryJump = () => {
+      const element = document.querySelector(
+        `[data-message-uuid="${messageUuid}"]`,
+      );
+
+      if (element) {
+        handleJumpToPinned(messageUuid);
+
+        const url = new URL(window.location.href);
+        url.searchParams.delete("message");
+
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${url.pathname}${url.search}${url.hash}`,
+        );
+
+        return;
+      }
+
+      attempts += 1;
+
+      if (attempts < 20) {
+        timer = setTimeout(tryJump, 100);
+      }
+    };
+
+    timer = setTimeout(tryJump, 100);
+
+    return () => clearTimeout(timer);
+  }, [handleJumpToPinned]);
+
   const jumpToMessage = useCallback(
     (messageUuid: string) => {
       const isDesktop =
@@ -1062,6 +1103,10 @@ export function ChatView({
 
   const handleChatSettings = useCallback(() => {
     router.push(`${basePath}/${chat.uuid}/settings`);
+  }, [router, basePath, chat.uuid]);
+
+  const handleOpenPinned = useCallback(() => {
+    router.push(`${basePath}/${chat.uuid}/pinned`);
   }, [router, basePath, chat.uuid]);
 
   const handleLeaveChat = useCallback(async () => {
@@ -1157,6 +1202,7 @@ export function ChatView({
             onChatLeaveAction={handleLeaveChat}
             onChatDeleteAction={handleDeleteChat}
             onPreviewFileAction={openPreview}
+            onOpenPinnedAction={handleOpenPinned}
             inputDisabled={readOnly}
             pinned={pinned}
             pinnedUuids={pinnedUuids}

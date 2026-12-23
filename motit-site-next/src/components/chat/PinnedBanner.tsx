@@ -1,86 +1,134 @@
-// src/components/chat/PinnedBanner.tsx
 "use client";
 
-import { useState } from "react";
-import { Pin, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { useMemo, useState } from "react";
+import { List, Pin, X } from "lucide-react";
+
 import type { PinnedMessageItem } from "@/lib/db/chat";
+
+type PinnedBannerProps = {
+  pinned: PinnedMessageItem[];
+  onJumpAction: (messageUuid: string) => void;
+  onOpenListAction: () => void;
+};
+
+function getAuthorName(item: PinnedMessageItem) {
+  return (
+    item.message.user?.full_name ||
+    item.message.user?.username ||
+    "Пользователь"
+  );
+}
+
+function getPreview(item: PinnedMessageItem) {
+  const content = item.message.content.trim();
+
+  if (content) return content;
+
+  const attachment = item.message.attachments[0]?.file;
+
+  if (attachment?.mime?.startsWith("image/")) return "Фотография";
+  if (attachment?.mime?.startsWith("video/")) return "Видео";
+
+  return attachment?.name || "Вложение";
+}
 
 export function PinnedBanner({
   pinned,
   onJumpAction,
-  onUnpinAction,
-}: {
-  pinned: PinnedMessageItem[];
-  onJumpAction: (messageUuid: string) => void;
-  onUnpinAction: (messageUuid: string, scope: "self" | "everyone") => void;
-}) {
-  const [index, setIndex] = useState(0);
+  onOpenListAction,
+}: PinnedBannerProps) {
+  const [dismissed, setDismissed] = useState(false);
 
-  if (pinned.length === 0) return null;
+  const sortedPinned = useMemo(
+    () =>
+      [...pinned].sort(
+        (a, b) =>
+          new Date(b.pinned_at ?? 0).getTime() -
+          new Date(a.pinned_at ?? 0).getTime(),
+      ),
+    [pinned],
+  );
 
-  const current = pinned[Math.min(index, pinned.length - 1)];
+  const current = sortedPinned[0];
 
-  const authorName =
-    current.message.user?.full_name ??
-    current.message.user?.username ??
-    "Без имени";
-
-  const preview = current.message.deleted_at
-    ? "Сообщение удалено"
-    : current.message.content.slice(0, 120) ||
-      (current.message.attachments.length > 0 ? "Вложение" : "Сообщение");
+  if (!current || dismissed) return null;
 
   return (
-    <div className="border-b border-(--border) bg-(--bg-elevated) px-3 py-2 flex items-center gap-2">
-      <Pin className="w-4 h-4 text-(--accent) shrink-0" />
+    <div
+      className="
+        flex min-w-0 items-center gap-2
+        border-b border-(--border)
+        bg-(--bg-card) px-3 py-2
+      "
+    >
+      <button
+        type="button"
+        onClick={() => onJumpAction(current.uuid)}
+        className="
+          flex min-w-0 flex-1 items-center gap-3
+          rounded-lg px-1 py-1 text-left
+          transition-colors hover:bg-(--bg-hover)
+        "
+      >
+        <div
+          className="
+            flex h-9 w-9 shrink-0 items-center justify-center
+            rounded-xl bg-(--accent-dim) text-(--accent)
+          "
+        >
+          <Pin size={17} />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="truncate text-xs font-semibold text-(--accent)">
+              {getAuthorName(current)}
+            </span>
+
+            {sortedPinned.length > 1 && (
+              <span className="shrink-0 text-[11px] text-(--text-muted)">
+                +{sortedPinned.length - 1}
+              </span>
+            )}
+          </div>
+
+          <p className="truncate text-sm text-(--text-secondary)">
+            {getPreview(current)}
+          </p>
+        </div>
+      </button>
 
       <button
         type="button"
-        onClick={() => onJumpAction(current.message.uuid)}
-        className="flex-1 min-w-0 text-left"
+        onClick={onOpenListAction}
+        aria-label="Все закреплённые сообщения"
+        title="Все закреплённые сообщения"
+        className="
+          flex h-9 w-9 shrink-0 items-center justify-center
+          rounded-xl text-(--text-secondary)
+          transition-colors hover:bg-(--bg-hover)
+          hover:text-(--accent)
+        "
       >
-        <div className="text-[11px] text-(--accent) font-medium truncate">
-          {current.scope === "everyone" ? "Закреплено" : "Закреплено у вас"}
-          {" · "}
-          {authorName}
-        </div>
-        <div className="text-xs text-(--text-muted) truncate">{preview}</div>
+        <List size={19} />
       </button>
 
-      {pinned.length > 1 && (
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() =>
-              setIndex((i) => (i - 1 + pinned.length) % pinned.length)
-            }
-            className="p-1 rounded hover:bg-(--bg-hover)"
-            aria-label="Предыдущий закреп"
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </button>
-          <span className="text-[10px] text-(--text-muted)">
-            {index + 1}/{pinned.length}
-          </span>
-          <button
-            type="button"
-            onClick={() => setIndex((i) => (i + 1) % pinned.length)}
-            className="p-1 rounded hover:bg-(--bg-hover)"
-            aria-label="Следующий закреп"
-          >
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
+      {sortedPinned.length === 1 && (
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          aria-label="Скрыть закреплённое сообщение"
+          title="Скрыть"
+          className="
+            flex h-8 w-8 shrink-0 items-center justify-center
+            rounded-lg text-(--text-muted)
+            transition-colors hover:bg-(--bg-hover)
+            hover:text-(--text)
+          "
+        >
+          <X size={16} />
+        </button>
       )}
-
-      <button
-        type="button"
-        onClick={() => onUnpinAction(current.message.uuid, current.scope)}
-        className="p-1 rounded hover:bg-(--bg-hover) shrink-0"
-        aria-label="Открепить"
-      >
-        <X className="w-4 h-4" />
-      </button>
     </div>
   );
 }

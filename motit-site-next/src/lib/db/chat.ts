@@ -1885,6 +1885,81 @@ function mapRowToChatMessage(row: MessageRow): ChatMessageItem {
   };
 }
 
+// --------------------------------------------
+// Получить сообщение по UUID с проверкой доступа
+// --------------------------------------------
+export async function getMessageByUuid(
+  chatUuid: string,
+  messageUuid: string,
+  userUuid: string,
+): Promise<ChatMessageItem | null> {
+  const membership = await assertChatMember(chatUuid, userUuid);
+
+  const message = await prisma.chat_messages.findFirst({
+    where: {
+      uuid: messageUuid,
+      chat_uuid: chatUuid,
+      deleted_at: null,
+      deletions: {
+        none: {
+          user_uuid: userUuid,
+        },
+      },
+      ...(membership.history_visible_from
+        ? {
+            created_at: {
+              gte: membership.history_visible_from,
+            },
+          }
+        : {}),
+    },
+    include: {
+      user: {
+        select: {
+          uuid: true,
+          full_name: true,
+          username: true,
+          avatar_url: true,
+          avatar: {
+            select: {
+              url: true,
+            },
+          },
+        },
+      },
+      attachments: {
+        include: {
+          file: {
+            select: {
+              id: true,
+              uuid: true,
+              name: true,
+              url: true,
+              mime: true,
+              size: true,
+            },
+          },
+        },
+      },
+      reactions: {
+        select: {
+          emoji: true,
+          user_uuid: true,
+        },
+      },
+      read_receipts: {
+        select: {
+          user_uuid: true,
+          read_at: true,
+        },
+      },
+    },
+  });
+
+  if (!message) return null;
+
+  return mapRowToChatMessage(message);
+}
 
 // --------------------------------------------
 // Закрепление сообщения
