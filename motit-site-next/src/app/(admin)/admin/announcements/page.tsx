@@ -83,7 +83,6 @@ export default async function AnnouncementsPage({
     });
   }
 
-  const totalCount = allAnnouncements.length;
   const filteredCount = filtered.length;
   const totalPages = Math.max(
     1,
