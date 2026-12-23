@@ -1,7 +1,8 @@
+
 "use client";
 
-import { useMemo, useState } from "react";
-import { List, Pin, X } from "lucide-react";
+import { useMemo, useState, useEffect } from "react";
+import { List, Pin } from "lucide-react";
 
 import type { PinnedMessageItem } from "@/lib/db/chat";
 
@@ -28,6 +29,7 @@ function getPreview(item: PinnedMessageItem) {
 
     if (attachment?.mime?.startsWith("image/")) return "Фотография";
     if (attachment?.mime?.startsWith("video/")) return "Видео";
+    if (attachment?.mime?.startsWith("audio/")) return "Аудио";
 
     return attachment?.name || "Вложение";
 }
@@ -37,7 +39,7 @@ export function PinnedBanner({
     onJumpAction,
     onOpenListAction,
 }: PinnedBannerProps) {
-    const [dismissed, setDismissed] = useState(false);
+    const [currentIndex, setCurrentIndex] = useState(0);
 
     const sortedPinned = useMemo(
         () =>
@@ -49,32 +51,54 @@ export function PinnedBanner({
         [pinned],
     );
 
-    const current = sortedPinned[0];
+    useEffect(() => {
+        setCurrentIndex((index) =>
+            sortedPinned.length === 0
+                ? 0
+                : Math.min(index, sortedPinned.length - 1),
+        );
+    }, [sortedPinned.length]);
 
-    if (!current || dismissed) return null;
+    const current = sortedPinned[currentIndex];
+
+    const handleNext = () => {
+        if (!current || sortedPinned.length === 0) return;
+
+        const nextIndex = (currentIndex + 1) % sortedPinned.length;
+
+        setCurrentIndex(nextIndex);
+        onJumpAction(sortedPinned[nextIndex].message.uuid);
+    };
+
+    if (!current) return null;
 
     return (
         <div
             className="
-        flex min-w-0 items-center gap-2
-        border-b border-(--border)
-        bg-(--bg-card) px-3 py-2
-      "
+                flex min-w-0 items-center gap-2
+                border-b border-(--border)
+                bg-(--bg-card) px-3 py-2
+            "
         >
             <button
                 type="button"
-                onClick={() => onJumpAction(current.uuid)}
+                onClick={handleNext}
                 className="
-          flex min-w-0 flex-1 items-center gap-3
-          rounded-lg px-1 py-1 text-left
-          transition-colors hover:bg-(--bg-hover)
-        "
+                    flex min-w-0 flex-1 items-center gap-3
+                    rounded-lg px-1 py-1 text-left
+                    transition-colors hover:bg-(--bg-hover)
+                "
+                title={
+                    sortedPinned.length > 1
+                        ? "Перейти к следующему закреплённому сообщению"
+                        : "Перейти к закреплённому сообщению"
+                }
             >
                 <div
                     className="
-            flex h-9 w-9 shrink-0 items-center justify-center
-            rounded-xl bg-(--accent-dim) text-(--accent)
-          "
+                        flex h-9 w-9 shrink-0 items-center justify-center
+                        rounded-xl bg-(--accent-dim) text-(--accent)
+                    "
                 >
                     <Pin size={17} />
                 </div>
@@ -87,7 +111,7 @@ export function PinnedBanner({
 
                         {sortedPinned.length > 1 && (
                             <span className="shrink-0 text-[11px] text-(--text-muted)">
-                                +{sortedPinned.length - 1}
+                                {currentIndex + 1} / {sortedPinned.length}
                             </span>
                         )}
                     </div>
@@ -104,31 +128,14 @@ export function PinnedBanner({
                 aria-label="Все закреплённые сообщения"
                 title="Все закреплённые сообщения"
                 className="
-          flex h-9 w-9 shrink-0 items-center justify-center
-          rounded-xl text-(--text-secondary)
-          transition-colors hover:bg-(--bg-hover)
-          hover:text-(--accent)
-        "
+                    flex h-9 w-9 shrink-0 items-center justify-center
+                    rounded-xl text-(--text-secondary)
+                    transition-colors hover:bg-(--bg-hover)
+                    hover:text-(--accent)
+                "
             >
                 <List size={19} />
             </button>
-
-            {sortedPinned.length === 1 && (
-                <button
-                    type="button"
-                    onClick={() => setDismissed(true)}
-                    aria-label="Скрыть закреплённое сообщение"
-                    title="Скрыть"
-                    className="
-            flex h-8 w-8 shrink-0 items-center justify-center
-            rounded-lg text-(--text-muted)
-            transition-colors hover:bg-(--bg-hover)
-            hover:text-(--text)
-          "
-                >
-                    <X size={16} />
-                </button>
-            )}
         </div>
     );
 }
