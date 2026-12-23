@@ -1,4 +1,3 @@
-
 // src/components/chat/MessageList.tsx
 "use client";
 
@@ -254,47 +253,56 @@ export function MessageList({
         <div ref={bottomRef} />
       </div>
 
-      {showScrollToBottom && (
-        <button
-          type="button"
-          onClick={scrollToBottom}
-          aria-label="Перейти к актуальным сообщениям"
-          title="К актуальным сообщениям"
-          className="
-            absolute bottom-4 right-5 z-20
-            flex h-11 w-11 items-center justify-center
-            rounded-full
-            border border-(--border)
-            bg-(--surface)
-            text-(--text)
-            shadow-lg
-            transition-all duration-200
-            hover:bg-(--surface-hover)
-            hover:text-(--accent)
-            hover:scale-105
-            active:scale-95
-            focus-visible:outline-none
-            focus-visible:ring-2
-            focus-visible:ring-(--accent)
-          "
+      <button
+        type="button"
+        onClick={scrollToBottom}
+        aria-label="Перейти к актуальным сообщениям"
+        title="К актуальным сообщениям"
+        tabIndex={showScrollToBottom ? 0 : -1}
+        aria-hidden={!showScrollToBottom}
+        className={`
+          absolute bottom-5 right-5 z-20
+          flex h-[42px] w-[42px] items-center justify-center
+          rounded-full
+          border border-(--border)
+          bg-(--bg-card)/95
+          text-(--text-secondary)
+          shadow-md
+          backdrop-blur-md
+          transition-all duration-200 ease-out
+          hover:bg-(--bg-hover)
+          hover:text-(--accent)
+          hover:border-(--accent)/40
+          hover:shadow-lg
+          active:scale-90
+          focus-visible:outline-none
+          focus-visible:ring-2
+          focus-visible:ring-(--accent)
+          focus-visible:ring-offset-2
+          focus-visible:ring-offset-(--bg-card)
+          ${
+            showScrollToBottom
+              ? "translate-y-0 scale-100 opacity-100 pointer-events-auto"
+              : "translate-y-3 scale-90 opacity-0 pointer-events-none"
+          }
+        `}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          fill="none"
+          aria-hidden="true"
         >
-          <svg
-            viewBox="0 0 24 24"
-            width="21"
-            height="21"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M12 4v15m-7-7 7 7 7-7"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
-      )}
+          <path
+            d="M12 5v14m-6-6 6 6 6-6"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
     </div>
   );
 }
