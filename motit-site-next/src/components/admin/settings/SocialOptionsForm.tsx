@@ -2,7 +2,6 @@
 "use client";
 
 import {
-  useEffect,
   useMemo,
   useState,
   useTransition,
@@ -68,10 +67,12 @@ function getNetworkWord(count: number) {
 
 function SocialIconPreview({ src }: { src?: string }) {
   const [failed, setFailed] = useState(false);
+  const [previousSrc, setPreviousSrc] = useState(src);
 
-  useEffect(() => {
+  if (src !== previousSrc) {
+    setPreviousSrc(src);
     setFailed(false);
-  }, [src]);
+  }
 
   return (
     <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-(--border) bg-(--bg-secondary)">
@@ -206,9 +207,7 @@ export function SocialOptionsForm({
     [items, initialSignature, newLabel, newValue, newIcon],
   );
 
-  useEffect(() => {
-    if (previousInitialSignature === initialSignature) return;
-
+  if (previousInitialSignature !== initialSignature) {
     setPreviousInitialSignature(initialSignature);
 
     if (!isDirty || success) {
@@ -219,13 +218,7 @@ export function SocialOptionsForm({
       setError(null);
       setSuccess(false);
     }
-  }, [
-    initial,
-    initialSignature,
-    previousInitialSignature,
-    isDirty,
-    success,
-  ]);
+  }
 
   const resetNewItem = () => {
     setNewLabel("");

@@ -21,10 +21,13 @@ export function SearchBox({
 }: SearchBoxProps) {
   const router = useRouter();
   const [value, setValue] = useState(initialQuery || "");
+  const [previousInitialQuery, setPreviousInitialQuery] =
+    useState(initialQuery);
 
-  useEffect(() => {
+  if (initialQuery !== previousInitialQuery) {
+    setPreviousInitialQuery(initialQuery);
     setValue(initialQuery || "");
-  }, [initialQuery]);
+  }
 
   useEffect(() => {
     const timer = setTimeout(() => {

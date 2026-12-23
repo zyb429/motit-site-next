@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -72,14 +71,15 @@ function PlatformIcon({
   className?: string;
 }) {
   const [failed, setFailed] = React.useState(false);
+  const [previousSrc, setPreviousSrc] = React.useState(src);
 
-  React.useEffect(() => {
+  if (src !== previousSrc) {
+    setPreviousSrc(src);
     setFailed(false);
-  }, [src]);
+  }
 
   if (src && !failed) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={src}
         alt=""
