@@ -20,6 +20,8 @@ export function ChatList({
   chats,
   currentUserUuid,
   basePath,
+  typingByChat,
+  isOnlineAction,
   onNewChatAction,
   onSavedAction,
   onContextMenuAction,
@@ -32,6 +34,8 @@ export function ChatList({
   onSavedAction?: () => void;
   onContextMenuAction?: (chat: ChatListItemType, x: number, y: number) => void;
   onChatClickAction?: (chat: ChatListItemType) => void;
+  typingByChat: Record<string, string[]>;
+  isOnlineAction: (userUuid: string) => boolean;
 }) {
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<Tab>("tickets");
@@ -236,6 +240,8 @@ export function ChatList({
                     isActive={pathname === `${basePath}/${c.uuid}`}
                     onContextMenuAction={onContextMenuAction}
                     onChatClickAction={onChatClickAction}
+                    typingUsers={typingByChat[c.uuid] ?? []}
+                    isOnlineAction={isOnlineAction}
                   />
                 ))}
               </>
@@ -256,6 +262,8 @@ export function ChatList({
                 isActive={pathname === `${basePath}/${c.uuid}`}
                 onContextMenuAction={onContextMenuAction}
                 onChatClickAction={onChatClickAction}
+                typingUsers={typingByChat[c.uuid] ?? []}
+                isOnlineAction={isOnlineAction}
               />
             ))}
           </>

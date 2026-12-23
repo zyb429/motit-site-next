@@ -18,6 +18,7 @@ import {
   type NewMessageHandler,
   type MessageReadHandler,
 } from "@/hooks/useChatSocket";
+import { usePresence } from "@/hooks/usePresence";
 import type { ChatListItem } from "@/lib/db/chat";
 
 function sortChats(items: ChatListItem[]): ChatListItem[] {
@@ -53,6 +54,16 @@ export function ChatListSidebar({
 
   const [chats, setChatsState] = useState(initialChats);
   const chatsRef = useRef<ChatListItem[]>(initialChats);
+
+  const [typingByChat, setTypingByChat] = useState<
+    Record<string, string[]>
+  >({});
+
+  const typingTimersRef = useRef<
+    Map<string, ReturnType<typeof setTimeout>>
+  >(new Map());
+
+  const { isOnline } = usePresence(currentUserUuid);
 
   const setChats = useCallback<
     Dispatch<SetStateAction<ChatListItem[]>>
@@ -242,6 +253,24 @@ export function ChatListSidebar({
         ),
       );
 
+      // Удаляем индикаторы печати и связанные таймеры.
+      const timerPrefix = `${payload.chatUuid}:`;
+
+      for (const [key, timer] of typingTimersRef.current) {
+        if (key.startsWith(timerPrefix)) {
+          clearTimeout(timer);
+          typingTimersRef.current.delete(key);
+        }
+      }
+
+      setTypingByChat((prev) => {
+        if (!(payload.chatUuid in prev)) return prev;
+
+        const next = { ...prev };
+        delete next[payload.chatUuid];
+        return next;
+      });
+
       if (
         typeof window !== "undefined" &&
         window.location.pathname.includes(payload.chatUuid)
@@ -278,6 +307,93 @@ export function ChatListSidebar({
     void refreshChats();
   }, [refreshChats]);
 
+  // ----------------------------------------------------
+  // Typing indicator для списка чатов
+  // ----------------------------------------------------
+
+  const handleTyping = useCallback(
+    (payload: {
+      chatUuid: string;
+      userUuid: string;
+      typing: boolean;
+    }) => {
+      if (
+        !payload?.chatUuid ||
+        !payload?.userUuid ||
+        payload.userUuid === currentUserUuid
+      ) {
+        return;
+      }
+
+      const { chatUuid, userUuid, typing } = payload;
+      const timerKey = `${chatUuid}:${userUuid}`;
+
+      const existingTimer = typingTimersRef.current.get(timerKey);
+
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+        typingTimersRef.current.delete(timerKey);
+      }
+
+      setTypingByChat((prev) => {
+        const current = prev[chatUuid] ?? [];
+
+        const next = typing
+          ? current.includes(userUuid)
+            ? current
+            : [...current, userUuid]
+          : current.filter((uuid) => uuid !== userUuid);
+
+        if (next.length === 0) {
+          const result = { ...prev };
+          delete result[chatUuid];
+          return result;
+        }
+
+        return {
+          ...prev,
+          [chatUuid]: next,
+        };
+      });
+
+      if (typing) {
+        const timer = setTimeout(() => {
+          setTypingByChat((prev) => {
+            const next = (prev[chatUuid] ?? []).filter(
+              (uuid) => uuid !== userUuid,
+            );
+
+            if (next.length === 0) {
+              const result = { ...prev };
+              delete result[chatUuid];
+              return result;
+            }
+
+            return {
+              ...prev,
+              [chatUuid]: next,
+            };
+          });
+
+          typingTimersRef.current.delete(timerKey);
+        }, 4000);
+
+        typingTimersRef.current.set(timerKey, timer);
+      }
+    },
+    [currentUserUuid],
+  );
+
+  useEffect(() => {
+    return () => {
+      for (const timer of typingTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+
+      typingTimersRef.current.clear();
+    };
+  }, []);
+
   // Список чатов больше не вступает во все комнаты чатов.
   // Все сообщения поступают в user:${currentUserUuid}.
   useChatSocket({
@@ -288,6 +404,7 @@ export function ChatListSidebar({
     onChatRemovedAction: handleChatRemoved,
     onChatUpdatedAction: handleChatUpdated,
     onChatCreatedAction: handleChatCreated,
+    onTypingAction: handleTyping,
   });
 
   // ----------------------------------------------------
@@ -564,6 +681,8 @@ export function ChatListSidebar({
         chats={chats}
         currentUserUuid={currentUserUuid}
         basePath={basePath}
+        typingByChat={typingByChat}
+        isOnlineAction={isOnline}
         onNewChatAction={() => setShowNewDialog(true)}
         onSavedAction={openSaved}
         onContextMenuAction={(chat, x, y) =>

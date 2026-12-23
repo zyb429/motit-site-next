@@ -164,23 +164,30 @@ export function ChatHeader({
       <div className="flex items-center gap-3 min-w-0">
         {backButton}
 
-        <div className="w-9 h-9 rounded-full bg-(--bg-primary) border border-(--border) flex items-center justify-center shrink-0 overflow-hidden relative">
-          {otherMember?.user.avatar_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={otherMember.user.avatar_url}
-              alt={displayName}
-              className="w-full h-full object-cover"
-            />
-          ) : KindIcon ? (
-            <KindIcon size={16} className="text-(--text-muted)" />
-          ) : (
-            <span className="text-sm font-medium text-(--text-muted)">
-              {displayName.slice(0, 1).toUpperCase()}
-            </span>
-          )}
+        <div className="relative shrink-0">
+          <div className="w-9 h-9 rounded-full bg-(--bg-primary) border border-(--border) flex items-center justify-center overflow-hidden">
+            {otherMember?.user.avatar_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={otherMember.user.avatar_url}
+                alt={displayName}
+                className="w-full h-full object-cover"
+              />
+            ) : KindIcon ? (
+              <KindIcon size={16} className="text-(--text-muted)" />
+            ) : (
+              <span className="text-sm font-medium text-(--text-muted)">
+                {displayName.slice(0, 1).toUpperCase()}
+              </span>
+            )}
+          </div>
+
           {isDirectOnline && (
-            <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-green-500 border-2 border-(--bg-card)" />
+            <span
+              className="absolute bottom-0 right-0 z-10 w-3 h-3 rounded-full bg-green-500 border-2 border-(--bg-card)"
+              aria-label="В сети"
+              title="В сети"
+            />
           )}
         </div>
 

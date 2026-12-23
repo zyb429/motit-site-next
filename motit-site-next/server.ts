@@ -290,7 +290,8 @@ sub.on(
 
         if (!isUuid(chatUuid)) return;
 
-        io.to(`chat:${chatUuid}`).emit(
+        await emitToChatMembers(
+          chatUuid,
           "typing",
           payload,
         );

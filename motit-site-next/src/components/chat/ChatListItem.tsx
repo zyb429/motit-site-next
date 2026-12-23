@@ -21,6 +21,8 @@ export function ChatListItem({
   currentUserUuid,
   href,
   isActive,
+  typingUsers,
+  isOnlineAction,
   onContextMenuAction,
   onChatClickAction,
 }: {
@@ -30,10 +32,20 @@ export function ChatListItem({
   isActive: boolean;
   onContextMenuAction?: (chat: ChatListItemType, x: number, y: number) => void;
   onChatClickAction?: (chat: ChatListItemType) => void;
+  typingUsers: string[];
+  isOnlineAction: (userUuid: string) => boolean;
 }) {
   const otherMember = chat.members.find(
     (m) => m.user.uuid !== currentUserUuid,
   );
+
+  const isDirectOnline =
+    chat.kind === "direct" &&
+    otherMember
+      ? isOnlineAction(otherMember.user.uuid)
+      : false;
+
+  const isTyping = typingUsers.length > 0;
 
   const displayName =
     chat.kind === "direct"
@@ -113,27 +125,37 @@ export function ChatListItem({
       }`}
     >
       {/* Аватар */}
-      <div className="w-10 h-10 rounded-full bg-(--bg-primary) border border-(--border) flex items-center justify-center shrink-0 overflow-hidden">
-        {chat.avatar_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={chat.avatar_url}
-            alt={displayName}
-            className="w-full h-full object-cover"
+      <div className="relative shrink-0">
+        <div className="w-10 h-10 rounded-full bg-(--bg-primary) border border-(--border) flex items-center justify-center overflow-hidden">
+          {chat.avatar_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={chat.avatar_url}
+              alt={displayName}
+              className="w-full h-full object-cover"
+            />
+          ) : chat.kind === "direct" && otherMember?.user.avatar_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={otherMember.user.avatar_url}
+              alt={displayName}
+              className="w-full h-full object-cover"
+            />
+          ) : KindIcon ? (
+            <KindIcon size={16} className="text-(--text-muted)" />
+          ) : (
+            <span className="text-sm font-medium text-(--text-muted)">
+              {displayName.slice(0, 1).toUpperCase()}
+            </span>
+          )}
+        </div>
+
+        {isDirectOnline && (
+          <span
+            className="absolute bottom-0 right-0 z-10 w-3 h-3 rounded-full bg-green-500 border-2 border-(--bg-card)"
+            aria-label="В сети"
+            title="В сети"
           />
-        ) : chat.kind === "direct" && otherMember?.user.avatar_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={otherMember.user.avatar_url}
-            alt={displayName}
-            className="w-full h-full object-cover"
-          />
-        ) : KindIcon ? (
-          <KindIcon size={16} className="text-(--text-muted)" />
-        ) : (
-          <span className="text-sm font-medium text-(--text-muted)">
-            {displayName.slice(0, 1).toUpperCase()}
-          </span>
         )}
       </div>
 
@@ -171,7 +193,15 @@ export function ChatListItem({
         </div>
 
         {/* Превью последнего сообщения */}
-        {lastMessage && (
+        {isTyping ? (
+          <div className="mt-0.5 min-w-0">
+            <span className="text-xs font-medium text-(--accent) animate-pulse">
+              {typingUsers.length > 1
+                ? `${typingUsers.length} печатают…`
+                : "Печатает…"}
+            </span>
+          </div>
+        ) : lastMessage ? (
           <div className="flex items-center gap-1 mt-0.5 min-w-0">
             {/* Автор */}
             {authorName && (
@@ -215,11 +245,7 @@ export function ChatListItem({
 
               {attachmentCount > 0 && (
                 <span className="flex items-center gap-1 min-w-0 text-xs text-(--text-muted)">
-                  <Paperclip
-                    size={12}
-                    className="shrink-0"
-                  />
-
+                  <Paperclip size={12} className="shrink-0" />
                   <span className="truncate">
                     {attachmentPreview}
                   </span>
@@ -233,7 +259,7 @@ export function ChatListItem({
               )}
             </div>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Badge непрочитанных */}
