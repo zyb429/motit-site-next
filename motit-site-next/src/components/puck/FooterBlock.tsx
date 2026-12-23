@@ -3,7 +3,12 @@
 
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { useEffect, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import {
   Phone,
   Mail,
@@ -130,13 +135,23 @@ const SOCIAL_ICONS: Record<string, LucideIcon> = {
 const resolveLogoUrl = (logo: LogoImage) =>
   !logo ? "" : typeof logo === "string" ? logo : (logo.url ?? "");
 
+const subscribeMounted = () => () => {};
+
+const getMountedSnapshot = () => true;
+const getServerMountedSnapshot = () => false;
+
 export function FooterBlock(props: FooterBlockProps) {
   const logoUrl = resolveLogoUrl(props.logoImageUrl);
 
   const { theme, setTheme } = useTheme();
 
-  const [mounted, setMounted] = useState(false);
   const [backToTopVisible, setBackToTopVisible] = useState(false);
+
+  const mounted = useSyncExternalStore(
+    subscribeMounted,
+    getMountedSnapshot,
+    getServerMountedSnapshot,
+  );
 
   useEffect(() => {
     const onScroll = () => {
@@ -201,10 +216,6 @@ export function FooterBlock(props: FooterBlockProps) {
       : socialStyle === "ghost"
         ? "flex size-9 items-center justify-center rounded-lg text-(--text-muted) transition-all duration-150 hover:-translate-y-0.5 hover:text-(--accent)"
         : "flex size-9 items-center justify-center rounded-lg border border-(--border) bg-(--accent-dim) text-(--accent) transition-all duration-150 hover:-translate-y-0.5 hover:border-(--border-hover)";
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   return (
     <footer className="border-t border-(--border) bg-(--bg-secondary) text-(--text-secondary) transition-colors duration-300">
@@ -292,7 +303,6 @@ export function FooterBlock(props: FooterBlockProps) {
                         className={socialClass}
                       >
                         {iconUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={iconUrl}
                             alt=""

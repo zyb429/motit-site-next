@@ -8,6 +8,7 @@ import {
   useRef,
   useEffect,
   useId,
+  useSyncExternalStore,
   type FormEvent,
   type ReactNode,
   type KeyboardEvent,
@@ -19,8 +20,6 @@ import {
   MoreHorizontal,
   X,
   ArrowRight,
-  ChevronsLeft,
-  ChevronsRight,
 } from "lucide-react";
 
 type UnifiedPaginationProps = {
@@ -38,6 +37,26 @@ type UnifiedPaginationProps = {
 type PageItem =
   | { type: "page"; value: number }
   | { type: "ellipsis"; id: string };
+
+const MOBILE_QUERY = "(max-width: 640px)";
+
+const subscribeMounted = () => () => {};
+
+const getMountedSnapshot = () => true;
+const getServerMountedSnapshot = () => false;
+
+const getMobileMediaQuery = () => window.matchMedia(MOBILE_QUERY);
+
+const subscribeMobile = (callback: () => void) => {
+  const media = getMobileMediaQuery();
+
+  media.addEventListener("change", callback);
+
+  return () => media.removeEventListener("change", callback);
+};
+
+const getMobileSnapshot = () => getMobileMediaQuery().matches;
+const getServerMobileSnapshot = () => false;
 
 function getPageItems(
   currentPage: number,
@@ -96,8 +115,20 @@ export function UnifiedPagination({
 
   const [editing, setEditing] = useState(false);
   const [inputValue, setInputValue] = useState("");
-  const [mounted, setMounted] = useState(false);
-  const [compact, setCompact] = useState(false);
+  const [previousCurrentPage, setPreviousCurrentPage] =
+    useState(currentPage);
+
+  const mounted = useSyncExternalStore(
+    subscribeMounted,
+    getMountedSnapshot,
+    getServerMountedSnapshot,
+  );
+
+  const compact = useSyncExternalStore(
+    subscribeMobile,
+    getMobileSnapshot,
+    getServerMobileSnapshot,
+  );
 
   const inputRef = useRef<HTMLInputElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -111,19 +142,6 @@ export function UnifiedPagination({
 
   const canNavigate = Boolean(hrefForPage || onPageChange);
   const isDisabled = disabled || !canNavigate;
-
-  useEffect(() => {
-    setMounted(true);
-
-    const media = window.matchMedia("(max-width: 640px)");
-
-    const update = () => setCompact(media.matches);
-
-    update();
-    media.addEventListener("change", update);
-
-    return () => media.removeEventListener("change", update);
-  }, []);
 
   useEffect(() => {
     if (!editing) return;
@@ -157,10 +175,11 @@ export function UnifiedPagination({
     };
   }, [editing]);
 
-  useEffect(() => {
+  if (currentPage !== previousCurrentPage) {
+    setPreviousCurrentPage(currentPage);
     setEditing(false);
     setInputValue("");
-  }, [currentPage]);
+  }
 
   if (safeTotal <= 1) return null;
 

@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ChangeEvent,
   type FormEvent,
   type ReactNode,
@@ -41,6 +42,26 @@ const ACCEPT = [
   "application/json",
   "application/xml",
 ].join(",");
+
+const MOBILE_QUERY = "(max-width: 1023px)";
+
+const subscribeMounted = () => () => {};
+
+const getMountedSnapshot = () => true;
+const getServerMountedSnapshot = () => false;
+
+const getMobileMediaQuery = () => window.matchMedia(MOBILE_QUERY);
+
+const subscribeMobile = (callback: () => void) => {
+  const media = getMobileMediaQuery();
+
+  media.addEventListener("change", callback);
+
+  return () => media.removeEventListener("change", callback);
+};
+
+const getMobileSnapshot = () => getMobileMediaQuery().matches;
+const getServerMobileSnapshot = () => false;
 
 interface OrganizationOption {
   uuid: string;
@@ -116,9 +137,19 @@ function CustomDropdown({
 }: CustomDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [isMobile, setIsMobile] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [position, setPosition] = useState<DropdownPosition | null>(null);
+
+  const mounted = useSyncExternalStore(
+    subscribeMounted,
+    getMountedSnapshot,
+    getServerMountedSnapshot,
+  );
+
+  const isMobile = useSyncExternalStore(
+    subscribeMobile,
+    getMobileSnapshot,
+    getServerMobileSnapshot,
+  );
 
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -138,21 +169,6 @@ function CustomDropdown({
         option.description?.toLocaleLowerCase().includes(normalizedSearch),
     );
   }, [options, search]);
-
-  useEffect(() => {
-    setMounted(true);
-
-    const mediaQuery = window.matchMedia("(max-width: 1023px)");
-
-    const updateDevice = () => setIsMobile(mediaQuery.matches);
-
-    updateDevice();
-    mediaQuery.addEventListener("change", updateDevice);
-
-    return () => {
-      mediaQuery.removeEventListener("change", updateDevice);
-    };
-  }, []);
 
   const closeDropdown = useCallback(() => {
     setIsOpen(false);

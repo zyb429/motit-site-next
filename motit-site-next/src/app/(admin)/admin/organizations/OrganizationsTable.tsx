@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   useTransition,
+  useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -59,6 +60,26 @@ type DropdownPosition = {
   maxHeight: number;
   placement: "top" | "bottom";
 };
+
+const MOBILE_QUERY = "(max-width: 1023px)";
+
+const subscribeMounted = () => () => {};
+
+const getMountedSnapshot = () => true;
+const getServerMountedSnapshot = () => false;
+
+const getMobileMediaQuery = () => window.matchMedia(MOBILE_QUERY);
+
+const subscribeMobile = (callback: () => void) => {
+  const media = getMobileMediaQuery();
+
+  media.addEventListener("change", callback);
+
+  return () => media.removeEventListener("change", callback);
+};
+
+const getMobileSnapshot = () => getMobileMediaQuery().matches;
+const getServerMobileSnapshot = () => false;
 
 function SortHeader({
   label,
@@ -126,10 +147,20 @@ function CustomDropdown({
   const searchRef = useRef<HTMLInputElement>(null);
 
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
   const [search, setSearch] = useState("");
   const [position, setPosition] = useState<DropdownPosition | null>(null);
+
+  const mounted = useSyncExternalStore(
+    subscribeMounted,
+    getMountedSnapshot,
+    getServerMountedSnapshot,
+  );
+
+  const isMobile = useSyncExternalStore(
+    subscribeMobile,
+    getMobileSnapshot,
+    getServerMobileSnapshot,
+  );
 
   const selectedOption = options.find((option) => option.value === value);
 
@@ -145,19 +176,6 @@ function CustomDropdown({
       );
     });
   }, [options, search]);
-
-  useEffect(() => {
-    setMounted(true);
-
-    const media = window.matchMedia("(max-width: 1023px)");
-
-    const updateDevice = () => setIsMobile(media.matches);
-
-    updateDevice();
-    media.addEventListener("change", updateDevice);
-
-    return () => media.removeEventListener("change", updateDevice);
-  }, []);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -667,13 +685,6 @@ export function OrganizationsTable({
       setSortKey(key);
       setSortDir("asc");
     }
-  };
-
-  /* RESET FILTERS */
-
-  const clearFilters = () => {
-    setQuery("");
-    setStatusFilter("all");
   };
 
   /* DELETE ORGANIZATION */

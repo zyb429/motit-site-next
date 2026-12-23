@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -72,6 +73,26 @@ type DropdownOption = {
   description?: string;
 };
 
+const MOBILE_QUERY = "(max-width: 1023px)";
+
+const subscribeMounted = () => () => {};
+
+const getMountedSnapshot = () => true;
+const getServerMountedSnapshot = () => false;
+
+const getMobileMediaQuery = () => window.matchMedia(MOBILE_QUERY);
+
+const subscribeMobile = (callback: () => void) => {
+  const media = getMobileMediaQuery();
+
+  media.addEventListener("change", callback);
+
+  return () => media.removeEventListener("change", callback);
+};
+
+const getMobileSnapshot = () => getMobileMediaQuery().matches;
+const getServerMobileSnapshot = () => false;
+
 type DropdownPosition = {
   top: number;
   left: number;
@@ -96,8 +117,19 @@ function CustomDropdown({
   const searchRef = useRef<HTMLInputElement>(null);
 
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+
+  const mounted = useSyncExternalStore(
+    subscribeMounted,
+    getMountedSnapshot,
+    getServerMountedSnapshot,
+  );
+
+  const isMobile = useSyncExternalStore(
+    subscribeMobile,
+    getMobileSnapshot,
+    getServerMobileSnapshot,
+  );
+
   const [search, setSearch] = useState("");
   const [position, setPosition] = useState<DropdownPosition | null>(null);
 
@@ -115,18 +147,6 @@ function CustomDropdown({
       );
     });
   }, [options, search]);
-
-  useEffect(() => {
-    setMounted(true);
-
-    const media = window.matchMedia("(max-width: 1023px)");
-    const updateDevice = () => setIsMobile(media.matches);
-
-    updateDevice();
-    media.addEventListener("change", updateDevice);
-
-    return () => media.removeEventListener("change", updateDevice);
-  }, []);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -805,17 +825,19 @@ export function ActivityHistoryClient({
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
+  const debouncedSearchRef = useRef(debouncedSearch);
+
   const [activeFilter, setActiveFilter] = useState<"period" | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       const next = search.trim().slice(0, MAX_SEARCH_LENGTH);
 
-      setDebouncedSearch((previous) => {
-        if (previous === next) return previous;
-        setPage(1);
-        return next;
-      });
+      if (debouncedSearchRef.current === next) return;
+
+      debouncedSearchRef.current = next;
+      setPage(1);
+      setDebouncedSearch(next);
     }, 300);
 
     return () => clearTimeout(timer);
@@ -965,6 +987,7 @@ export function ActivityHistoryClient({
 
   const resetFilters = () => {
     setSearch("");
+    debouncedSearchRef.current = "";
     setDebouncedSearch("");
     setTargetType("");
     setAction("");
