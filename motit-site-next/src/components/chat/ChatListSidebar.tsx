@@ -106,7 +106,7 @@ export function ChatListSidebar({
         error,
       );
     }
-  }, []);
+  }, [setChats]);
 
   useEffect(() => {
     void refreshChats();
@@ -224,7 +224,7 @@ export function ChatListSidebar({
         ),
       );
     },
-    [currentUserUuid],
+    [currentUserUuid, setChats],
   );
 
   // ----------------------------------------------------
@@ -249,7 +249,7 @@ export function ChatListSidebar({
         router.push(basePath);
       }
     },
-    [router, basePath],
+    [router, basePath, setChats],
   );
 
   const handleChatUpdated = useCallback(
@@ -271,7 +271,7 @@ export function ChatListSidebar({
         ),
       );
     },
-    [],
+    [setChats],
   );
 
   const handleChatCreated = useCallback(() => {

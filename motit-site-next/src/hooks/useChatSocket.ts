@@ -321,7 +321,21 @@ export function useChatSocket({
     onUnpinnedAction,
   });
 
-  handlersRef.current = {
+  useEffect(() => {
+    handlersRef.current = {
+      onMessageAction,
+      onTypingAction,
+      onPresenceAction,
+      onReadAction,
+      onDeletedAction,
+      onChatRemovedAction,
+      onChatUpdatedAction,
+      onEditedAction,
+      onChatCreatedAction,
+      onPinnedAction,
+      onUnpinnedAction,
+    };
+  }, [
     onMessageAction,
     onTypingAction,
     onPresenceAction,
@@ -333,7 +347,7 @@ export function useChatSocket({
     onChatCreatedAction,
     onPinnedAction,
     onUnpinnedAction,
-  };
+  ]);
 
   const normalizedChatUuids = [
     ...new Set(chatUuids.filter(Boolean)),

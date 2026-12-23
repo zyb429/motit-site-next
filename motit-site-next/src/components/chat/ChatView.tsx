@@ -67,11 +67,17 @@ function mergeMessages(
     }
   }
 
-  return [...map.values()].sort(
-    (a, b) =>
-      new Date(a.created_at).getTime() -
-      new Date(b.created_at).getTime(),
-  );
+  return [...map.values()].sort((a, b) => {
+    const timeA = a.created_at
+      ? new Date(a.created_at).getTime()
+      : 0;
+
+    const timeB = b.created_at
+      ? new Date(b.created_at).getTime()
+      : 0;
+
+    return timeA - timeB;
+  });
 }
 
 export function ChatView({
@@ -150,12 +156,14 @@ export function ChatView({
   >(new Map());
 
   useEffect(() => {
+    const typingTimers = typingTimersRef.current;
+
     return () => {
-      for (const timer of typingTimersRef.current.values()) {
+      for (const timer of typingTimers.values()) {
         clearTimeout(timer);
       }
 
-      typingTimersRef.current.clear();
+      typingTimers.clear();
     };
   }, [chat.uuid]);
 
