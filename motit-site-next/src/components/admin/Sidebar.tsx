@@ -497,12 +497,9 @@ export function AdminSidebar({
     initialCollapsed?: boolean;
 }) {
     return (
-        <Suspense
-            fallback={
-                <div className="h-full w-64 border-r border-(--border) bg-(--bg-card)" />
-            }
-        >
-            <SidebarContent user={user} initialCollapsed={initialCollapsed} />
-        </Suspense>
+        <SidebarContent
+            user={user}
+            initialCollapsed={initialCollapsed}
+        />
     );
 }
