@@ -1,33 +1,85 @@
-// src/app/api/admin/languages/[id]/route.ts
 import { NextResponse } from "next/server";
+import { z } from "zod";
+
+import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
-export async function PATCH(
-    req: Request,
-    { params }: { params: Promise<{ id: string }> }, // ← Promise
-) {
-    const { id: idStr } = await params; // ← await
-    const id = Number(idStr);
-    if (!Number.isInteger(id) || id <= 0) {
-        return NextResponse.json({ error: "Некорректный id" }, { status: 400 });
+const updateLanguageSchema = z
+    .object({
+        enabled: z.boolean().optional(),
+        label: z.string().trim().min(1).max(100).optional(),
+        sortOrder: z.number().int().min(0).optional(),
+    })
+    .strict()
+    .refine(
+        (data) => Object.values(data).some((value) => value !== undefined),
+        { message: "Нет полей для обновления" },
+    );
+
+async function requireAdmin() {
+    const user = await getCurrentUser();
+
+    if (!user?.isAdmin) {
+        return null;
     }
 
-    const body = (await req.json()) as {
-        enabled?: boolean;
-        label?: string;
-        sortOrder?: number;
-    };
+    return user;
+}
 
-    const data: { enabled?: boolean; label?: string; sortOrder?: number } = {};
-    if (typeof body.enabled === "boolean") data.enabled = body.enabled;
-    if (typeof body.label === "string") data.label = body.label.trim();
-    if (typeof body.sortOrder === "number") data.sortOrder = body.sortOrder;
+async function parseId(params: Promise<{ id: string }>) {
+    const { id: idStr } = await params;
+    const id = Number(idStr);
 
-    if (Object.keys(data).length === 0) {
+    if (!Number.isInteger(id) || id <= 0) {
+        return null;
+    }
+
+    return id;
+}
+
+export async function PATCH(
+    req: Request,
+    { params }: { params: Promise<{ id: string }> },
+) {
+    const user = await requireAdmin();
+
+    if (!user) {
         return NextResponse.json(
-            { error: "Нет полей для обновления" },
+            { error: "Доступ запрещён" },
+            { status: 403 },
+        );
+    }
+
+    const id = await parseId(params);
+
+    if (id === null) {
+        return NextResponse.json(
+            { error: "Некорректный ID" },
+            { status: 400 },
+        );
+    }
+
+    let body: unknown;
+
+    try {
+        body = await req.json();
+    } catch {
+        return NextResponse.json(
+            { error: "Некорректный JSON" },
+            { status: 400 },
+        );
+    }
+
+    const parsed = updateLanguageSchema.safeParse(body);
+
+    if (!parsed.success) {
+        return NextResponse.json(
+            {
+                error: "Некорректные данные",
+                issues: parsed.error.issues,
+            },
             { status: 400 },
         );
     }
@@ -35,47 +87,72 @@ export async function PATCH(
     try {
         const updated = await prisma.codeLanguage.update({
             where: { id },
-            data,
+            data: parsed.data,
         });
+
         return NextResponse.json(updated);
-    } catch (e: unknown) {
-        const err = e as { code?: string };
+    } catch (error) {
+        const err = error as { code?: string };
+
         if (err.code === "P2025") {
             return NextResponse.json(
                 { error: "Язык не найден" },
                 { status: 404 },
             );
         }
-        console.error("[admin/languages/:id] PATCH failed:", e);
+
+        console.error("[admin/languages] PATCH failed:", error);
+
         return NextResponse.json(
-            { error: "Ошибка обновления" },
+            { error: "Ошибка обновления языка" },
             { status: 500 },
         );
     }
 }
 
 export async function DELETE(
-    _: Request,
-    { params }: { params: Promise<{ id: string }> }, // ← Promise
+    _req: Request,
+    { params }: { params: Promise<{ id: string }> },
 ) {
-    const { id: idStr } = await params; // ← await
-    const id = Number(idStr);
-    if (!Number.isInteger(id) || id <= 0) {
-        return NextResponse.json({ error: "Некорректный id" }, { status: 400 });
+    const user = await requireAdmin();
+
+    if (!user) {
+        return NextResponse.json(
+            { error: "Доступ запрещён" },
+            { status: 403 },
+        );
+    }
+
+    const id = await parseId(params);
+
+    if (id === null) {
+        return NextResponse.json(
+            { error: "Некорректный ID" },
+            { status: 400 },
+        );
     }
 
     try {
-        await prisma.codeLanguage.delete({ where: { id } });
+        await prisma.codeLanguage.delete({
+            where: { id },
+        });
+
         return new Response(null, { status: 204 });
-    } catch (e: unknown) {
-        const err = e as { code?: string };
+    } catch (error) {
+        const err = error as { code?: string };
+
         if (err.code === "P2025") {
             return NextResponse.json(
                 { error: "Язык не найден" },
                 { status: 404 },
             );
         }
-        console.error("[admin/languages/:id] DELETE failed:", e);
-        return NextResponse.json({ error: "Ошибка удаления" }, { status: 500 });
+
+        console.error("[admin/languages] DELETE failed:", error);
+
+        return NextResponse.json(
+            { error: "Ошибка удаления языка" },
+            { status: 500 },
+        );
     }
 }
