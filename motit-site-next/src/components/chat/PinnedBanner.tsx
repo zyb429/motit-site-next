@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import { List, Pin } from "lucide-react";
 
 import type { PinnedMessageItem } from "@/lib/db/chat";
@@ -51,20 +50,17 @@ export function PinnedBanner({
         [pinned],
     );
 
-    useEffect(() => {
-        setCurrentIndex((index) =>
-            sortedPinned.length === 0
-                ? 0
-                : Math.min(index, sortedPinned.length - 1),
-        );
-    }, [sortedPinned.length]);
+    const safeIndex =
+        sortedPinned.length > 0
+            ? Math.min(currentIndex, sortedPinned.length - 1)
+            : 0;
 
-    const current = sortedPinned[currentIndex];
+    const current = sortedPinned[safeIndex];
 
     const handleNext = () => {
-        if (!current || sortedPinned.length === 0) return;
+        if (sortedPinned.length <= 1) return;
 
-        const nextIndex = (currentIndex + 1) % sortedPinned.length;
+        const nextIndex = (safeIndex + 1) % sortedPinned.length;
 
         setCurrentIndex(nextIndex);
         onJumpAction(sortedPinned[nextIndex].message.uuid);
@@ -93,6 +89,11 @@ export function PinnedBanner({
                         ? "Перейти к следующему закреплённому сообщению"
                         : "Перейти к закреплённому сообщению"
                 }
+                aria-label={
+                    sortedPinned.length > 1
+                        ? `Следующее закреплённое сообщение (${safeIndex + 1} из ${sortedPinned.length})`
+                        : "Перейти к закреплённому сообщению"
+                }
             >
                 <div
                     className="
@@ -111,7 +112,7 @@ export function PinnedBanner({
 
                         {sortedPinned.length > 1 && (
                             <span className="shrink-0 text-[11px] text-(--text-muted)">
-                                {currentIndex + 1} / {sortedPinned.length}
+                                {safeIndex + 1} / {sortedPinned.length}
                             </span>
                         )}
                     </div>
