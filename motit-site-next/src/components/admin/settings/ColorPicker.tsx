@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HexColorPicker } from "react-colorful";
+
+const DEFAULT_COLOR = "#0b8f86";
 
 const PRESETS = [
     "#0b8f86",
@@ -16,35 +18,85 @@ const PRESETS = [
     "#111827",
 ];
 
-// --- Утилиты конвертации ---
-function hexToRgba(
-    hex: string,
-): { r: number; g: number; b: number; a: number } | null {
-    const clean = hex.replace("#", "");
-    if (clean.length === 6) {
-        const r = parseInt(clean.slice(0, 2), 16);
-        const g = parseInt(clean.slice(2, 4), 16);
-        const b = parseInt(clean.slice(4, 6), 16);
-        return { r, g, b, a: 1 };
+type Rgba = {
+    r: number;
+    g: number;
+    b: number;
+    a: number;
+};
+
+function clamp(value: number, min: number, max: number) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function parseColor(value: string): Rgba | null {
+    const input = value.trim();
+
+    const hexMatch = input.match(/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
+
+    if (hexMatch) {
+        let hex = hexMatch[1];
+
+        if (hex.length === 3 || hex.length === 4) {
+            hex = [...hex].map((char) => char + char).join("");
+        }
+
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        const a =
+            hex.length === 8
+                ? parseInt(hex.slice(6, 8), 16) / 255
+                : 1;
+
+        return { r, g, b, a };
     }
-    if (clean.length === 8) {
-        const r = parseInt(clean.slice(0, 2), 16);
-        const g = parseInt(clean.slice(2, 4), 16);
-        const b = parseInt(clean.slice(4, 6), 16);
-        const a = parseInt(clean.slice(6, 8), 16) / 255;
-        return { r, g, b, a: Math.round(a * 100) / 100 };
+
+    const rgbMatch = input.match(
+        /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(\d*\.?\d+)\s*)?\)$/i,
+    );
+
+    if (rgbMatch) {
+        const [, red, green, blue, alpha] = rgbMatch;
+
+        const r = Number(red);
+        const g = Number(green);
+        const b = Number(blue);
+        const a = alpha === undefined ? 1 : Number(alpha);
+
+        if (
+            r > 255 ||
+            g > 255 ||
+            b > 255 ||
+            a < 0 ||
+            a > 1 ||
+            (input.toLowerCase().startsWith("rgba(") && alpha === undefined) ||
+            (input.toLowerCase().startsWith("rgb(") && alpha !== undefined)
+        ) {
+            return null;
+        }
+
+        return { r, g, b, a };
     }
+
     return null;
 }
 
-function rgbaToHex(r: number, g: number, b: number, a: number): string {
-    const toHex = (n: number) => n.toString(16).padStart(2, "0");
-    const alphaHex = Math.round(a * 255);
-    return `#${toHex(r)}${toHex(g)}${toHex(b)}${alphaHex === 255 ? "" : toHex(alphaHex)}`;
+function rgbaToHex({ r, g, b, a }: Rgba): string {
+    const toHex = (value: number) =>
+        Math.round(value).toString(16).padStart(2, "0");
+
+    const alpha = Math.round(a * 255);
+
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}${
+        alpha === 255 ? "" : toHex(alpha)
+    }`;
 }
 
-function toRgbaString(r: number, g: number, b: number, a: number): string {
-    return a < 1 ? `rgba(${r}, ${g}, ${b}, ${a})` : `rgb(${r}, ${g}, ${b})`;
+function rgbaToString({ r, g, b, a }: Rgba): string {
+    return a < 1
+        ? `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${Number(a.toFixed(2))})`
+        : `#${rgbaToHex({ r, g, b, a: 1 }).slice(1)}`;
 }
 
 export function ColorPicker({
@@ -54,61 +106,92 @@ export function ColorPicker({
     name: string;
     defaultValue?: string;
 }) {
-    const initialHex = defaultValue ?? "#0b8f86";
-    const initialRgba = hexToRgba(initialHex) ?? {
-        r: 11,
-        g: 143,
-        b: 134,
-        a: 1,
-    };
+    const initialValue = defaultValue?.trim() || DEFAULT_COLOR;
+    const parsedInitial = parseColor(initialValue);
+    const initialRgba = parsedInitial ?? parseColor(DEFAULT_COLOR)!;
 
     const [mode, setMode] = useState<"hex" | "rgba">("hex");
-    const [color, setColor] = useState(initialHex);
-    const [rgba, setRgba] = useState(initialRgba);
+    const [color, setColor] = useState(rgbaToHex(initialRgba));
+    const [rgba, setRgba] = useState<Rgba>(initialRgba);
     const [open, setOpen] = useState(false);
+
     const ref = useRef<HTMLDivElement>(null);
 
-    // Закрытие при клике вне
     useEffect(() => {
         if (!open) return;
-        const handler = (e: MouseEvent) => {
-            if (ref.current && !ref.current.contains(e.target as Node)) {
+
+        const handler = (event: MouseEvent) => {
+            if (
+                ref.current &&
+                !ref.current.contains(event.target as Node)
+            ) {
                 setOpen(false);
             }
         };
+
         document.addEventListener("mousedown", handler);
-        return () => document.removeEventListener("mousedown", handler);
+
+        return () => {
+            document.removeEventListener("mousedown", handler);
+        };
     }, [open]);
 
-    const handleHexChange = (hex: string) => {
-        setColor(hex);
-        const parsed = hexToRgba(hex);
-        if (parsed) setRgba(parsed);
-    };
-
-    const handleRgbaChange = (field: "r" | "g" | "b" | "a", value: number) => {
-        const clamped =
-            field === "a"
-                ? Math.max(0, Math.min(1, value))
-                : Math.max(0, Math.min(255, Math.round(value)));
-        const next = { ...rgba, [field]: clamped };
+    const updateColor = (next: Rgba) => {
         setRgba(next);
-        setColor(rgbaToHex(next.r, next.g, next.b, next.a));
+        setColor(rgbaToHex(next));
     };
 
-    const isValidHex = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(color);
-    const safeColor = isValidHex ? color : "#0b8f86";
-    const safeRgba = isValidHex ? rgba : initialRgba;
+    const handleHexChange = (value: string) => {
+        setColor(value);
 
-    // Значение для скрытого поля (HEX, если альфа = 1, иначе RGBA-строка)
-    const finalValue =
-        safeRgba.a < 1
-            ? toRgbaString(safeRgba.r, safeRgba.g, safeRgba.b, safeRgba.a)
-            : safeColor;
+        const parsed = parseColor(value);
+
+        if (parsed) {
+            setRgba(parsed);
+        }
+    };
+
+    const handleRgbaChange = (
+        field: keyof Rgba,
+        value: string,
+    ) => {
+        if (value.trim() === "") return;
+
+        const number = Number(value);
+
+        if (!Number.isFinite(number)) return;
+
+        const next = {
+            ...rgba,
+            [field]:
+                field === "a"
+                    ? clamp(number, 0, 1)
+                    : clamp(Math.round(number), 0, 255),
+        };
+
+        updateColor(next);
+    };
+
+    const validColor = parseColor(color) !== null;
+
+    const pickerColor = rgbaToHex({
+        ...rgba,
+        a: 1,
+    });
+
+    const previewColor = rgbaToString(rgba);
+
+    const finalValue = validColor
+        ? rgbaToString(rgba)
+        : rgbaToString(initialRgba);
+
+    const reset = () => {
+        const parsed = parseColor(initialValue) ?? parseColor(DEFAULT_COLOR)!;
+        updateColor(parsed);
+    };
 
     return (
         <div className="space-y-3" ref={ref}>
-            {/* Переключатель режимов */}
             <div className="flex gap-2 text-xs">
                 <button
                     type="button"
@@ -121,6 +204,7 @@ export function ColorPicker({
                 >
                     HEX
                 </button>
+
                 <button
                     type="button"
                     onClick={() => setMode("rgba")}
@@ -134,15 +218,16 @@ export function ColorPicker({
                 </button>
             </div>
 
-            {/* Основные поля */}
             <div className="flex items-center gap-3 flex-wrap">
-                {/* Превью */}
                 <button
                     type="button"
-                    onClick={() => setOpen((v) => !v)}
+                    onClick={() => setOpen((value) => !value)}
                     className="w-10 h-10 rounded-lg border border-(--border) shadow-sm cursor-pointer"
-                    style={{ backgroundColor: safeColor }}
+                    style={{
+                        backgroundColor: previewColor,
+                    }}
                     aria-label="Выбрать цвет"
+                    title="Открыть палитру"
                 />
 
                 {mode === "hex" ? (
@@ -150,69 +235,74 @@ export function ColorPicker({
                         <input
                             type="text"
                             value={color}
-                            onChange={(e) => handleHexChange(e.target.value)}
-                            className="w-32 px-3 py-2 rounded-lg text-sm bg-(--bg-primary) text-(--text-primary) border border-(--border) focus:border-(--accent) outline-none font-mono"
+                            onChange={(event) =>
+                                handleHexChange(event.target.value)
+                            }
+                            className="w-36 px-3 py-2 rounded-lg text-sm bg-(--bg-primary) text-(--text-primary) border border-(--border) focus:border-(--accent) outline-none font-mono"
                             placeholder="#0b8f86"
+                            aria-label="HEX цвет"
                         />
-                        {!isValidHex && color && (
+
+                        {!validColor && (
                             <span className="text-xs text-red-400">
-                                Неверный HEX
+                                Некорректный цвет
                             </span>
                         )}
                     </>
                 ) : (
-                    <div className="flex items-center gap-1 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
                         {(["r", "g", "b"] as const).map((field) => (
-                            <div
+                            <label
                                 key={field}
                                 className="flex items-center gap-1"
                             >
                                 <span className="text-xs text-(--text-muted) uppercase">
                                     {field}
                                 </span>
+
                                 <input
                                     type="number"
                                     min={0}
                                     max={255}
                                     value={rgba[field]}
-                                    onChange={(e) =>
+                                    onChange={(event) =>
                                         handleRgbaChange(
                                             field,
-                                            Number(e.target.value),
+                                            event.target.value,
                                         )
                                     }
                                     className="w-14 px-2 py-1 rounded border border-(--border) bg-(--bg-primary) text-(--text-primary) text-xs"
                                 />
-                            </div>
+                            </label>
                         ))}
-                        <div className="flex items-center gap-1">
+
+                        <label className="flex items-center gap-1">
                             <span className="text-xs text-(--text-muted)">
                                 A
                             </span>
+
                             <input
                                 type="number"
                                 min={0}
                                 max={1}
-                                step={0.1}
+                                step={0.01}
                                 value={rgba.a}
-                                onChange={(e) =>
+                                onChange={(event) =>
                                     handleRgbaChange(
                                         "a",
-                                        Number(e.target.value),
+                                        event.target.value,
                                     )
                                 }
                                 className="w-14 px-2 py-1 rounded border border-(--border) bg-(--bg-primary) text-(--text-primary) text-xs"
                             />
-                        </div>
+                        </label>
                     </div>
                 )}
 
-                {color !== (defaultValue ?? "#0b8f86") && (
+                {color.toLowerCase() !== initialValue.toLowerCase() && (
                     <button
                         type="button"
-                        onClick={() => {
-                            handleHexChange(defaultValue ?? "#0b8f86");
-                        }}
+                        onClick={reset}
                         className="text-xs text-(--text-muted) hover:text-(--text-primary)"
                     >
                         Сбросить
@@ -220,60 +310,76 @@ export function ColorPicker({
                 )}
             </div>
 
-            {/* RGBA-слайдеры (всегда видны в RGBA-режиме) */}
             {mode === "rgba" && (
                 <div className="space-y-2">
-                    {(["r", "g", "b", "a"] as const).map((field) => {
-                        const value = rgba[field];
-                        const max = field === "a" ? 1 : 255;
-                        const step = field === "a" ? 0.01 : 1;
-                        return (
+                    {(["r", "g", "b", "a"] as const).map((field) => (
+                        <label
+                            key={field}
+                            className="flex items-center gap-3"
+                        >
+                            <span className="w-4 text-xs uppercase text-(--text-muted)">
+                                {field}
+                            </span>
+
                             <input
-                                key={field}
                                 type="range"
                                 min={0}
-                                max={max}
-                                step={step}
-                                value={value}
-                                onChange={(e) =>
+                                max={field === "a" ? 1 : 255}
+                                step={field === "a" ? 0.01 : 1}
+                                value={rgba[field]}
+                                onChange={(event) =>
                                     handleRgbaChange(
                                         field,
-                                        Number(e.target.value),
+                                        event.target.value,
                                     )
                                 }
-                                className="w-full cursor-pointer"
+                                className="flex-1 cursor-pointer"
                             />
-                        );
-                    })}
+
+                            <span className="w-10 text-right text-xs text-(--text-muted) tabular-nums">
+                                {field === "a"
+                                    ? rgba.a.toFixed(2)
+                                    : rgba[field]}
+                            </span>
+                        </label>
+                    ))}
                 </div>
             )}
 
-            {/* Пресеты */}
             <div className="flex flex-wrap gap-2">
-                {PRESETS.map((p) => (
+                {PRESETS.map((preset) => (
                     <button
-                        key={p}
+                        key={preset}
                         type="button"
-                        onClick={() => handleHexChange(p)}
+                        onClick={() => handleHexChange(preset)}
                         className={`w-7 h-7 rounded border cursor-pointer transition-transform hover:scale-110 ${
-                            color === p ? "ring-2 ring-(--accent)" : ""
+                            color.toLowerCase() === preset.toLowerCase()
+                                ? "ring-2 ring-(--accent)"
+                                : ""
                         }`}
                         style={{
-                            backgroundColor: p,
+                            backgroundColor: preset,
                             borderColor: "var(--border)",
                         }}
-                        title={p}
+                        title={preset}
+                        aria-label={`Выбрать цвет ${preset}`}
                     />
                 ))}
             </div>
 
-            {/* Палитра */}
             {open && (
                 <div className="p-3 rounded-lg border border-(--border) bg-(--bg-card) shadow-lg">
                     <HexColorPicker
-                        color={safeColor}
-                        onChange={handleHexChange}
+                        color={pickerColor}
+                        onChange={(value) => {
+                            const parsed = parseColor(value);
+                            if (parsed) updateColor({
+                                ...parsed,
+                                a: rgba.a,
+                            });
+                        }}
                     />
+
                     <div className="flex justify-end mt-3">
                         <button
                             type="button"
@@ -286,8 +392,11 @@ export function ColorPicker({
                 </div>
             )}
 
-            {/* Скрытое поле для формы */}
-            <input type="hidden" name={name} value={finalValue} />
+            <input
+                type="hidden"
+                name={name}
+                value={finalValue}
+            />
         </div>
     );
 }

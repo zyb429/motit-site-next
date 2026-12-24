@@ -1,7 +1,9 @@
+
 import { getPuckDoc } from "@/lib/db/puck";
 import { getSiteSettings } from "@/lib/db/site-settings";
 import { prisma } from "@/lib/prisma";
 import { mergeSocialOptions } from "@/lib/social-options";
+import { createSitePalette } from "@/lib/theme";
 
 import { SitePuckRenderer } from "@/components/site/SitePuckRenderer";
 import { HeaderBlock } from "@/components/puck/HeaderBlock";
@@ -31,7 +33,8 @@ export default async function SiteLayout({
         logoHref: puckProps.logoHref || "/",
         logoLightUrl:
             puckProps.logoLightUrl || settings.logoLightUrl || undefined,
-        logoDarkUrl: puckProps.logoDarkUrl || settings.logoDarkUrl || undefined,
+        logoDarkUrl:
+            puckProps.logoDarkUrl || settings.logoDarkUrl || undefined,
         nav: puckProps.nav || [
             { label: "Главная", href: "/" },
             { label: "Блог", href: "/blog" },
@@ -44,8 +47,13 @@ export default async function SiteLayout({
         ctaEnabled: puckProps.ctaEnabled ?? true,
     };
 
+    const palette = createSitePalette(settings.accentColor);
+
     return (
-        <div className="site-root min-h-screen bg-(--bg-primary) text-(--text-primary) transition-colors duration-300">
+        <div
+            className="site-root min-h-screen bg-(--bg-primary) text-(--text-primary) transition-colors duration-300"
+            style={palette as React.CSSProperties}
+        >
             <HeaderBlock {...headerProps} />
 
             <main className="min-h-screen">{children}</main>

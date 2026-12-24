@@ -67,6 +67,7 @@ const SETTING_FIELD_LABELS: Record<string, string> = {
     logoDarkUrl: "Логотип (тёмная тема)",
     faviconUrl: "Favicon URL",
     faviconSvg: "Favicon SVG",
+    accentColor: "Основной цвет сайта",
 
     // social_options
     social_options: "Список соцсетей",
@@ -486,6 +487,47 @@ export async function updateAppearance(
         ? trimmed
         : null;
 
+    const accentColor = String(fd.get("accentColor") ?? "").trim();
+
+    const isHexColor =
+        /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(accentColor);
+
+    const rgbMatch = accentColor.match(
+        /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(\d*\.?\d+)\s*)?\)$/i,
+    );
+
+    let isValidRgb = false;
+
+    if (rgbMatch) {
+        const [, r, g, b, alpha] = rgbMatch;
+
+        const channels = [Number(r), Number(g), Number(b)];
+
+        const validChannels = channels.every(
+            (channel) =>
+                Number.isInteger(channel) &&
+                channel >= 0 &&
+                channel <= 255,
+        );
+
+        const validAlpha =
+            alpha === undefined ||
+            (Number.isFinite(Number(alpha)) &&
+                Number(alpha) >= 0 &&
+                Number(alpha) <= 1);
+
+        const isRgba = accentColor.toLowerCase().startsWith("rgba(");
+
+        isValidRgb =
+            validChannels &&
+            validAlpha &&
+            (isRgba ? alpha !== undefined : alpha === undefined);
+    }
+
+    if (!isHexColor && !isValidRgb) {
+        return { error: "Некорректный формат основного цвета" };
+    }
+
     return updateSite(
         Number(fd.get("id")),
         {
@@ -493,6 +535,7 @@ export async function updateAppearance(
             logoDarkUrl: String(fd.get("logoDarkUrl") ?? ""),
             faviconUrl: String(fd.get("faviconUrl") ?? ""),
             faviconSvg,
+            accentColor,
         },
         "appearance",
     );
