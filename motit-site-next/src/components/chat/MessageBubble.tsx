@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useSyncExternalStore, type MouseEvent } from "react";
@@ -40,10 +39,7 @@ export function MessageBubble({
     onReplyAction?: (message: ChatMessageItem) => void;
     onCopyAction?: (message: ChatMessageItem) => void;
     onEditAction?: (message: ChatMessageItem) => void;
-    onDeleteAction?: (
-        message: ChatMessageItem,
-        scope: PinScope,
-    ) => void;
+    onDeleteAction?: (message: ChatMessageItem, scope: PinScope) => void;
     onReactAction?: (message: ChatMessageItem, emoji: string) => void;
     onForwardAction?: (message: ChatMessageItem) => void;
     onPinAction?: (message: ChatMessageItem, scope: PinScope) => void;

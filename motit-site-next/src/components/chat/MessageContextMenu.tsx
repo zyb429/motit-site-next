@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -180,51 +179,46 @@ export function MessageContextMenu({
                     </>
                 )}
 
-                {onUnpinAction &&
-                    (canUnpinSelf || canUnpinEveryone) && (
-                        <>
-                            <MenuItem
-                                icon={<PinOff size={14} />}
-                                label="Открепить"
-                                onClickAction={() => {
-                                    setUnpinSubmenu((value) => !value);
-                                    setPinSubmenu(false);
-                                }}
-                                trailing={unpinSubmenu ? "▾" : "▸"}
-                                danger
-                            />
+                {onUnpinAction && (canUnpinSelf || canUnpinEveryone) && (
+                    <>
+                        <MenuItem
+                            icon={<PinOff size={14} />}
+                            label="Открепить"
+                            onClickAction={() => {
+                                setUnpinSubmenu((value) => !value);
+                                setPinSubmenu(false);
+                            }}
+                            trailing={unpinSubmenu ? "▾" : "▸"}
+                            danger
+                        />
 
-                            {unpinSubmenu && (
-                                <div className="pl-3">
-                                    {canUnpinSelf && (
-                                        <MenuItem
-                                            icon={<PinOff size={12} />}
-                                            label="У себя"
-                                            onClickAction={() =>
-                                                run(() =>
-                                                    onUnpinAction("self"),
-                                                )
-                                            }
-                                            danger
-                                        />
-                                    )}
+                        {unpinSubmenu && (
+                            <div className="pl-3">
+                                {canUnpinSelf && (
+                                    <MenuItem
+                                        icon={<PinOff size={12} />}
+                                        label="У себя"
+                                        onClickAction={() =>
+                                            run(() => onUnpinAction("self"))
+                                        }
+                                        danger
+                                    />
+                                )}
 
-                                    {canUnpinEveryone && (
-                                        <MenuItem
-                                            icon={<PinOff size={12} />}
-                                            label="У всех"
-                                            onClickAction={() =>
-                                                run(() =>
-                                                    onUnpinAction("everyone"),
-                                                )
-                                            }
-                                            danger
-                                        />
-                                    )}
-                                </div>
-                            )}
-                        </>
-                    )}
+                                {canUnpinEveryone && (
+                                    <MenuItem
+                                        icon={<PinOff size={12} />}
+                                        label="У всех"
+                                        onClickAction={() =>
+                                            run(() => onUnpinAction("everyone"))
+                                        }
+                                        danger
+                                    />
+                                )}
+                            </div>
+                        )}
+                    </>
+                )}
 
                 {onCopyAction && (
                     <MenuItem

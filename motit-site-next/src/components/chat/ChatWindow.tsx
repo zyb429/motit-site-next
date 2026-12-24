@@ -1,4 +1,3 @@
-
 "use client";
 
 import { ChatHeader } from "./ChatHeader";
@@ -48,10 +47,7 @@ type ChatWindowProps = {
         messageUuid: string,
         content: string,
     ) => Promise<void>;
-    onDeleteAction?: (
-        message: ChatMessageItem,
-        scope: PinScope,
-    ) => void;
+    onDeleteAction?: (message: ChatMessageItem, scope: PinScope) => void;
     onCopyAction?: (message: ChatMessageItem) => void;
     onReactAction?: (message: ChatMessageItem, emoji: string) => void;
     onForwardAction?: (message: ChatMessageItem) => void;

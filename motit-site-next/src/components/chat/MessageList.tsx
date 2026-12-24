@@ -1,11 +1,7 @@
-
 "use client";
 
 import { useEffect, useMemo, useRef, useCallback, useState } from "react";
-import type {
-    ChatMessageItem,
-    PinnedMessageItem,
-} from "@/lib/db/chat";
+import type { ChatMessageItem, PinnedMessageItem } from "@/lib/db/chat";
 import type { PreviewFile } from "./MediaPreviewModal";
 import { MessageBubble } from "./MessageBubble";
 import { dayKey } from "@/lib/format-time";
@@ -40,10 +36,7 @@ export function MessageList({
     onReplyAction?: (message: ChatMessageItem) => void;
     onCopyAction?: (message: ChatMessageItem) => void;
     onEditAction?: (message: ChatMessageItem) => void;
-    onDeleteAction?: (
-        message: ChatMessageItem,
-        scope: PinScope,
-    ) => void;
+    onDeleteAction?: (message: ChatMessageItem, scope: PinScope) => void;
     onReactAction?: (message: ChatMessageItem, emoji: string) => void;
     onForwardAction?: (message: ChatMessageItem) => void;
     onPinAction?: (message: ChatMessageItem, scope: PinScope) => void;
@@ -252,7 +245,8 @@ export function MessageList({
                                         replyToMessage={
                                             item.message.reply_to_uuid
                                                 ? (messagesByUuid.get(
-                                                      item.message.reply_to_uuid,
+                                                      item.message
+                                                          .reply_to_uuid,
                                                   ) ?? null)
                                                 : null
                                         }
@@ -267,7 +261,9 @@ export function MessageList({
                                             onUnpinAction?.(message.uuid, scope)
                                         }
                                         onJumpToReplyAction={jumpToMessage}
-                                        onPreviewFileAction={onPreviewFileAction}
+                                        onPreviewFileAction={
+                                            onPreviewFileAction
+                                        }
                                     />
                                 </div>
                             ),
