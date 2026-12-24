@@ -44,8 +44,14 @@ const NAV_PRESETS: Array<{ label: string; item: NavItem }> = [
         label: "Контакты",
         item: { label: "Контакты", href: "/#contact", external: false },
     },
-    { label: "Блог", item: { label: "Блог", href: "/blog", external: false } },
-    { label: "FAQ", item: { label: "FAQ", href: "/#faq", external: false } },
+    {
+        label: "Блог",
+        item: { label: "Блог", href: "/blog", external: false },
+    },
+    {
+        label: "FAQ",
+        item: { label: "FAQ", href: "/#faq", external: false },
+    },
     {
         label: "Поддержка (с иконкой)",
         item: {
@@ -57,7 +63,11 @@ const NAV_PRESETS: Array<{ label: string; item: NavItem }> = [
     },
 ];
 
-const isExternalHref = (href: string) => /^https?:\/\//i.test(href);
+const isExternalHref = (href: string) => {
+    const value = href.trim();
+
+    return /^(https?:\/\/|mailto:|tel:)/i.test(value);
+};
 
 function HeaderStylePreview({
     kind,
@@ -75,7 +85,7 @@ function HeaderStylePreview({
         </div>
     );
 
-    if (kind === "floating")
+    if (kind === "floating") {
         return (
             <div className="px-1 pt-1">
                 <div className="rounded-md border border-(--puck-color-border) bg-(--puck-color-surface) shadow-sm">
@@ -83,13 +93,15 @@ function HeaderStylePreview({
                 </div>
             </div>
         );
+    }
 
-    if (kind === "minimal")
+    if (kind === "minimal") {
         return (
             <div className="border-b border-(--puck-color-border) bg-(--puck-color-surface) py-0.5">
                 {bar}
             </div>
         );
+    }
 
     return (
         <div className="border-b border-(--puck-color-border) bg-(--puck-color-surface) py-1">
@@ -122,6 +134,7 @@ export function HeaderEditorPanel() {
     const navIssues = nav.filter(
         (item) => !item.label?.trim() || !item.href?.trim(),
     ).length;
+
     const ctaEnabled = props.ctaEnabled ?? false;
 
     return (
@@ -135,6 +148,7 @@ export function HeaderEditorPanel() {
                         onClick={() => patch({ variant: "classic" })}
                         preview={<HeaderStylePreview kind="classic" />}
                     />
+
                     <StyleCard
                         title="Парящая"
                         description="Скруглённая карточка с тенью и отступами"
@@ -142,6 +156,7 @@ export function HeaderEditorPanel() {
                         onClick={() => patch({ variant: "floating" })}
                         preview={<HeaderStylePreview kind="floating" />}
                     />
+
                     <StyleCard
                         title="Минимал"
                         description="Тонкая полоса, компактный логотип"
@@ -254,8 +269,10 @@ export function HeaderEditorPanel() {
 
                 {nav.map((item, index) => {
                     const warning = !item.label?.trim() || !item.href?.trim();
+
                     const suggestExternal =
                         isExternalHref(item.href ?? "") && !item.external;
+
                     const suggestInternal =
                         !isExternalHref(item.href ?? "") && item.external;
 
@@ -409,14 +426,19 @@ export function HeaderEditorPanel() {
                             const preset = NAV_PRESETS.find(
                                 (p) => p.label === event.target.value,
                             );
-                            if (preset)
-                                patch({ nav: [...nav, { ...preset.item }] });
+
+                            if (preset) {
+                                patch({
+                                    nav: [...nav, { ...preset.item }],
+                                });
+                            }
                         }}
                         className="flex-1 rounded-lg border border-dashed border-(--puck-color-border) bg-(--puck-color-surface) px-2 py-2 text-xs font-medium text-(--puck-color-text-secondary) outline-none transition-colors hover:border-(--puck-color-interactive-active)"
                     >
                         <option value="" disabled>
                             ＋ Готовый пункт…
                         </option>
+
                         {NAV_PRESETS.map((preset) => (
                             <option key={preset.label} value={preset.label}>
                                 {preset.label}
@@ -442,6 +464,7 @@ export function HeaderEditorPanel() {
                             ? "space-y-3"
                             : "pointer-events-none space-y-3 opacity-40"
                     }
+                    aria-hidden={!ctaEnabled}
                 >
                     <Field label="Текст кнопки">
                         <TextInput

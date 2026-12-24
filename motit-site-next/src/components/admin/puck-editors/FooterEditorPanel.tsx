@@ -53,8 +53,14 @@ const LINK_PRESETS: Array<{ label: string; item: FooterLink }> = [
         label: "Контакты",
         item: { label: "Контакты", href: "/#contact", external: false },
     },
-    { label: "Блог", item: { label: "Блог", href: "/blog", external: false } },
-    { label: "FAQ", item: { label: "FAQ", href: "/#faq", external: false } },
+    {
+        label: "Блог",
+        item: { label: "Блог", href: "/blog", external: false },
+    },
+    {
+        label: "FAQ",
+        item: { label: "FAQ", href: "/#faq", external: false },
+    },
     {
         label: "Личный кабинет",
         item: { label: "Личный кабинет", href: "/login", external: false },
@@ -83,7 +89,11 @@ const emptySupport = () => ({
     button_icon: true,
 });
 
-const isExternalHref = (href: string) => /^https?:\/\//i.test(href);
+const isExternalHref = (href: string) => {
+    const value = href.trim();
+
+    return /^(https?:\/\/|mailto:|tel:)/i.test(value);
+};
 
 function FooterStylePreview({
     kind,
@@ -115,6 +125,7 @@ function FooterStylePreview({
                     <div className="h-1.5 w-6 rounded-sm bg-(--puck-color-interactive-active)" />
                     <div className="h-0.5 w-5 rounded-full bg-(--puck-color-text-muted)" />
                 </div>
+
                 {col}
                 {col}
                 {col}
@@ -125,18 +136,39 @@ function FooterStylePreview({
 
 function contactHrefSuggestion(contact: FooterContact): string | null {
     const text = contact.text?.trim() ?? "";
-    if (!text || contact.href?.trim()) return null;
 
-    if (contact.icon === "phone") {
-        const digits = text.replace(/[^\d+]/g, "");
-        return digits ? `tel:${digits}` : null;
+    if (!text || contact.href?.trim()) {
+        return null;
     }
 
-    if (contact.icon === "mail" && text.includes("@")) {
+    if (contact.icon === "phone") {
+        const digits = text.replace(/\D/g, "");
+
+        if (!digits) {
+            return null;
+        }
+
+        const hasLeadingPlus = text.trim().startsWith("+");
+
+        return `tel:${hasLeadingPlus ? "+" : ""}${digits}`;
+    }
+
+    if (contact.icon === "mail" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) {
         return `mailto:${text}`;
     }
 
     return null;
+}
+
+function cloneColumn(column: Column): Column {
+    return {
+        ...column,
+        links: (column.links ?? []).map((link) => ({ ...link })),
+        contacts: (column.contacts ?? []).map((contact) => ({
+            ...contact,
+        })),
+        support: column.support ? { ...column.support } : emptySupport(),
+    };
 }
 
 export function FooterEditorPanel({
@@ -145,12 +177,14 @@ export function FooterEditorPanel({
     socialOptions: SocialOption[];
 }) {
     const { props, patch, exists } = useBlockEditor<FooterBlockProps>("Footer");
+
     const [openColumn, setOpenColumn] = useState<number | null>(0);
 
     const socialField = useMemo(
         () => createSocialField(socialOptions),
         [socialOptions],
     );
+
     const SocialRender = socialField.render;
 
     if (!exists) {
@@ -172,13 +206,22 @@ export function FooterEditorPanel({
     };
 
     const columnIssues = columns.filter((column) => {
-        if (!column.title?.trim()) return true;
-        if (column.type === "links")
+        if (!column.title?.trim()) {
+            return true;
+        }
+
+        if (column.type === "links") {
             return (column.links ?? []).some(
-                (l) => !l.label?.trim() || !l.href?.trim(),
+                (link) => !link.label?.trim() || !link.href?.trim(),
             );
-        if (column.type === "contacts")
-            return (column.contacts ?? []).some((c) => !c.text?.trim());
+        }
+
+        if (column.type === "contacts") {
+            return (column.contacts ?? []).some(
+                (contact) => !contact.text?.trim(),
+            );
+        }
+
         return false;
     }).length;
 
@@ -190,10 +233,55 @@ export function FooterEditorPanel({
     const insertYear = () => {
         const year = String(new Date().getFullYear());
         const current = props.copyright ?? "";
+
         patch({
             copyright: /20\d{2}/.test(current)
                 ? current.replace(/20\d{2}/, year)
                 : `${current} ${year}`.trim(),
+        });
+    };
+
+    const removeColumn = (index: number) => {
+        const nextColumns = columns.filter((_, i) => i !== index);
+
+        patch({ columns: nextColumns });
+
+        setOpenColumn((current) => {
+            if (current === null) {
+                return null;
+            }
+
+            if (current === index) {
+                return nextColumns.length === 0
+                    ? null
+                    : Math.min(index, nextColumns.length - 1);
+            }
+
+            return current > index ? current - 1 : current;
+        });
+    };
+
+    const moveColumn = (index: number, direction: -1 | 1) => {
+        const targetIndex = index + direction;
+
+        if (targetIndex < 0 || targetIndex >= columns.length) {
+            return;
+        }
+
+        patch({
+            columns: moveItem(columns, index, targetIndex),
+        });
+
+        setOpenColumn((current) => {
+            if (current === index) {
+                return targetIndex;
+            }
+
+            if (current === targetIndex) {
+                return index;
+            }
+
+            return current;
         });
     };
 
@@ -208,6 +296,7 @@ export function FooterEditorPanel({
                         onClick={() => patch({ variant: "classic" })}
                         preview={<FooterStylePreview kind="classic" />}
                     />
+
                     <StyleCard
                         title="Компакт"
                         description="Меньше отступов, плотнее сетка"
@@ -215,6 +304,7 @@ export function FooterEditorPanel({
                         onClick={() => patch({ variant: "compact" })}
                         preview={<FooterStylePreview kind="compact" />}
                     />
+
                     <StyleCard
                         title="По центру"
                         description="Бренд и колонки по центру"
@@ -352,14 +442,19 @@ export function FooterEditorPanel({
                                         setOpenColumn(open ? null : index)
                                     }
                                     className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                    aria-expanded={open}
                                 >
                                     <ChevronDown
                                         size={13}
-                                        className={`shrink-0 text-(--puck-color-text-muted) transition-transform ${open ? "rotate-180" : ""}`}
+                                        className={`shrink-0 text-(--puck-color-text-muted) transition-transform ${
+                                            open ? "rotate-180" : ""
+                                        }`}
                                     />
+
                                     <span className="truncate text-xs font-semibold text-(--puck-color-text)">
                                         {column.title || `Колонка ${index + 1}`}
                                     </span>
+
                                     <span className="shrink-0 rounded-full bg-(--puck-color-surface) px-2 py-0.5 text-[10px] text-(--puck-color-text-secondary)">
                                         {COLUMN_TYPE_LABELS[column.type] ??
                                             column.type}
@@ -369,53 +464,20 @@ export function FooterEditorPanel({
                                 <RowControls
                                     canUp={index > 0}
                                     canDown={index < columns.length - 1}
-                                    onUp={() => {
-                                        patch({
-                                            columns: moveItem(
-                                                columns,
-                                                index,
-                                                index - 1,
-                                            ),
-                                        });
-                                        setOpenColumn(index - 1);
-                                    }}
-                                    onDown={() => {
-                                        patch({
-                                            columns: moveItem(
-                                                columns,
-                                                index,
-                                                index + 1,
-                                            ),
-                                        });
-                                        setOpenColumn(index + 1);
-                                    }}
+                                    onUp={() => moveColumn(index, -1)}
+                                    onDown={() => moveColumn(index, 1)}
                                     onDuplicate={() => {
                                         patch({
                                             columns: [
                                                 ...columns.slice(0, index + 1),
-                                                {
-                                                    ...column,
-                                                    links: [
-                                                        ...(column.links ?? []),
-                                                    ],
-                                                    contacts: [
-                                                        ...(column.contacts ??
-                                                            []),
-                                                    ],
-                                                },
+                                                cloneColumn(column),
                                                 ...columns.slice(index + 1),
                                             ],
                                         });
+
                                         setOpenColumn(index + 1);
                                     }}
-                                    onRemove={() => {
-                                        patch({
-                                            columns: columns.filter(
-                                                (_, i) => i !== index,
-                                            ),
-                                        });
-                                        setOpenColumn(null);
-                                    }}
+                                    onRemove={() => removeColumn(index)}
                                 />
                             </div>
 
@@ -542,6 +604,7 @@ export function FooterEditorPanel({
                                                             !link.label?.trim()
                                                         }
                                                     />
+
                                                     <TextInput
                                                         value={link.href ?? ""}
                                                         onChange={(value) =>
@@ -555,6 +618,7 @@ export function FooterEditorPanel({
                                                             !link.href?.trim()
                                                         }
                                                     />
+
                                                     <Toggle
                                                         checked={
                                                             link.external ??
@@ -571,6 +635,7 @@ export function FooterEditorPanel({
                                                         }
                                                         label="Внешняя ссылка"
                                                     />
+
                                                     {isExternalHref(
                                                         link.href ?? "",
                                                     ) &&
@@ -627,7 +692,8 @@ export function FooterEditorPanel({
                                                                     event.target
                                                                         .value,
                                                             );
-                                                        if (preset)
+
+                                                        if (preset) {
                                                             updateColumn(
                                                                 index,
                                                                 {
@@ -639,12 +705,14 @@ export function FooterEditorPanel({
                                                                     ],
                                                                 },
                                                             );
+                                                        }
                                                     }}
                                                     className="flex-1 rounded-lg border border-dashed border-(--puck-color-border) bg-(--puck-color-surface) px-2 py-2 text-xs font-medium text-(--puck-color-text-secondary) outline-none transition-colors hover:border-(--puck-color-interactive-active)"
                                                 >
                                                     <option value="" disabled>
                                                         ＋ Готовая…
                                                     </option>
+
                                                     {LINK_PRESETS.map(
                                                         (preset) => (
                                                             <option
@@ -774,6 +842,7 @@ export function FooterEditorPanel({
                                                                     },
                                                                 ]}
                                                             />
+
                                                             <TextInput
                                                                 value={
                                                                     contact.text ??
@@ -794,6 +863,7 @@ export function FooterEditorPanel({
                                                                     !contact.text?.trim()
                                                                 }
                                                             />
+
                                                             <TextInput
                                                                 value={
                                                                     contact.href ??
@@ -811,6 +881,7 @@ export function FooterEditorPanel({
                                                                 }
                                                                 placeholder="tel: / mailto: / ссылка (необязательно)"
                                                             />
+
                                                             {suggestion && (
                                                                 <HintChip
                                                                     onClick={() =>
@@ -982,6 +1053,7 @@ export function FooterEditorPanel({
                                 },
                             ],
                         });
+
                         setOpenColumn(columns.length);
                     }}
                 >
