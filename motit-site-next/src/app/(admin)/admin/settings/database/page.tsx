@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -47,10 +48,21 @@ export default function DatabaseSettingsPage() {
     const [notice, setNotice] = useState<Notice | null>(null);
     const [pageError, setPageError] = useState<string | null>(null);
 
-    const loadData = useCallback(async () => {
-        setLoading(true);
-        setPageError(null);
 
+    type LoadResult =
+        | {
+              ok: true;
+              status: "connected" | "disconnected";
+              database: DatabaseInfo | null;
+              backups: BackupInfo[];
+              pageError: string | null;
+          }
+        | {
+              ok: false;
+              error: string;
+          };
+
+    const fetchData = useCallback(async (): Promise<LoadResult> => {
         try {
             const [statusResponse, backupsResponse] = await Promise.all([
                 fetch("/api/admin/database/status", {
@@ -62,54 +74,79 @@ export default function DatabaseSettingsPage() {
             ]);
 
             const statusData = await statusResponse.json().catch(() => ({}));
-            const backupsData = await backupsResponse
-                .json()
-                .catch(() => ({}));
+            const backupsData = await backupsResponse.json().catch(() => ({}));
 
-            if (statusData.status === "connected" && statusData.database) {
-                setStatus("connected");
-                setDatabase(statusData.database);
-            } else {
-                setStatus("disconnected");
-                setDatabase(null);
-            }
-
-            if (backupsResponse.ok) {
-                setBackups(
-                    Array.isArray(backupsData.backups)
-                        ? backupsData.backups
-                        : [],
-                );
-            } else {
+            if (!backupsResponse.ok) {
                 throw new Error(
                     backupsData.error ||
                         "Не удалось получить список резервных копий",
                 );
             }
 
-            if (
-                !statusResponse.ok &&
-                statusData.status !== "disconnected"
-            ) {
-                setPageError(
-                    statusData.error ||
-                        "Не удалось проверить подключение к базе данных",
-                );
-            }
+            const connected =
+                statusData.status === "connected" &&
+                Boolean(statusData.database);
+
+            return {
+                ok: true,
+                status: connected ? "connected" : "disconnected",
+                database: connected ? statusData.database : null,
+                backups: Array.isArray(backupsData.backups)
+                    ? backupsData.backups
+                    : [],
+                pageError:
+                    !statusResponse.ok &&
+                    statusData.status !== "disconnected"
+                        ? statusData.error ||
+                          "Не удалось проверить подключение к базе данных"
+                        : null,
+            };
         } catch (error) {
-            setPageError(
-                error instanceof Error
-                    ? error.message
-                    : "Не удалось загрузить информацию",
-            );
-        } finally {
-            setLoading(false);
+            return {
+                ok: false,
+                error:
+                    error instanceof Error
+                        ? error.message
+                        : "Не удалось загрузить информацию",
+            };
         }
     }, []);
 
+    const applyData = useCallback((result: LoadResult) => {
+        if (!result.ok) {
+            setPageError(result.error);
+            setLoading(false);
+            return;
+        }
+
+        setStatus(result.status);
+        setDatabase(result.database);
+        setBackups(result.backups);
+        setPageError(result.pageError);
+        setLoading(false);
+    }, []);
+
+    const refreshData = useCallback(async () => {
+        setLoading(true);
+        setPageError(null);
+
+        const result = await fetchData();
+        applyData(result);
+    }, [fetchData, applyData]);
+
     useEffect(() => {
-        void loadData();
-    }, [loadData]);
+        let cancelled = false;
+
+        void fetchData().then((result) => {
+            if (!cancelled) {
+                applyData(result);
+            }
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [fetchData, applyData]);
 
     async function createBackup() {
         if (deleting || restoring || creating) return;
@@ -138,7 +175,7 @@ export default function DatabaseSettingsPage() {
                 message: data.message || "Резервная копия создана",
             });
 
-            await loadData();
+            await refreshData();
         } catch (error) {
             setNotice({
                 type: "error",
@@ -186,7 +223,7 @@ export default function DatabaseSettingsPage() {
                 message: data.message || "Резервная копия удалена",
             });
 
-            await loadData();
+            await refreshData();
         } catch (error) {
             setNotice({
                 type: "error",
@@ -238,7 +275,7 @@ export default function DatabaseSettingsPage() {
                     "База данных успешно восстановлена",
             });
 
-            await loadData();
+            await refreshData();
         } catch (error) {
             setNotice({
                 type: "error",
@@ -322,7 +359,7 @@ export default function DatabaseSettingsPage() {
                         creating={creating || deleting || restoring}
                         refreshing={loading || deleting || restoring}
                         onCreate={createBackup}
-                        onRefresh={loadData}
+                        onRefresh={refreshData}
                     />
 
                     <BackupList
@@ -348,6 +385,7 @@ export default function DatabaseSettingsPage() {
             </main>
 
             <RestoreBackupDialog
+                key={selectedBackup?.id ?? "no-backup"}
                 backup={selectedBackup}
                 restoring={restoring}
                 onClose={() => {

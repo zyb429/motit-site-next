@@ -48,3 +48,9 @@ all-changes.txt
 changes-files.txt
 changes.diff
 git-*.txt
+
+# Local recovery archives and deployment backups
+*_recovery_*.tar
+*_recovery_*.tar.gz
+docker-compose.prod.yml.backup-*
+motit-site-next/Dockerfile copy

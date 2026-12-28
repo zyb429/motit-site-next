@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { getPostBySlugPrisma, getPostsPrisma } from "@/lib/db/posts";
+import { getPostBySlugPrisma } from "@/lib/db/posts";
 import { BlogPostActions } from "@/components/blog/BlogPostActions";
 import { Calendar, User, Clock, ArrowLeft, Tag } from "lucide-react";
 import { getSafeImageUrl } from "@/lib/images";

@@ -1,3 +1,4 @@
+
 import { createServer } from "node:http";
 import { Server, type Socket } from "socket.io";
 import Redis from "ioredis";
@@ -6,12 +7,80 @@ import { prisma } from "./src/lib/prisma";
 import { verifySocketToken } from "./src/lib/socket-token";
 
 const PORT = Number(process.env.WS_PORT ?? 3001);
-
 const REDIS_URL = process.env.REDIS_URL ?? "redis://127.0.0.1:6379";
-
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-const httpServer = createServer();
+const REDIS_CHANNELS = ["chat:*", "typing:*", "presence:*", "user:*"] as const;
+
+const DATABASE_PROBE_INTERVAL_MS = 10_000;
+const DATABASE_PROBE_TIMEOUT_MS = 3_000;
+const REDIS_READY_TIMEOUT_MS = 30_000;
+const STARTUP_RETRY_INTERVAL_MS = 5_000;
+
+let shuttingDown = false;
+let startupReady = false;
+let databaseReady = false;
+let subscriptionsReady = false;
+
+let subscriptionPromise: Promise<void> | null = null;
+let databaseProbeInFlight: Promise<void> | null = null;
+let databaseProbeTimer: ReturnType<typeof setInterval> | null = null;
+
+const httpServer = createServer((req, res) => {
+    const pathname = req.url?.split("?")[0];
+
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+
+    if (req.method !== "GET") {
+        res.writeHead(405);
+        res.end(JSON.stringify({ status: "method_not_allowed" }));
+        return;
+    }
+
+    if (pathname === "/health/live") {
+        res.writeHead(200);
+        res.end(
+            JSON.stringify({
+                status: "ok",
+                uptime: process.uptime(),
+            }),
+        );
+        return;
+    }
+
+    if (pathname === "/health/ready") {
+        const redisReady =
+            pub.status === "ready" &&
+            sub.status === "ready" &&
+            presence.status === "ready";
+
+        const ready =
+            startupReady &&
+            databaseReady &&
+            redisReady &&
+            subscriptionsReady &&
+            !shuttingDown;
+
+        res.writeHead(ready ? 200 : 503);
+
+        res.end(
+            JSON.stringify({
+                status: ready ? "ok" : "not_ready",
+                checks: {
+                    database: databaseReady,
+                    redis: redisReady,
+                    subscriptions: subscriptionsReady,
+                },
+            }),
+        );
+
+        return;
+    }
+
+    res.writeHead(404);
+    res.end(JSON.stringify({ status: "not_found" }));
+});
 
 const io = new Server(httpServer, {
     cors: {
@@ -31,6 +100,10 @@ type AuthenticatedSocket = Socket & {
     };
 };
 
+function delay(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function isUuid(value: unknown): value is string {
     return (
         typeof value === "string" &&
@@ -40,9 +113,230 @@ function isUuid(value: unknown): value is string {
     );
 }
 
-function isAuthenticatedSocket(socket: Socket): socket is AuthenticatedSocket {
+function isAuthenticatedSocket(
+    socket: Socket,
+): socket is AuthenticatedSocket {
     return typeof socket.data.userUuid === "string";
 }
+
+// ------------------------------------------------------
+// Dependency readiness
+// ------------------------------------------------------
+
+function waitForRedisReady(
+    client: Redis,
+    label: string,
+    timeoutMs = REDIS_READY_TIMEOUT_MS,
+): Promise<void> {
+    if (client.status === "ready") {
+        return Promise.resolve();
+    }
+
+    return new Promise((resolve, reject) => {
+        let settled = false;
+
+        const cleanup = () => {
+            clearTimeout(timer);
+            client.off("ready", onReady);
+        };
+
+        const finish = (error?: Error) => {
+            if (settled) return;
+
+            settled = true;
+            cleanup();
+
+            if (error) {
+                reject(error);
+            } else {
+                resolve();
+            }
+        };
+
+        const onReady = () => finish();
+
+        const timer = setTimeout(() => {
+            finish(
+                new Error(
+                    `Redis ${label} did not become ready within ${timeoutMs}ms`,
+                ),
+            );
+        }, timeoutMs);
+
+        client.once("ready", onReady);
+
+        // Защита от изменения статуса между первой проверкой
+        // и регистрацией обработчика ready.
+        if (client.status === "ready") {
+            finish();
+        }
+    });
+}
+
+async function ensureRedisSubscriptions(): Promise<void> {
+    if (subscriptionPromise) {
+        return subscriptionPromise;
+    }
+
+    subscriptionsReady = false;
+
+    const operation = sub
+        .psubscribe(...REDIS_CHANNELS)
+        .then(() => {
+            subscriptionsReady = true;
+            console.log("[ws] Redis subscriptions ready");
+        })
+        .catch((error) => {
+            subscriptionsReady = false;
+            console.error("[ws] Redis subscription failed:", error);
+            throw error;
+        });
+
+    subscriptionPromise = operation.finally(() => {
+        subscriptionPromise = null;
+    });
+
+    return subscriptionPromise;
+}
+
+/**
+ * Ограничиваем время ожидания SQL-проверки.
+ *
+ * Важно: Promise.race не отменяет выполняющийся SQL-запрос.
+ * Поэтому сохраняем одну общую операцию и не запускаем
+ * параллельные проверки, пока предыдущая действительно
+ * не завершится.
+ */
+async function probeDatabase(): Promise<void> {
+    if (!databaseProbeInFlight) {
+        const operation = prisma
+            .$queryRaw`SELECT 1`
+            .then(() => {
+                databaseReady = true;
+            })
+            .catch((error) => {
+                databaseReady = false;
+                throw error;
+            })
+            .finally(() => {
+                databaseProbeInFlight = null;
+            });
+
+        databaseProbeInFlight = operation;
+    }
+
+    const currentProbe = databaseProbeInFlight;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    try {
+        await Promise.race([
+            currentProbe,
+            new Promise<never>((_, reject) => {
+                timer = setTimeout(() => {
+                    reject(
+                        new Error(
+                            `Database health check timed out after ${DATABASE_PROBE_TIMEOUT_MS}ms`,
+                        ),
+                    );
+                }, DATABASE_PROBE_TIMEOUT_MS);
+            }),
+        ]);
+    } catch (error) {
+        databaseReady = false;
+        throw error;
+    } finally {
+        if (timer) {
+            clearTimeout(timer);
+        }
+    }
+}
+
+async function initializeDependencies(): Promise<void> {
+    while (!shuttingDown) {
+        try {
+            startupReady = false;
+
+            console.log("[ws] waiting for Redis...");
+
+            await Promise.all([
+                waitForRedisReady(pub, "publisher"),
+                waitForRedisReady(sub, "subscriber"),
+                waitForRedisReady(presence, "presence"),
+            ]);
+
+            await Promise.all([
+                pub.ping(),
+                presence.ping(),
+            ]);
+
+            await ensureRedisSubscriptions();
+            await probeDatabase();
+
+            startupReady = true;
+
+            console.log("[ws] dependencies ready");
+
+            databaseProbeTimer = setInterval(() => {
+                void probeDatabase().catch((error) => {
+                    console.error("[ws] database readiness check failed:", error);
+                });
+            }, DATABASE_PROBE_INTERVAL_MS);
+
+            return;
+        } catch (error) {
+            startupReady = false;
+            databaseReady = false;
+
+            console.error("[ws] dependency initialization failed:", error);
+
+            if (!shuttingDown) {
+                await delay(STARTUP_RETRY_INTERVAL_MS);
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------
+// Redis connection events
+// ------------------------------------------------------
+
+sub.on("error", (error) => {
+    console.error("[ws] Redis subscriber error:", error);
+});
+
+pub.on("error", (error) => {
+    console.error("[ws] Redis publisher error:", error);
+});
+
+presence.on("error", (error) => {
+    console.error("[ws] Redis presence error:", error);
+});
+
+// При потере соединения подписчик больше не считается готовым.
+sub.on("close", () => {
+    subscriptionsReady = false;
+});
+
+sub.on("end", () => {
+    subscriptionsReady = false;
+});
+
+sub.on("reconnecting", () => {
+    subscriptionsReady = false;
+});
+
+// После восстановления соединения проверяем подписки заново.
+// ioredis также поддерживает автоматическое восстановление подписок.
+sub.on("ready", () => {
+    void ensureRedisSubscriptions().catch((error) => {
+        console.error("[ws] Redis resubscription failed:", error);
+    });
+});
+
+// ------------------------------------------------------
+// Chat helpers
+// ------------------------------------------------------
 
 async function isChatMember(
     chatUuid: string,
@@ -119,7 +413,14 @@ async function emitToChatMembers(
     broadcaster.emit(event, payload);
 }
 
-async function publishPresence(userUuid: string, status: "online" | "offline") {
+// ------------------------------------------------------
+// Presence helpers
+// ------------------------------------------------------
+
+async function publishPresence(
+    userUuid: string,
+    status: "online" | "offline",
+) {
     await pub.publish(
         `presence:${userUuid}`,
         JSON.stringify({
@@ -172,23 +473,9 @@ async function loadOnlineUsers(socket: Socket, currentUserUuid: string) {
     }
 }
 
+// ------------------------------------------------------
 // Redis subscriptions
-
-sub.on("error", (error) => {
-    console.error("[ws] Redis subscriber error:", error);
-});
-
-pub.on("error", (error) => {
-    console.error("[ws] Redis publisher error:", error);
-});
-
-presence.on("error", (error) => {
-    console.error("[ws] Redis presence error:", error);
-});
-
-sub.psubscribe("chat:*", "typing:*", "presence:*", "user:*").catch((error) => {
-    console.error("[ws] Redis subscription failed:", error);
-});
+// ------------------------------------------------------
 
 sub.on(
     "pmessage",
@@ -209,7 +496,6 @@ sub.on(
 
                 if (kind === "read") {
                     await emitToChatMembers(chatUuid, "message:read", payload);
-
                     return;
                 }
 
@@ -233,14 +519,11 @@ sub.on(
                         break;
 
                     default:
-                        // Старый API использует канал :messages.
-                        // Он также должен доставлять message:new.
                         eventName = "message:new";
                         break;
                 }
 
                 await emitToChatMembers(chatUuid, eventName, payload);
-
                 return;
             }
 
@@ -254,7 +537,6 @@ sub.on(
                 if (!isUuid(chatUuid)) return;
 
                 await emitToChatMembers(chatUuid, "typing", payload);
-
                 return;
             }
 
@@ -386,6 +668,7 @@ io.on("connection", (socket) => {
     // ----------------------------------------------------
     // Chat rooms
     // ----------------------------------------------------
+
     socket.on(
         "chat:join",
         async (
@@ -524,6 +807,10 @@ io.on("connection", (socket) => {
 
 httpServer.listen(PORT, () => {
     console.log(`[ws] listening on :${PORT}`);
+    console.log("[ws] readiness: /health/ready");
+    console.log("[ws] liveness: /health/live");
+
+    void initializeDependencies();
 });
 
 // ------------------------------------------------------
@@ -531,9 +818,23 @@ httpServer.listen(PORT, () => {
 // ------------------------------------------------------
 
 async function shutdown() {
+    if (shuttingDown) return;
+
+    shuttingDown = true;
+    startupReady = false;
+    databaseReady = false;
+    subscriptionsReady = false;
+
     console.log("[ws] shutting down...");
 
-    io.close();
+    if (databaseProbeTimer) {
+        clearInterval(databaseProbeTimer);
+        databaseProbeTimer = null;
+    }
+
+    await new Promise<void>((resolve) => {
+        io.close(() => resolve());
+    });
 
     await Promise.allSettled([
         pub.quit(),
@@ -542,9 +843,7 @@ async function shutdown() {
         prisma.$disconnect(),
     ]);
 
-    httpServer.close(() => {
-        process.exit(0);
-    });
+    process.exit(0);
 }
 
 process.on("SIGINT", () => void shutdown());

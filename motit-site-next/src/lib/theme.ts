@@ -24,7 +24,6 @@ type ParsedColor = RGB & {
 type SitePalette = Record<string, string>;
 
 const DEFAULT_ACCENT = "#0b8f86";
-const NEUTRAL = "#ffffff";
 
 function clamp(value: number, min: number, max: number): number {
     return Math.min(max, Math.max(min, value));

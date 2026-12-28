@@ -39,3 +39,38 @@ generated/
 private-backups/
 database_backups/
 mysql_data*/
+
+# Additional local caches
+.turbo/
+.npm/
+.pnpm-store/
+.yarn/
+.cache/
+
+# Local databases
+*.sqlite
+*.sqlite3
+*.db
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local credentials
+.npmrc
+
+# Temporary files
+tmp/
+temp/
+
+# Local failed dependencies
+node_modules.failed/
+
+# Local change reports and backups
+changes.txt
+changes.diff
+package.json.before-*
+package-lock.before-*
+project_structure.txt

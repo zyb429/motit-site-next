@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertTriangle, X } from "lucide-react";
 import type { BackupInfo } from "./BackupList";
 
@@ -18,10 +19,6 @@ export default function RestoreBackupDialog({
     onConfirm,
 }: Props) {
     const [confirmation, setConfirmation] = useState("");
-
-    useEffect(() => {
-        setConfirmation("");
-    }, [backup?.id]);
 
     if (!backup) return null;
 
