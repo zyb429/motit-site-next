@@ -7,6 +7,8 @@ import { Providers } from "./providers";
 import { getSiteSettings } from "@/lib/db/site-settings";
 import { toSvgDataUrl } from "@/lib/svg";
 
+export const dynamic = "force-dynamic";
+
 const inter = Inter({
     subsets: ["latin", "cyrillic"],
     variable: "--font-inter",

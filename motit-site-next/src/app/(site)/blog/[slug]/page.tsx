@@ -72,18 +72,6 @@ interface BlogPostPageProps {
         | undefined;
 }
 
-export async function generateStaticParams() {
-    try {
-        const posts = await getPostsPrisma({ status: "published", take: 20 });
-        return posts
-            .filter((p) => p.slug)
-            .map((p) => ({ slug: p.slug as string }));
-    } catch (error) {
-        console.error("Error generating static params:", error);
-        return [];
-    }
-}
-
 export async function generateMetadata({
     params,
 }: BlogPostPageProps): Promise<Metadata> {

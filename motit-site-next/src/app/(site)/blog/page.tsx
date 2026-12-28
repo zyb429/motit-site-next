@@ -20,26 +20,6 @@ export const metadata: Metadata = {
     description: "Новости, статьи и обновления от Motit",
 };
 
-export async function generateStaticParams() {
-    try {
-        const postsPerPage = await getPostsPerPage();
-        const allPosts = await getPostsPrisma({
-            status: "published",
-            take: 1000,
-        });
-        const total = allPosts.length;
-        const totalPages = Math.ceil(total / postsPerPage);
-        const pagesToGenerate = Math.min(totalPages, 10);
-
-        return Array.from({ length: pagesToGenerate }, (_, i) => ({
-            page: String(i + 1),
-        }));
-    } catch (error) {
-        console.error("Error generating static params:", error);
-        return [];
-    }
-}
-
 function pluralizePosts(n: number): string {
     const mod10 = n % 10;
     const mod100 = n % 100;
