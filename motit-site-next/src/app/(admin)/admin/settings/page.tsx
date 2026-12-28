@@ -16,6 +16,7 @@ import {
     Home,
     Upload,
     ShieldCheck,
+    Database,
 } from "lucide-react";
 
 const SECTIONS = [
@@ -102,6 +103,12 @@ const SECTIONS = [
         icon: Upload,
         title: "Доступные к загрузке файлы",
         desc: "Добавление и удаление типов файлов, которые можно загрузить на сервер",
+    },
+    {
+        href: "/admin/settings/database",
+        icon: Database,
+        title: "База данных",
+        desc: "Состояние БД, резервные копии и восстановление",
     },
 ];
 
