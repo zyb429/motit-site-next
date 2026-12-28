@@ -24,7 +24,7 @@ export async function POST(
         return NextResponse.json({ error: "Bad version id" }, { status: 400 });
     }
 
-    const ok = await rollbackPuckVersion(key, versionId);
+    const ok = await rollbackPuckVersion(key, versionId, user.id);
     if (!ok) {
         return NextResponse.json(
             { error: "Version not found" },
