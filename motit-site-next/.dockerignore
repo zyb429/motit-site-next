@@ -28,3 +28,14 @@ generated/
 # Local editor files
 *.swp
 *.swo
+
+# Backup files
+*.bak
+*.backup
+*.old
+*.orig
+
+# Local database and backup directories
+private-backups/
+database_backups/
+mysql_data*/

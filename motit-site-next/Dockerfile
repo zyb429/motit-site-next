@@ -1,4 +1,3 @@
-
 # syntax=docker/dockerfile:1
 
 # ============================================
@@ -6,7 +5,9 @@
 # ============================================
 FROM node:22-alpine AS base
 
-RUN apk add --no-cache libc6-compat openssl
+RUN apk add --no-cache \
+    libc6-compat \
+    openssl
 
 WORKDIR /app
 
@@ -35,10 +36,13 @@ ARG NEXT_PUBLIC_S3_URL
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Публичные переменные встраиваются в клиентскую сборку.
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 ENV NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL}
 ENV NEXT_PUBLIC_S3_URL=${NEXT_PUBLIC_S3_URL}
+
+# Временный адрес Redis исключительно для Next.js build.
+# Не используется production runtime.
+ENV REDIS_URL=redis://127.0.0.1:6379
 
 RUN npm run build
 
@@ -74,11 +78,14 @@ CMD ["npm", "run", "ws"]
 
 
 # ============================================
-# PROD — минимальный Next.js standalone runtime
+# PROD — Next.js standalone runtime
 # ============================================
 FROM node:22-alpine AS prod
 
-RUN apk add --no-cache libc6-compat openssl
+RUN apk add --no-cache \
+    libc6-compat \
+    openssl \
+    mariadb-client
 
 WORKDIR /app
 
@@ -88,7 +95,9 @@ ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 
 RUN addgroup --system --gid 1001 nodejs \
-    && adduser --system --uid 1001 nextjs
+    && adduser --system --uid 1001 nextjs \
+    && mkdir -p /app/private-backups/database \
+    && chown -R nextjs:nodejs /app/private-backups
 
 COPY --from=builder --chown=nextjs:nodejs \
     /app/public ./public
@@ -110,6 +119,8 @@ CMD ["node", "server.js"]
 # DEV — локальная Docker-разработка
 # ============================================
 FROM base AS dev
+
+RUN apk add --no-cache mariadb-client
 
 COPY . .
 

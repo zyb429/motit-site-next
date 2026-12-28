@@ -87,8 +87,8 @@ services:
     env_file:
       - ./.env.production
     environment:
-      DATABASE_URL: "mysql://${MYSQL_USER:-motit_user}:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env.production}@mysql:3306/${MYSQL_DATABASE:-motit_site}?connection_limit=5&pool_timeout=30&connect_timeout=30"
-      SHADOW_DATABASE_URL: "mysql://${MYSQL_USER:-motit_user}:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env.production}@mysql:3306/${MYSQL_DATABASE:-motit_site}?connection_limit=5&pool_timeout=30&connect_timeout=30"
+      DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in .env.production}"
+      SHADOW_DATABASE_URL: "${SHADOW_DATABASE_URL:?Set SHADOW_DATABASE_URL in .env.production}"
     depends_on:
       mysql:
         condition: service_healthy
@@ -108,8 +108,13 @@ services:
     env_file:
       - ./.env.production
     environment:
-      DATABASE_URL: "mysql://${MYSQL_USER:-motit_user}:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env.production}@mysql:3306/${MYSQL_DATABASE:-motit_site}?connection_limit=5&pool_timeout=30&connect_timeout=30"
-      SHADOW_DATABASE_URL: "mysql://${MYSQL_USER:-motit_user}:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env.production}@mysql:3306/${MYSQL_DATABASE:-motit_site}?connection_limit=5&pool_timeout=30&connect_timeout=30"
+      DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in .env.production}"
+      SHADOW_DATABASE_URL: "${SHADOW_DATABASE_URL:?Set SHADOW_DATABASE_URL in .env.production}"
+
+      DATABASE_BACKUP_DIR: /app/private-backups/database
+      MARIADB_DUMP_BIN: mariadb-dump
+      MARIADB_BIN: mariadb
+
       REDIS_URL: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.production}@redis:6379"
       S3_ENDPOINT: http://minio:9000
       S3_PROXY_TARGET: "http://minio:9000/${S3_BUCKET:-motit-uploads}"
@@ -124,6 +129,8 @@ services:
       HOSTNAME: 0.0.0.0
       PORT: 3000
       NEXT_TELEMETRY_DISABLED: "1"
+    volumes:
+      - database_backups:/app/private-backups/database
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
     depends_on:
@@ -153,8 +160,8 @@ services:
     env_file:
       - ./.env.production
     environment:
-      DATABASE_URL: "mysql://${MYSQL_USER:-motit_user}:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env.production}@mysql:3306/${MYSQL_DATABASE:-motit_site}?connection_limit=5&pool_timeout=30&connect_timeout=30"
-      SHADOW_DATABASE_URL: "mysql://${MYSQL_USER:-motit_user}:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env.production}@mysql:3306/${MYSQL_DATABASE:-motit_site}?connection_limit=5&pool_timeout=30&connect_timeout=30"
+      DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in .env.production}"
+      SHADOW_DATABASE_URL: "${SHADOW_DATABASE_URL:?Set SHADOW_DATABASE_URL in .env.production}"
       REDIS_URL: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.production}@redis:6379"
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env.production}
@@ -186,3 +193,4 @@ volumes:
   mysql_data:
   minio_data:
   redis_data:
+  database_backups:
