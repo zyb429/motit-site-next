@@ -1,7 +1,4 @@
 services:
-  # ============================================
-  # ИНФРАСТРУКТУРА (общая для dev и prod)
-  # ============================================
   mysql:
     image: mysql:8.0
     container_name: motit-mysql
@@ -74,9 +71,6 @@ services:
       timeout: 3s
       retries: 10
 
-  # ============================================
-  # APP — DEV (hot-reload, bind mount)
-  # ============================================
   app-dev:
     build:
       context: ./motit-site-next
@@ -97,6 +91,9 @@ services:
     environment:
       DATABASE_URL: "mysql://motit_user:MotitSecure2024%21@mysql:3306/motit_site?connection_limit=3&pool_timeout=30&connect_timeout=30"
       SHADOW_DATABASE_URL: "mysql://motit_user:MotitSecure2024%21@mysql:3306/motit_site_shadow?connection_limit=3&pool_timeout=30&connect_timeout=30"
+      DATABASE_BACKUP_DIR: /app/private-backups/database
+      MARIADB_DUMP_BIN: mariadb-dump
+      MARIADB_BIN: mariadb
       REDIS_URL: "redis://redis:6379"
       S3_ENDPOINT: "http://minio:9000"
       S3_PROXY_TARGET: "http://minio:9000/motit-uploads"
@@ -112,6 +109,7 @@ services:
       - /app/node_modules
       - /app/.next
       - /app/generated
+      - ./backups/database:/app/private-backups/database
     working_dir: /app
     ulimits:
       nproc:
@@ -146,9 +144,6 @@ services:
         - action: rebuild
           path: ./motit-site-next/package.json
 
-  # ============================================
-  # WS (WebSocket-сервер)
-  # ============================================
   ws:
     build:
       context: ./motit-site-next
@@ -182,7 +177,7 @@ services:
         - "CMD"
         - "node"
         - "-e"
-        - "const s=require('net').connect(3001,'127.0.0.1');s.on('connect',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1))"
+        - "const s=require('node:net').connect(3001,'127.0.0.1');s.on('connect',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1))"
       interval: 30s
       timeout: 5s
       retries: 3
