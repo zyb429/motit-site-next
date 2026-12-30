@@ -1,15 +1,28 @@
-﻿// src/app/api/upload/route.ts
-export const dynamic = "force-dynamic";
+﻿
+// src/app/api/upload/route.ts
+
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { randomUUID } from "crypto";
+
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { uploadToS3, describeS3Error } from "@/lib/s3";
+import {
+    uploadToS3,
+    uploadToPrivateS3,
+    describeS3Error,
+} from "@/lib/s3";
 import { getAllowedMime } from "@/lib/settings";
+import { sanitizeSvg } from "@/lib/security/sanitize-svg";
 
-const MAX_SIZE = 50 * 1024 * 1024; // 20 МБ на файл
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-// Если браузер не отдал MIME, определяем по расширению
+const MAX_SIZE = 50 * 1024 * 1024;
+const MAX_FILES = 5;
+
+const UUID_REGEX =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const EXT_MIME_MAP: Record<string, string> = {
     png: "image/png",
     jpg: "image/jpeg",
@@ -65,59 +78,273 @@ const EXT_MIME_MAP: Record<string, string> = {
     aac: "audio/aac",
 };
 
-function resolveMime(file: File): string {
-    if (file.type && file.type !== "application/octet-stream") {
-        return file.type;
+type PreparedFile = {
+    file: File;
+    extension: string;
+    mime: string;
+};
+
+function jsonError(message: string, status: number) {
+    return NextResponse.json(
+        { error: message },
+        {
+            status,
+            headers: {
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        },
+    );
+}
+
+function getExtension(name: string): string {
+    const index = name.lastIndexOf(".");
+
+    if (index <= 0 || index === name.length - 1) {
+        return "";
     }
-    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-    return EXT_MIME_MAP[ext] ?? "application/octet-stream";
+
+    return name.slice(index + 1).toLowerCase();
 }
 
 /**
- * Разрешённые символы для папки: буквы, цифры, дефис, подчёркивание, слэш.
- * Защита от path traversal (`..`, `//`, абсолютные пути).
+ * Проверяет папку, не исправляя и не вырезая из неё символы.
+ * Некорректные значения отклоняются, а не превращаются
+ * в потенциально другой путь.
  */
-function sanitizeFolder(raw: string | null): string {
-    if (!raw) return "";
-    return raw
-        .trim()
-        .replace(/^\/+|\/+$/g, "") // убрать ведущие/хвостовые слэши
-        .replace(/[^a-zA-Z0-9/_-]/g, "") // только безопасные символы
-        .replace(/\/+/g, "/") // убрать двойные слэши
-        .replace(/\.\./g, ""); // убрать ".."
+function parseFolder(value: FormDataEntryValue | null): {
+    folder: string;
+    chatUuid: string | null;
+} | null {
+    if (value === null || value === "") {
+        return {
+            folder: "",
+            chatUuid: null,
+        };
+    }
+
+    if (typeof value !== "string") {
+        return null;
+    }
+
+    const folder = value.trim();
+
+    if (
+        folder.length === 0 ||
+        folder.length > 180 ||
+        folder.startsWith("/") ||
+        folder.endsWith("\\") ||
+        folder.includes("\\")
+    ) {
+        return null;
+    }
+
+    const segments = folder.split("/");
+
+    if (
+        segments.some(
+            (segment) =>
+                !segment ||
+                segment === "." ||
+                segment === ".." ||
+                segment.length > 64 ||
+                !/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(segment),
+        )
+    ) {
+        return null;
+    }
+
+    // Папка chat зарезервирована только для приватных вложений.
+    if (segments[0].toLowerCase() === "chat") {
+        if (
+            segments.length !== 2 ||
+            segments[0] !== "chat" ||
+            !UUID_REGEX.test(segments[1])
+        ) {
+            return null;
+        }
+
+        return {
+            folder: `chat/${segments[1]}`,
+            chatUuid: segments[1],
+        };
+    }
+
+    return {
+        folder,
+        chatUuid: null,
+    };
+}
+
+function hasPngSignature(buffer: Buffer): boolean {
+    return (
+        buffer.length >= 8 &&
+        buffer.subarray(0, 8).equals(
+            Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+        )
+    );
+}
+
+function hasJpegSignature(buffer: Buffer): boolean {
+    return (
+        buffer.length >= 3 &&
+        buffer[0] === 0xff &&
+        buffer[1] === 0xd8 &&
+        buffer[2] === 0xff
+    );
+}
+
+function hasGifSignature(buffer: Buffer): boolean {
+    const signature = buffer.subarray(0, 6).toString("ascii");
+
+    return signature === "GIF87a" || signature === "GIF89a";
+}
+
+function hasWebpSignature(buffer: Buffer): boolean {
+    return (
+        buffer.length >= 12 &&
+        buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+        buffer.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+}
+
+function hasPdfSignature(buffer: Buffer): boolean {
+    return buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+}
+
+function validateFileSignature(
+    buffer: Buffer,
+    mime: string,
+): boolean {
+    switch (mime) {
+        case "image/png":
+            return hasPngSignature(buffer);
+
+        case "image/jpeg":
+            return hasJpegSignature(buffer);
+
+        case "image/gif":
+            return hasGifSignature(buffer);
+
+        case "image/webp":
+            return hasWebpSignature(buffer);
+
+        case "application/pdf":
+            return hasPdfSignature(buffer);
+
+        default:
+            // Для остальных типов требуется отдельная проверка
+            // сигнатуры или безопасная обработка при выдаче.
+            return true;
+    }
 }
 
 export async function POST(request: NextRequest) {
     try {
         const user = await getCurrentUser();
+
         if (!user) {
-            return NextResponse.json(
-                { error: "Не авторизован" },
-                { status: 401 },
-            );
+            return jsonError("Не авторизован", 401);
         }
 
-        // Настройки берём из БД (админ редактирует через /admin/settings/upload)
-        const allowedMime = new Set(await getAllowedMime());
+        // Проверяем Content-Length до разбора multipart,
+        // если заголовок передан клиентом.
+        const contentLengthHeader = request.headers.get("content-length");
+
+        if (contentLengthHeader !== null) {
+            const contentLength = Number(contentLengthHeader);
+
+            const maxRequestSize =
+                MAX_SIZE * MAX_FILES + 1024 * 1024;
+
+            if (
+                !Number.isSafeInteger(contentLength) ||
+                contentLength < 0 ||
+                contentLength > maxRequestSize
+            ) {
+                return jsonError("Слишком большой запрос", 413);
+            }
+        }
 
         const formData = await request.formData();
-        const files = formData.getAll("files") as File[];
+        const files = formData.getAll("files");
 
         if (files.length === 0) {
-            return NextResponse.json(
-                { error: "Файлы не найдены" },
-                { status: 400 },
-            );
+            return jsonError("Файлы не найдены", 400);
         }
-        if (files.length > 5) {
-            return NextResponse.json(
-                { error: "Не больше 5 файлов за раз" },
-                { status: 400 },
+
+        if (files.length > MAX_FILES) {
+            return jsonError(
+                `Не больше ${MAX_FILES} файлов за раз`,
+                400,
             );
         }
 
-        // Папка из формы (Puck-поля сертификатов/политики шлют "certificates" / "policies")
-        const folder = sanitizeFolder(formData.get("folder") as string | null);
+        if (!files.every((item): item is File => item instanceof File)) {
+            return jsonError("Некорректный формат загрузки", 400);
+        }
+
+        const folderResult = parseFolder(formData.get("folder"));
+
+        if (!folderResult) {
+            return jsonError("Некорректная папка загрузки", 400);
+        }
+
+        const { folder, chatUuid } = folderResult;
+
+        // Приватная папка чата доступна только его участникам.
+        if (chatUuid) {
+            const membership = await prisma.chat_members.findUnique({
+                where: {
+                    chat_uuid_user_uuid: {
+                        chat_uuid: chatUuid,
+                        user_uuid: user.uuid,
+                    },
+                },
+                select: {
+                    id: true,
+                },
+            });
+
+            if (!membership) {
+                return jsonError(
+                    "Нет доступа к этому чату",
+                    403,
+                );
+            }
+        }
+
+        const allowedMime = new Set(await getAllowedMime());
+
+        // Сначала проверяем метаданные всех файлов.
+        // Это позволяет не начинать загрузку, если один из файлов
+        // заведомо имеет запрещённый размер или тип.
+        const preparedFiles: PreparedFile[] = [];
+
+        for (const file of files) {
+            if (file.size <= 0 || file.size > MAX_SIZE) {
+                return jsonError(
+                    `Недопустимый размер файла: ${file.name}`,
+                    400,
+                );
+            }
+
+            const extension = getExtension(file.name);
+            const mime = EXT_MIME_MAP[extension];
+
+            if (!mime || !allowedMime.has(mime)) {
+                return jsonError(
+                    `Недопустимый тип файла: ${file.name}`,
+                    400,
+                );
+            }
+
+            preparedFiles.push({
+                file,
+                extension,
+                mime,
+            });
+        }
 
         const created: {
             id: number;
@@ -128,43 +355,73 @@ export async function POST(request: NextRequest) {
             size: number | null;
         }[] = [];
 
-        for (const file of files) {
-            const mime = resolveMime(file);
+        for (const item of preparedFiles) {
+            const { file, extension, mime } = item;
 
-            if (!allowedMime.has(mime)) {
-                return NextResponse.json(
-                    { error: `Недопустимый тип файла: ${file.name} (${mime})` },
-                    { status: 400 },
+            let buffer: Buffer<ArrayBufferLike> = Buffer.from(
+                await file.arrayBuffer(),
+            );
+
+            // Повторная проверка размера после чтения.
+            if (buffer.length <= 0 || buffer.length > MAX_SIZE) {
+                return jsonError(
+                    `Недопустимый размер файла: ${file.name}`,
+                    400,
                 );
             }
-            if (file.size > MAX_SIZE) {
-                return NextResponse.json(
-                    { error: `Файл ${file.name} больше 20 МБ` },
-                    { status: 400 },
+
+            if (mime === "image/svg+xml") {
+                try {
+                    // SVG не запрещаем: пропускаем через санитайзер.
+                    buffer = sanitizeSvg(buffer);
+                } catch {
+                    return jsonError(
+                        `SVG-файл ${file.name} не прошёл проверку безопасности`,
+                        400,
+                    );
+                }
+
+                if (
+                    !Buffer.isBuffer(buffer) ||
+                    buffer.length === 0 ||
+                    buffer.length > MAX_SIZE
+                ) {
+                    return jsonError(
+                        `Некорректный SVG-файл: ${file.name}`,
+                        400,
+                    );
+                }
+            } else if (!validateFileSignature(buffer, mime)) {
+                return jsonError(
+                    `Содержимое файла ${file.name} не соответствует его расширению`,
+                    400,
                 );
             }
 
-            const buffer = Buffer.from(await file.arrayBuffer());
-            const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
-
-            // Если folder задан — кладём в него, иначе в uploads/
             const key = folder
-                ? `${folder}/${randomUUID()}.${ext}`
-                : `uploads/${randomUUID()}.${ext}`;
+                ? `${folder}/${randomUUID()}.${extension}`
+                : `uploads/${randomUUID()}.${extension}`;
 
-            // uploadToS3 делает ensureBucket() + логирование причины ошибки
-            const url = await uploadToS3({
-                key,
-                body: buffer,
-                contentType: mime,
-            });
+            // Вложения чатов отправляем только в приватный бакет.
+            // Все остальные файлы — в публичный.
+            const url = chatUuid
+                ? await uploadToPrivateS3({
+                      key,
+                      body: buffer,
+                      contentType: mime,
+                  })
+                : await uploadToS3({
+                      key,
+                      body: buffer,
+                      contentType: mime,
+                  });
 
             const record = await prisma.files.create({
                 data: {
                     document_id: randomUUID(),
                     name: file.name,
                     mime,
-                    size: file.size,
+                    size: buffer.length,
                     url,
                     provider: "s3",
                     folder_path: folder || null,
@@ -183,20 +440,23 @@ export async function POST(request: NextRequest) {
             });
         }
 
-        return NextResponse.json(created);
+        return NextResponse.json(created, {
+            status: 200,
+            headers: {
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        });
     } catch (error) {
-        // FIX: заменяем `error: any` на типизированный разбор.
-        // Разворачиваем причину S3, если она есть, — иначе глухое ECONNRESET.
         const s3Info = describeS3Error(error);
+
         console.error("[api/upload] error:", {
             name: s3Info.name,
             message: s3Info.message,
             code: s3Info.code,
             s3: s3Info.httpStatusCode ? s3Info : undefined,
         });
-        return NextResponse.json(
-            { error: "Внутренняя ошибка сервера" },
-            { status: 500 },
-        );
+
+        return jsonError("Внутренняя ошибка сервера", 500);
     }
 }

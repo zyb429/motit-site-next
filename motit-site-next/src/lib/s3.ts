@@ -1,3 +1,4 @@
+
 import {
     S3Client,
     PutObjectCommand,
@@ -6,38 +7,196 @@ import {
     CopyObjectCommand,
     DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
+
 import { NodeHttpHandler } from "@smithy/node-http-handler";
 
 /**
- * Снимает обрамляющие кавычки из значения env.
- * Например: '"true"' -> 'true'.
+ * Убирает внешние кавычки из значения env.
  */
-function envString(name: string, fallback: string): string {
+
+/**
+ * Убирает внешние кавычки из значения env.
+ */
+function envString(
+    name: string,
+    fallback: string,
+): string {
     const raw = process.env[name];
 
-    if (raw == null) return fallback;
+    if (raw == null) {
+        return fallback;
+    }
 
-    return raw.replace(/^["']|["']$/g, "");
+    return raw.replace(/^["']|["']$/g, "").trim();
 }
 
-function envBool(name: string, fallback: boolean): boolean {
-    const raw = envString(name, "");
+function envBool(
+    name: string,
+    fallback: boolean,
+): boolean {
+    const raw = envString(name, "").toLowerCase();
 
-    if (raw === "") return fallback;
+    if (raw === "") {
+        return fallback;
+    }
 
-    return raw === "true" || raw === "1";
+    if (raw === "true" || raw === "1") {
+        return true;
+    }
+
+    if (raw === "false" || raw === "0") {
+        return false;
+    }
+
+    throw new Error(`Invalid boolean environment variable: ${name}`);
 }
 
-const endpoint = envString("S3_ENDPOINT", "http://localhost:9000");
+// APP_ENV определяет целевое окружение приложения.
+// NODE_ENV оставляем под управлением Next.js.
+const appEnv = envString(
+    "APP_ENV",
+    process.env.NODE_ENV === "production"
+        ? "production"
+        : "development",
+);
 
-const region = envString("S3_REGION", "us-east-1");
+if (appEnv !== "production" && appEnv !== "development") {
+    throw new Error("APP_ENV must be production or development");
+}
 
-const accessKeyId = envString("S3_ACCESS_KEY_ID", "minioadmin");
+const isProduction = appEnv === "production";
 
-const secretAccessKey = envString("S3_SECRET_ACCESS_KEY", "minioadmin");
+const endpoint = envString(
+    "S3_ENDPOINT",
+    isProduction ? "" : "http://localhost:9000",
+);
 
-const forcePathStyle = envBool("S3_FORCE_PATH_STYLE", true);
+const region = envString(
+    "S3_REGION",
+    "us-east-1",
+);
 
+/**
+ * Обязательные переменные окружения.
+ */
+function requiredEnv(
+    name: string,
+    fallback?: string,
+): string {
+    const value = envString(
+        name,
+        fallback ?? "",
+    );
+
+    if (!value) {
+        throw new Error(
+            `Missing required environment variable: ${name}`,
+        );
+    }
+
+    if (
+        isProduction &&
+        (
+            value === "minioadmin" ||
+            value === "minioadmin123"
+        )
+    ) {
+        throw new Error(
+            `Unsafe default value for ${name} in production`,
+        );
+    }
+
+    return value;
+}
+
+const accessKeyId = requiredEnv(
+    "S3_ACCESS_KEY_ID",
+    isProduction ? undefined : "minioadmin",
+);
+
+const secretAccessKey = requiredEnv(
+    "S3_SECRET_ACCESS_KEY",
+    isProduction ? undefined : "minioadmin",
+);
+
+const forcePathStyle = envBool(
+    "S3_FORCE_PATH_STYLE",
+    true,
+);
+
+const autoCreateBuckets = envBool(
+    "S3_AUTO_CREATE_BUCKETS",
+    !isProduction,
+);
+
+export const S3_BUCKET = envString(
+    "S3_BUCKET",
+    "motit-uploads",
+);
+
+export const S3_PRIVATE_BUCKET = envString(
+    "S3_PRIVATE_BUCKET",
+    "motit-private",
+);
+
+export const S3_PUBLIC_URL = envString(
+    "S3_PUBLIC_URL",
+    "/files",
+);
+
+/**
+ * Проверяет ключ S3-объекта.
+ */
+function validateS3Key(key: string): void {
+    if (
+        typeof key !== "string" ||
+        key.length === 0 ||
+        key.length > 1024 ||
+        key.startsWith("/") ||
+        key.includes("\\") ||
+        /[\u0000-\u001f\u007f]/.test(key) ||
+        key.split("/").some(
+            (segment) =>
+                segment.length === 0 ||
+                segment === "." ||
+                segment === "..",
+        )
+    ) {
+        throw new Error(
+            "Некорректный ключ S3-объекта",
+        );
+    }
+}
+
+/**
+ * Проверяет имя бакета.
+ */
+function validateBucketName(bucket: string): void {
+    if (
+        !bucket ||
+        bucket.length < 3 ||
+        bucket.length > 63 ||
+        !/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/.test(bucket) ||
+        bucket.includes("..") ||
+        bucket.includes(".-") ||
+        bucket.includes("-.")
+    ) {
+        throw new Error("Некорректное имя S3-бакета");
+    }
+}
+
+validateBucketName(S3_BUCKET);
+validateBucketName(S3_PRIVATE_BUCKET);
+
+if (S3_BUCKET === S3_PRIVATE_BUCKET) {
+    throw new Error(
+        "Public and private S3 buckets must be different",
+    );
+}
+
+/**
+ * Клиент S3 / MinIO.
+ */
 export const s3 = new S3Client({
     region,
     endpoint,
@@ -53,20 +212,19 @@ export const s3 = new S3Client({
     }),
 });
 
-export const S3_BUCKET = envString("S3_BUCKET", "motit-uploads");
-
-export const S3_PRIVATE_BUCKET = envString(
-    "S3_PRIVATE_BUCKET",
-    "motit-private",
-);
-
-export const S3_PUBLIC_URL = envString("S3_PUBLIC_URL", "/files");
-
+/**
+ * Формирует публичный URL.
+ */
 export function publicUrl(key: string): string {
-    const base = S3_PUBLIC_URL.replace(/\/+$/, "");
-    const normalizedKey = key.replace(/^\/+/, "");
+    validateS3Key(key);
 
-    return `${base}/${normalizedKey}`;
+    const base = S3_PUBLIC_URL.replace(/\/+$/, "");
+    const encodedKey = key
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/");
+
+    return `${base}/${encodedKey}`;
 }
 
 type S3ErrorLike = {
@@ -82,41 +240,64 @@ type S3ErrorLike = {
     };
 };
 
-function getHttpStatus(err: unknown): number | undefined {
-    if (typeof err !== "object" || err === null) {
+function getHttpStatus(
+    error: unknown,
+): number | undefined {
+    if (
+        typeof error !== "object" ||
+        error === null
+    ) {
         return undefined;
     }
 
-    return (err as S3ErrorLike).$metadata?.httpStatusCode;
+    return (
+        error as S3ErrorLike
+    ).$metadata?.httpStatusCode;
 }
 
-export function describeS3Error(err: unknown) {
-    const candidate = err as S3ErrorLike;
+/**
+ * Безопасное представление ошибки S3 для логов.
+ */
+export function describeS3Error(error: unknown) {
+    if (
+        typeof error !== "object" ||
+        error === null
+    ) {
+        return {
+            message: String(error),
+        };
+    }
+
+    const candidate = error as S3ErrorLike;
 
     return {
-        name: candidate?.name,
-        message: candidate?.message,
-        code: candidate?.cause?.code,
-        cause: candidate?.cause,
-        httpStatusCode: candidate?.$metadata?.httpStatusCode,
-        attempts: candidate?.$metadata?.attempts,
-        requestId: candidate?.$metadata?.requestId,
+        name: candidate.name,
+        message: candidate.message,
+        code: candidate.cause?.code,
+        httpStatusCode:
+            candidate.$metadata?.httpStatusCode,
+        attempts: candidate.$metadata?.attempts,
+        requestId: candidate.$metadata?.requestId,
     };
 }
 
 /**
- * Проверяет существование бакета и создаёт его,
- * если MinIO вернул 404.
+ * Проверяет существование бакета.
  *
- * Кеширование выполняется отдельно для каждого бакета.
+ * В production автоматическое создание запрещено
+ * по умолчанию.
  */
-async function ensureBucketExists(bucket: string): Promise<void> {
+async function ensureBucketExists(
+    bucket: string,
+): Promise<void> {
     try {
         await s3.send(
             new HeadBucketCommand({
                 Bucket: bucket,
             }),
         );
+
+        return;
     } catch (error) {
         const status = getHttpStatus(error);
 
@@ -124,19 +305,26 @@ async function ensureBucketExists(bucket: string): Promise<void> {
             throw error;
         }
 
-        try {
-            await s3.send(
-                new CreateBucketCommand({
-                    Bucket: bucket,
-                }),
+        if (!autoCreateBuckets) {
+            throw new Error(
+                `S3 bucket "${bucket}" does not exist. ` +
+                "Create it before starting the application.",
             );
+        }
+    }
 
-            console.log(`[s3] bucket "${bucket}" создан`);
-        } catch (createError) {
-            // 409 означает, что бакет уже создал другой запрос.
-            if (getHttpStatus(createError) !== 409) {
-                throw createError;
-            }
+    try {
+        await s3.send(
+            new CreateBucketCommand({
+                Bucket: bucket,
+            }),
+        );
+
+        console.log(`[s3] bucket "${bucket}" создан`);
+    } catch (error) {
+        // Другой процесс мог создать бакет одновременно.
+        if (getHttpStatus(error) !== 409) {
+            throw error;
         }
     }
 }
@@ -146,7 +334,9 @@ let privateBucketReady: Promise<void> | null = null;
 
 export function ensureBucket(): Promise<void> {
     if (!publicBucketReady) {
-        publicBucketReady = ensureBucketExists(S3_BUCKET).catch((error) => {
+        publicBucketReady = ensureBucketExists(
+            S3_BUCKET,
+        ).catch((error) => {
             publicBucketReady = null;
             throw error;
         });
@@ -157,25 +347,40 @@ export function ensureBucket(): Promise<void> {
 
 export function ensurePrivateBucket(): Promise<void> {
     if (!privateBucketReady) {
-        privateBucketReady = ensureBucketExists(S3_PRIVATE_BUCKET).catch(
-            (error) => {
-                privateBucketReady = null;
-                throw error;
-            },
-        );
+        privateBucketReady = ensureBucketExists(
+            S3_PRIVATE_BUCKET,
+        ).catch((error) => {
+            privateBucketReady = null;
+            throw error;
+        });
     }
 
     return privateBucketReady;
 }
 
 /**
- * Загружает обычный публичный файл.
+ * Загружает публичный файл.
  */
 export async function uploadToS3(params: {
     key: string;
     body: Buffer;
     contentType: string;
 }): Promise<string> {
+    validateS3Key(params.key);
+
+    if (!params.body || !Buffer.isBuffer(params.body)) {
+        throw new Error("Некорректное содержимое файла");
+    }
+
+    if (
+        !params.contentType ||
+        !/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(
+            params.contentType,
+        )
+    ) {
+        throw new Error("Некорректный Content-Type");
+    }
+
     await ensureBucket();
 
     try {
@@ -184,11 +389,15 @@ export async function uploadToS3(params: {
                 Bucket: S3_BUCKET,
                 Key: params.key,
                 Body: params.body,
+                ContentLength: params.body.length,
                 ContentType: params.contentType,
             }),
         );
     } catch (error) {
-        console.error("[s3] PutObject failed:", describeS3Error(error));
+        console.error(
+            "[s3] PutObject failed:",
+            describeS3Error(error),
+        );
 
         throw error;
     }
@@ -198,14 +407,27 @@ export async function uploadToS3(params: {
 
 /**
  * Загружает приватный файл.
- * Возвращает URL внутреннего Next.js маршрута,
- * а не публичную ссылку MinIO.
  */
 export async function uploadToPrivateS3(params: {
     key: string;
     body: Buffer;
     contentType: string;
 }): Promise<string> {
+    validateS3Key(params.key);
+
+    if (!params.body || !Buffer.isBuffer(params.body)) {
+        throw new Error("Некорректное содержимое файла");
+    }
+
+    if (
+        !params.contentType ||
+        !/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(
+            params.contentType,
+        )
+    ) {
+        throw new Error("Некорректный Content-Type");
+    }
+
     await ensurePrivateBucket();
 
     try {
@@ -214,38 +436,36 @@ export async function uploadToPrivateS3(params: {
                 Bucket: S3_PRIVATE_BUCKET,
                 Key: params.key,
                 Body: params.body,
+                ContentLength: params.body.length,
                 ContentType: params.contentType,
             }),
         );
     } catch (error) {
-        console.error("[s3] Private PutObject failed:", describeS3Error(error));
+        console.error(
+            "[s3] Private PutObject failed:",
+            describeS3Error(error),
+        );
 
         throw error;
     }
 
-    return `/private-files/${params.key}`;
+    return `/private-files/${params.key
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/")}`;
 }
 
 /**
- * Копирует объект внутри приватного S3-бакета.
- * Возвращает URL внутреннего Next.js маршрута.
+ * Копирует объект внутри приватного бакета.
  */
 export async function copyPrivateS3Object(params: {
     sourceKey: string;
     targetKey: string;
 }): Promise<string> {
-    await ensurePrivateBucket();
+    validateS3Key(params.sourceKey);
+    validateS3Key(params.targetKey);
 
-    if (
-        !params.sourceKey ||
-        !params.targetKey ||
-        params.sourceKey.startsWith("/") ||
-        params.targetKey.startsWith("/") ||
-        params.sourceKey.includes("..") ||
-        params.targetKey.includes("..")
-    ) {
-        throw new Error("Некорректный ключ S3-объекта");
-    }
+    await ensurePrivateBucket();
 
     const encodedSourceKey = params.sourceKey
         .split("/")
@@ -257,7 +477,8 @@ export async function copyPrivateS3Object(params: {
             new CopyObjectCommand({
                 Bucket: S3_PRIVATE_BUCKET,
                 Key: params.targetKey,
-                CopySource: `${S3_PRIVATE_BUCKET}/${encodedSourceKey}`,
+                CopySource:
+                    `${S3_PRIVATE_BUCKET}/${encodedSourceKey}`,
             }),
         );
     } catch (error) {
@@ -269,21 +490,35 @@ export async function copyPrivateS3Object(params: {
         throw error;
     }
 
-    return `/private-files/${params.targetKey}`;
+    return `/private-files/${params.targetKey
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/")}`;
 }
 
 /**
- * Удаляет объект из приватного S3-бакета.
+ * Удаляет объект из приватного бакета.
  */
-export async function deletePrivateS3Object(key: string): Promise<void> {
-    if (!key || key.startsWith("/") || key.includes("..")) {
-        throw new Error("Некорректный ключ S3-объекта");
-    }
+export async function deletePrivateS3Object(
+    key: string,
+): Promise<void> {
+    validateS3Key(key);
 
-    await s3.send(
-        new DeleteObjectCommand({
-            Bucket: S3_PRIVATE_BUCKET,
-            Key: key,
-        }),
-    );
+    await ensurePrivateBucket();
+
+    try {
+        await s3.send(
+            new DeleteObjectCommand({
+                Bucket: S3_PRIVATE_BUCKET,
+                Key: key,
+            }),
+        );
+    } catch (error) {
+        console.error(
+            "[s3] Private DeleteObject failed:",
+            describeS3Error(error),
+        );
+
+        throw error;
+    }
 }
