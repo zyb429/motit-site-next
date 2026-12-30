@@ -1,3 +1,4 @@
+
 @import "../components/tiptap-templates/simple/simple-editor.scss";
 @import "tailwindcss/theme" layer(theme);
 @import "tailwindcss/preflight" layer(base);
@@ -16,92 +17,24 @@
    ============================================ */
 
 :root {
-    /* Фирменная черно-зеленая палитра: светлый фон, почти черный текст,
-     глубокий зеленый акцент (по логотипу МОТИТ) */
-    --bg-primary: #f2f6f4;
-    --bg-secondary: #ffffff;
-    --bg-card: #ffffff;
-    --bg-card-hover: #eaf3ef;
-
-    --text-primary: #081410;
-    --text-secondary: #3c534b;
-    --text-muted: #5b7269;
-
-    --accent: #0a7a72;
-    --accent-hover: #08665f;
-    --accent-dim: rgba(10, 122, 114, 0.1);
-
-    --border: rgba(8, 20, 16, 0.1);
-    --border-hover: rgba(10, 122, 114, 0.45);
-
-    --card-shadow: rgba(8, 32, 25, 0.12);
-    --card-radius: 12px;
-
-    --section-padding: 100px;
-    --content-max-width: 1280px;
-
-    --selection-bg: #bdf3e4;
-    --selection-color: #06211a;
-
-    --scroll-to-top-icon: #ffffff;
-
-    /* Зеленый градиент текста: глубокий → изумрудный (фирменные цвета) */
-    --text-gradient: linear-gradient(90deg, #08665f, #0a7a72, #0f9d8f);
-}
-
-.dark {
-    /* Тёмная тема — глубокий черный с фирменным мятно-зеленым акцентом */
-    --bg-primary: #060b09;
-    --bg-secondary: #0a1210;
-    --bg-card: #0e1815;
-    --bg-card-hover: #14231e;
-
-    --text-primary: #f3fbf8;
-    --text-secondary: #a6c0b6;
-    --text-muted: #6d8a7f;
-
-    --accent: #2dd4bf;
-    --accent-hover: #5eead4;
-    --accent-dim: rgba(45, 212, 191, 0.14);
-
-    --border: rgba(255, 255, 255, 0.1);
-    --border-hover: rgba(45, 212, 191, 0.5);
-
-    --card-shadow: rgba(0, 0, 0, 0.5);
-
-    --selection-bg: #0f766e;
-    --selection-color: #ffffff;
-
-    --scroll-to-top-icon: #04241f;
-
-    --text-gradient: linear-gradient(90deg, #2dd4bf, #34d399, #a7f3d0);
-}
-
-
-/* ============================================
-   Динамическая палитра OKLCH
-   Значения генерируются в src/lib/theme.ts
-   ============================================ */
-
-.site-root {
-    /* Светлая тема */
+    /* Динамическая светлая палитра */
     --accent: var(--light-accent, #0a7a72);
     --accent-hover: var(--light-accent-hover, #08665f);
     --accent-dim: var(--light-accent-dim, #e0f2f1);
     --accent-contrast: var(--light-accent-contrast, #ffffff);
     --accent-on-dark: var(--light-accent-on-dark, #5eead4);
 
-    --bg-primary: var(--light-bg-primary, #f8fafc);
-    --bg-secondary: var(--light-bg-secondary, #f1f5f9);
+    --bg-primary: var(--light-bg-primary, #f2f6f4);
+    --bg-secondary: var(--light-bg-secondary, #ffffff);
     --bg-card: var(--light-bg-card, #ffffff);
-    --bg-card-hover: var(--light-bg-card-hover, #f8fafc);
+    --bg-card-hover: var(--light-bg-card-hover, #eaf3ef);
 
-    --text-primary: var(--light-text-primary, #17212b);
-    --text-secondary: var(--light-text-secondary, #526170);
-    --text-muted: var(--light-text-muted, #82909e);
+    --text-primary: var(--light-text-primary, #081410);
+    --text-secondary: var(--light-text-secondary, #3c534b);
+    --text-muted: var(--light-text-muted, #5b7269);
 
-    --border: var(--light-border, #e2e8f0);
-    --border-hover: var(--light-border-hover, #cbd5e1);
+    --border: var(--light-border, rgba(8, 20, 16, 0.1));
+    --border-hover: var(--light-border-hover, rgba(10, 122, 114, 0.45));
 
     --card-shadow: var(
         --light-card-shadow,
@@ -113,12 +46,19 @@
         0 13px 27px -5px rgb(15 23 42 / 0.12)
     );
 
-    --selection-bg: var(--light-selection-bg, #e0f2f1);
+    --card-radius: 12px;
+
+    --section-padding: 100px;
+    --content-max-width: 1280px;
+
+    --selection-bg: var(--light-selection-bg, #bdf3e4);
     --selection-color: var(--light-selection-color, #06211a);
+
+    --scroll-to-top-icon: var(--accent-contrast, #ffffff);
 
     --text-gradient: var(
         --light-text-gradient,
-        linear-gradient(120deg, #08665f, #0a7a72)
+        linear-gradient(90deg, #08665f, #0a7a72, #0f9d8f)
     );
 
     --brand-glow: var(
@@ -130,32 +70,27 @@
         --light-brand-glow-soft,
         rgb(10 122 114 / 0.08)
     );
-
-    --scroll-to-top-icon: var(--accent-contrast, #ffffff);
 }
 
-/* ============================================
-   Динамическая тёмная палитра
-   ============================================ */
-
-.dark .site-root {
+.dark {
+    /* Динамическая тёмная палитра */
     --accent: var(--dark-accent, #2dd4bf);
     --accent-hover: var(--dark-accent-hover, #5eead4);
     --accent-dim: var(--dark-accent-dim, #164e48);
     --accent-contrast: var(--dark-accent-contrast, #000000);
     --accent-on-dark: var(--dark-accent-on-dark, #5eead4);
 
-    --bg-primary: var(--dark-bg-primary, #0b1219);
-    --bg-secondary: var(--dark-bg-secondary, #111c26);
-    --bg-card: var(--dark-bg-card, #14212c);
-    --bg-card-hover: var(--dark-bg-card-hover, #192936);
+    --bg-primary: var(--dark-bg-primary, #060b09);
+    --bg-secondary: var(--dark-bg-secondary, #0a1210);
+    --bg-card: var(--dark-bg-card, #0e1815);
+    --bg-card-hover: var(--dark-bg-card-hover, #14231e);
 
-    --text-primary: var(--dark-text-primary, #edf3f7);
-    --text-secondary: var(--dark-text-secondary, #b2c0cb);
-    --text-muted: var(--dark-text-muted, #8293a1);
+    --text-primary: var(--dark-text-primary, #f3fbf8);
+    --text-secondary: var(--dark-text-secondary, #a6c0b6);
+    --text-muted: var(--dark-text-muted, #6d8a7f);
 
-    --border: var(--dark-border, #263642);
-    --border-hover: var(--dark-border-hover, #3a505e);
+    --border: var(--dark-border, rgba(255, 255, 255, 0.1));
+    --border-hover: var(--dark-border-hover, rgba(45, 212, 191, 0.5));
 
     --card-shadow: var(
         --dark-card-shadow,
@@ -167,12 +102,14 @@
         0 13px 27px -5px rgb(0 0 0 / 0.4)
     );
 
-    --selection-bg: var(--dark-selection-bg, #164e48);
+    --selection-bg: var(--dark-selection-bg, #0f766e);
     --selection-color: var(--dark-selection-color, #ffffff);
+
+    --scroll-to-top-icon: var(--accent-contrast, #04241f);
 
     --text-gradient: var(
         --dark-text-gradient,
-        linear-gradient(120deg, #2dd4bf, #5eead4)
+        linear-gradient(90deg, #2dd4bf, #34d399, #a7f3d0)
     );
 
     --brand-glow: var(
@@ -184,8 +121,6 @@
         --dark-brand-glow-soft,
         rgb(45 212 191 / 0.12)
     );
-
-    --scroll-to-top-icon: var(--accent-contrast, #000000);
 }
 
 /* ============================================
@@ -322,7 +257,6 @@ body {
     white-space: nowrap;
 }
 
-/* Убираем стрелки из кнопок */
 .btn-primary::after,
 .btn-secondary::after {
     content: none;
@@ -418,7 +352,6 @@ body {
     color: transparent;
 }
 
-/* Мягкое зеленое свечение под 3D-объектом hero (фирменная палитра) */
 .hero-glow {
     position: absolute;
     inset: 0;
@@ -460,8 +393,7 @@ body {
         );
 }
 
-/* 3D-объект hero: серверный рендер, клиент только проигрывает готовый ролик.
-   Видео с альфа-каналом (VP9/WebM), постер — первый кадр. */
+/* 3D-объект hero */
 .hero-object {
     position: relative;
     width: 100%;
@@ -477,7 +409,6 @@ body {
     background: transparent;
 }
 
-/* Статичный кадр для prefers-reduced-motion — постер, который передаёт компонент */
 @media (prefers-reduced-motion: reduce) {
     .hero-object__video {
         display: none;
@@ -488,7 +419,7 @@ body {
     }
 }
 
-/* Тёмная CTA-полоса: черный фон и зеленое свечение бренда */
+/* Тёмная CTA-полоса */
 .cta-band {
     position: relative;
     overflow: hidden;
@@ -541,7 +472,6 @@ body {
     background: rgba(255, 255, 255, 0.08);
 }
 
-/* Полоса цифр: крупные градиентные значения как у Stripe */
 .stat-value {
     font-size: clamp(2.4rem, 5vw, 3.6rem);
     font-weight: 800;
@@ -553,7 +483,6 @@ body {
     color: transparent;
 }
 
-/* Секция со скошенным фоном: контент прямой, фон под углом */
 .section-skew {
     position: relative;
     isolation: isolate;
@@ -626,41 +555,15 @@ textarea:focus::placeholder {
     transition: none !important;
 }
 
-.reveal-d1 {
-    transition-delay: 0.08s;
-}
-
-.reveal-d2 {
-    transition-delay: 0.16s;
-}
-
-.reveal-d3 {
-    transition-delay: 0.24s;
-}
-
-.reveal-d4 {
-    transition-delay: 0.32s;
-}
-
-.reveal-d5 {
-    transition-delay: 0.4s;
-}
-
-.reveal-d6 {
-    transition-delay: 0.48s;
-}
-
-.reveal-d7 {
-    transition-delay: 0.56s;
-}
-
-.reveal-d8 {
-    transition-delay: 0.64s;
-}
-
-.reveal-d9 {
-    transition-delay: 0.72s;
-}
+.reveal-d1 { transition-delay: 0.08s; }
+.reveal-d2 { transition-delay: 0.16s; }
+.reveal-d3 { transition-delay: 0.24s; }
+.reveal-d4 { transition-delay: 0.32s; }
+.reveal-d5 { transition-delay: 0.4s; }
+.reveal-d6 { transition-delay: 0.48s; }
+.reveal-d7 { transition-delay: 0.56s; }
+.reveal-d8 { transition-delay: 0.64s; }
+.reveal-d9 { transition-delay: 0.72s; }
 
 .hero-animate {
     opacity: 0;
@@ -799,65 +702,53 @@ textarea:focus::placeholder {
 
 /* ============================================
    Puck: единая система цветов
-   Все переменные наследуются от темы сайта
    ============================================ */
 
 .puck-theme-wrapper {
-    /* Поверхности */
     --puck-color-surface: var(--bg-card);
     --puck-color-surface-muted: var(--bg-primary);
     --puck-color-surface-subtle: var(--bg-card-hover);
 
-    /* Текст */
     --puck-color-text: var(--text-primary);
     --puck-color-text-secondary: var(--text-secondary);
     --puck-color-text-muted: var(--text-muted);
     --puck-color-text-subtle: var(--text-muted);
 
-    /* Границы */
     --puck-color-border: var(--border);
     --puck-color-border-hover: var(--border-hover);
     --puck-color-border-muted: var(--border);
 
-    /* Акцент */
     --puck-color-interactive: var(--accent);
     --puck-color-interactive-hover: var(--accent-hover);
     --puck-color-interactive-active: var(--accent);
     --puck-color-focus-ring: var(--accent-dim);
 
-    /* Выделение */
     --puck-color-selection-bg: var(--accent-dim);
     --puck-color-selection-border: var(--accent);
 
-    /* Дополнительные состояния */
     --puck-color-interactive-subtle: var(--accent-dim);
     --puck-color-interactive-soft: var(--bg-card-hover);
     --puck-color-interactive-soft-hover: var(--bg-card-hover);
     --puck-color-interactive-neutral-hover: var(--bg-card-hover);
 
-    /* Слои и outline */
     --puck-outline-color-bg-selected: var(--bg-card-hover);
     --puck-outline-color-border-selected: var(--accent);
     --puck-outline-color-bg-hover: var(--bg-card-hover);
     --puck-outline-color-border-hover: var(--border-hover);
     --puck-outline-color-text: var(--text-primary);
 
-    /* Отключённые элементы */
     --puck-color-bg-disabled: var(--bg-card-hover);
     --puck-color-text-disabled: var(--text-muted);
 
-    /* Поля */
     --puck-field-color-bg: var(--bg-secondary);
     --puck-field-color-text: var(--text-primary);
     --puck-field-color-border: var(--border);
     --puck-field-color-border-hover: var(--border-hover);
 
-    /* Кнопки */
     --puck-button-primary-color-bg: var(--accent);
     --puck-button-primary-color-bg-hover: var(--accent-hover);
     --puck-button-primary-color-text: var(--accent-contrast, #ffffff);
 
-    /* Dropdown */
     --dropdown-border: var(--border-hover);
     --dropdown-hover: var(--accent-dim);
     --dropdown-selected: var(--accent-dim);
@@ -872,7 +763,6 @@ textarea:focus::placeholder {
     flex-direction: column;
 }
 
-/* Браузерные контролы в тёмной теме */
 .dark .puck-theme-wrapper {
     color-scheme: dark;
 }
@@ -919,7 +809,6 @@ textarea:focus::placeholder {
     color: var(--text-primary);
 }
 
-/* Поверхности панелей */
 .puck-theme-wrapper [class*="PuckDrawer"],
 .puck-theme-wrapper [class*="PuckHeader"] {
     border-color: var(--border);
@@ -1108,7 +997,6 @@ textarea:focus::placeholder {
     box-shadow: 0 0 0 3px var(--puck-color-selection-bg) !important;
 }
 
-/* Текстовые поля с внутренними элементами */
 .puck-theme-wrapper input *,
 .puck-theme-wrapper textarea *,
 .puck-theme-wrapper [role="textbox"] * {
@@ -1159,7 +1047,6 @@ textarea:focus::placeholder {
     color: var(--text-secondary);
 }
 
-/* Выделение текста */
 .puck-theme-wrapper input::selection,
 .puck-theme-wrapper textarea::selection,
 .puck-theme-wrapper .tiptap::selection,

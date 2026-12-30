@@ -1,11 +1,13 @@
 // src/app/layout.tsx
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import { Inter, DM_Sans } from "next/font/google";
 import "./globals.css";
 import "highlight.js/styles/github-dark.css";
 import { Providers } from "./providers";
 import { getSiteSettings } from "@/lib/db/site-settings";
 import { toSvgDataUrl } from "@/lib/svg";
+import { createSitePalette } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +25,11 @@ const dmSans = DM_Sans({
 
 export async function generateMetadata(): Promise<Metadata> {
     let s: Awaited<ReturnType<typeof getSiteSettings>> | null = null;
+
     try {
         s = await getSiteSettings();
     } catch {
-        // если SiteSettings ещё не создан (первый запуск) — не падаем
+        // Если SiteSettings ещё не создан (первый запуск) — не падаем.
     }
 
     const siteName = s?.siteName ?? "Motit";
@@ -41,9 +44,8 @@ export async function generateMetadata(): Promise<Metadata> {
     const isIndex = robotsParts.includes("index");
     const isFollow = robotsParts.includes("follow");
 
-    // Favicon: inline SVG (приоритет) → файл → /favicon.ico
+    // Favicon: inline SVG (приоритет) → файл → /favicon.ico.
     const svgDataUrl = toSvgDataUrl(s?.faviconSvg);
-
     const fileIcon = s?.faviconUrl?.trim() || "/favicon.ico";
 
     return {
@@ -98,14 +100,25 @@ export async function generateMetadata(): Promise<Metadata> {
     };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
     children,
 }: Readonly<{ children: React.ReactNode }>) {
+    let palette: ReturnType<typeof createSitePalette>;
+
+    try {
+        const settings = await getSiteSettings();
+        palette = createSitePalette(settings.accentColor);
+    } catch {
+        // Без настроек используем стандартную палитру МОТИТ.
+        palette = createSitePalette(undefined);
+    }
+
     return (
         <html
             lang="ru"
             data-scroll-behavior="smooth"
             className={`scroll-smooth ${inter.variable} ${dmSans.variable}`}
+            style={palette as CSSProperties}
             suppressHydrationWarning
         >
             <body className={inter.className} suppressHydrationWarning>
