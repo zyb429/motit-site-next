@@ -17,7 +17,7 @@ import { sanitizeSvg } from "@/lib/security/sanitize-svg";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_SIZE = 50 * 1024 * 1024;
+const MAX_SIZE = 100 * 1024 * 1024;
 const MAX_FILES = 5;
 
 const UUID_REGEX =

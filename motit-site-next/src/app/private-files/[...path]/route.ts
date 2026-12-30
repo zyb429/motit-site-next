@@ -21,7 +21,7 @@ const INLINE_MIME_TYPES = new Set([
     "image/webp",
 ]);
 
-const MAX_PRIVATE_FILE_SIZE = 50 * 1024 * 1024;
+const MAX_PRIVATE_FILE_SIZE = 100 * 1024 * 1024;
 
 type RouteContext = {
     params: Promise<{

@@ -8,7 +8,7 @@ const UPSTREAM =
     process.env.S3_PROXY_TARGET ??
     "http://localhost:9000/motit-uploads";
 
-const MAX_PUBLIC_FILE_SIZE = 50 * 1024 * 1024;
+const MAX_PUBLIC_FILE_SIZE = 100 * 1024 * 1024;
 const UPSTREAM_TIMEOUT_MS = 10_000;
 
 const SAFE_INLINE_TYPES = new Set([
