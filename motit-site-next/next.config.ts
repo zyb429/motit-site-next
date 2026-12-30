@@ -22,12 +22,9 @@ const nextConfig: NextConfig = {
         "fabric",
     ],
 
-    // Добавлены заглушки для Node.js-модулей, чтобы Turbopack не пытался
-    // бандлить их в клиент (fs, net, tls нужны для MariaDB/Prisma).
     turbopack: {
         resolveAlias: {
             canvas: "./src/lib/empty-module.ts",
-            jsdom: "./src/lib/empty-module.ts",
         },
     },
 
