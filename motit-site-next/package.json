@@ -13,6 +13,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/unit/theme.test.ts tests/unit/social-options.test.ts",
+    "test:watch": "tsx --test --watch tests/unit/theme.test.ts tests/unit/social-options.test.ts",
     "db:studio": "prisma studio",
     "db:pull": "prisma db pull",
     "db:generate": "prisma generate",
