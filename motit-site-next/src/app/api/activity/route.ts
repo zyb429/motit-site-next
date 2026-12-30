@@ -32,6 +32,27 @@ function parseDate(value: string): Date | null {
     return date;
 }
 
+// Экранирование специальных символов LIKE.
+// Пользовательский поиск должен воспринимать %, _ и ! как обычные символы.
+function escapeLike(value: string): string {
+    return value.replace(/[!%_]/g, "!$&");
+}
+
+// Поиск по содержимому JSON meta.
+// Используется параметризованный SQL, совместимый с MariaDB/MySQL.
+async function findActivityIdsByMeta(search: string): Promise<bigint[]> {
+    const pattern = `%${escapeLike(search)}%`;
+
+    const rows = await prisma.$queryRaw<Array<{ id: bigint }>>`
+        SELECT id
+        FROM Activity
+        WHERE meta IS NOT NULL
+          AND CAST(meta AS CHAR) LIKE ${pattern} ESCAPE '!'
+    `;
+
+    return rows.map((row) => row.id);
+}
+
 export async function GET(request: NextRequest) {
     try {
         const user = await getCurrentUser();
@@ -59,6 +80,10 @@ export async function GET(request: NextRequest) {
         const action = url.searchParams.get("action") ?? undefined;
         const actorUuid = url.searchParams.get("actorUuid") ?? undefined;
 
+        const search = (url.searchParams.get("search") ?? "")
+            .trim()
+            .slice(0, 200);
+
         const dateFromValue = url.searchParams.get("dateFrom");
         const dateToValue = url.searchParams.get("dateTo");
 
@@ -76,10 +101,46 @@ export async function GET(request: NextRequest) {
             conditions.push({ actor_uuid: actorUuid });
         }
 
+        // Поиск по текстовым полям и JSON meta.
+        if (search) {
+            const metaIds = await findActivityIdsByMeta(search);
+
+            const searchConditions: Prisma.ActivityWhereInput[] = [
+                { uuid: { contains: search } },
+                { actor_uuid: { contains: search } },
+                { target_type: { contains: search } },
+                { target_id: { contains: search } },
+                { action: { contains: search } },
+                { ticket_uuid: { contains: search } },
+                {
+                    actor: {
+                        is: {
+                            OR: [
+                                { full_name: { contains: search } },
+                                { username: { contains: search } },
+                            ],
+                        },
+                    },
+                },
+            ];
+
+            // Добавляем записи, в JSON meta которых найдено совпадение.
+            if (metaIds.length > 0) {
+                searchConditions.push({
+                    id: {
+                        in: metaIds,
+                    },
+                });
+            }
+
+            conditions.push({
+                OR: searchConditions,
+            });
+        }
+
         // Фильтрация по диапазону дат.
         if (dateFromValue || dateToValue) {
             const dateFrom = dateFromValue ? parseDate(dateFromValue) : null;
-
             const dateTo = dateToValue ? parseDate(dateToValue) : null;
 
             if (dateFromValue && !dateFrom) {
@@ -98,7 +159,9 @@ export async function GET(request: NextRequest) {
 
             if (dateFrom && dateTo && dateFrom > dateTo) {
                 return NextResponse.json(
-                    { error: "Начальная дата не может быть позже конечной" },
+                    {
+                        error: "Начальная дата не может быть позже конечной",
+                    },
                     { status: 400 },
                 );
             }
