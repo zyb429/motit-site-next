@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useRef, useState, useCallback } from "react";
+import { useRef, useState, useCallback, useEffect } from "react";
 import {
     ChevronLeft,
     ChevronRight,
@@ -55,15 +56,49 @@ export default function Testimonials({
     items,
 }: TestimonialsProps) {
     const trackRef = useRef<HTMLDivElement>(null);
+
     const [isDragging, setIsDragging] = useState(false);
     const [startX, setStartX] = useState(0);
     const [scrollLeft, setScrollLeft] = useState(0);
+    const [isOverflowing, setIsOverflowing] = useState(false);
 
     const list = items ?? [];
 
+    // Определяем, помещаются ли карточки в видимую область.
+    useEffect(() => {
+        const track = trackRef.current;
+
+        if (!track) return;
+
+        const updateOverflow = () => {
+            const hasOverflow =
+                track.scrollWidth > track.clientWidth + 1;
+
+            setIsOverflowing(hasOverflow);
+        };
+
+        // Первоначальная проверка.
+        updateOverflow();
+
+        // Отслеживаем изменение размеров контейнера и карточек.
+        const observer = new ResizeObserver(updateOverflow);
+
+        observer.observe(track);
+
+        Array.from(track.children).forEach((child) => {
+            observer.observe(child);
+        });
+
+        return () => {
+            observer.disconnect();
+        };
+    }, [list.length]);
+
     const handleDragStart = useCallback((pageX: number) => {
         const track = trackRef.current;
+
         if (!track) return;
+
         setIsDragging(true);
         setStartX(pageX);
         setScrollLeft(track.scrollLeft);
@@ -72,30 +107,45 @@ export default function Testimonials({
     const handleDragMove = useCallback(
         (pageX: number) => {
             const track = trackRef.current;
+
             if (!isDragging || !track) return;
-            track.scrollLeft = scrollLeft - (pageX - startX) * 1.5;
+
+            track.scrollLeft =
+                scrollLeft - (pageX - startX) * 1.5;
         },
         [isDragging, scrollLeft, startX],
     );
 
-    const handleDragEnd = useCallback(() => setIsDragging(false), []);
+    const handleDragEnd = useCallback(() => {
+        setIsDragging(false);
+    }, []);
 
     const scrollByCard = (direction: 1 | -1) => {
         const track = trackRef.current;
+
         if (!track) return;
+
         const card = track.firstElementChild as HTMLElement | null;
         const step = (card?.offsetWidth ?? 320) + 20;
-        track.scrollBy({ left: direction * step, behavior: "smooth" });
+
+        track.scrollBy({
+            left: direction * step,
+            behavior: "smooth",
+        });
     };
 
     return (
         <section className="section-padding bg-(--bg-primary) transition-colors duration-300">
             <div className="content-container">
                 <div className="text-center mb-10 md:mb-14">
-                    <span className="section-label block mb-3">{label}</span>
+                    <span className="section-label block mb-3">
+                        {label}
+                    </span>
+
                     <h2 className="section-title mb-4 text-(--text-primary)">
                         {title}
                     </h2>
+
                     <p className="section-subtitle max-w-[600px] mx-auto text-(--text-secondary)">
                         {subtitle}
                     </p>
@@ -105,30 +155,46 @@ export default function Testimonials({
             <div className="relative">
                 <div
                     ref={trackRef}
-                    className="flex gap-4 md:gap-5 overflow-x-auto cursor-grab active:cursor-grabbing select-none px-5 md:px-10 py-3"
+                    className={`flex gap-4 md:gap-5 overflow-x-auto cursor-grab active:cursor-grabbing select-none px-5 md:px-10 py-3 ${
+                        isOverflowing
+                            ? "justify-start"
+                            : "justify-center"
+                    }`}
                     style={{ scrollbarWidth: "none" }}
-                    onMouseDown={(e) => handleDragStart(e.pageX)}
+                    onMouseDown={(e) => {
+                        if (e.button !== 0) return;
+                        handleDragStart(e.pageX);
+                    }}
                     onMouseMove={(e) => {
                         if (!isDragging) return;
+
                         e.preventDefault();
                         handleDragMove(e.pageX);
                     }}
                     onMouseUp={handleDragEnd}
                     onMouseLeave={handleDragEnd}
-                    onTouchStart={(e) => handleDragStart(e.touches[0].pageX)}
-                    onTouchMove={(e) => handleDragMove(e.touches[0].pageX)}
+                    onTouchStart={(e) =>
+                        handleDragStart(e.touches[0].pageX)
+                    }
+                    onTouchMove={(e) =>
+                        handleDragMove(e.touches[0].pageX)
+                    }
                     onTouchEnd={handleDragEnd}
+                    onTouchCancel={handleDragEnd}
                 >
                     {list.map((item, index) => {
                         const fileUrl = resolveFileUrl(item.file);
                         const fileName =
                             resolveFileName(item.file) || "Документ";
                         const initials = getInitials(item.name);
+
                         return (
                             <article
                                 key={item.id ?? index}
                                 className="shrink-0 flex flex-col rounded-[20px] border border-(--border) bg-(--bg-card) p-6 md:p-7 transition-colors duration-150 hover:border-(--border-hover)"
-                                style={{ width: "clamp(280px, 30vw, 380px)" }}
+                                style={{
+                                    width: "clamp(280px, 30vw, 380px)",
+                                }}
                             >
                                 <div className="flex items-center gap-4 mb-5">
                                     <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full bg-(--accent-dim) flex items-center justify-center">
@@ -148,10 +214,12 @@ export default function Testimonials({
                                             </span>
                                         )}
                                     </div>
+
                                     <div className="min-w-0">
                                         <h3 className="font-semibold text-base truncate text-(--text-primary)">
                                             {item.name}
                                         </h3>
+
                                         {item.company &&
                                             (item.companyUrl ? (
                                                 <a
@@ -186,7 +254,8 @@ export default function Testimonials({
                                         rel="noopener noreferrer"
                                         draggable={false}
                                         onClick={(e) =>
-                                            isDragging && e.preventDefault()
+                                            isDragging &&
+                                            e.preventDefault()
                                         }
                                         className="group mt-5 block overflow-hidden rounded-xl border border-(--border) bg-white"
                                     >
@@ -199,16 +268,19 @@ export default function Testimonials({
                                                 className="absolute inset-0 h-full w-full border-0"
                                             />
                                         </div>
+
                                         <div className="flex items-center justify-between gap-2 px-3 py-2.5 border-t border-(--border) bg-(--bg-card)">
                                             <span className="flex min-w-0 items-center gap-2 text-xs text-(--text-secondary)">
                                                 <FileText
                                                     size={14}
                                                     className="shrink-0 text-(--accent)"
                                                 />
+
                                                 <span className="truncate">
                                                     {fileName}
                                                 </span>
                                             </span>
+
                                             <ExternalLink
                                                 size={14}
                                                 className="shrink-0 text-(--text-muted) group-hover:text-(--accent) transition-colors"
@@ -221,7 +293,7 @@ export default function Testimonials({
                     })}
                 </div>
 
-                {list.length > 1 && (
+                {isOverflowing && list.length > 1 && (
                     <div className="hidden md:flex justify-center gap-3 mt-6">
                         <button
                             type="button"
@@ -231,6 +303,7 @@ export default function Testimonials({
                         >
                             <ChevronLeft size={18} />
                         </button>
+
                         <button
                             type="button"
                             onClick={() => scrollByCard(1)}
