@@ -1,4 +1,4 @@
-// src/components/admin/Sidebar.tsx
+
 "use client";
 
 import Link from "next/link";
@@ -56,8 +56,16 @@ const GROUPS: NavGroup[] = [
                 icon: LayoutDashboard,
                 exact: true,
             },
-            { href: "/admin/posts", label: "Посты", icon: FileText },
-            { href: "/admin/categories", label: "Категории", icon: FolderTree },
+            {
+                href: "/admin/posts",
+                label: "Посты",
+                icon: FileText,
+            },
+            {
+                href: "/admin/categories",
+                label: "Категории",
+                icon: FolderTree,
+            },
             {
                 href: "/admin/settings/privacy-policy",
                 label: "Политика конфиденциальности",
@@ -79,7 +87,11 @@ const GROUPS: NavGroup[] = [
     {
         title: "Внешний вид",
         items: [
-            { href: "/admin/settings/puck-home", label: "Главная", icon: Home },
+            {
+                href: "/admin/settings/puck-home",
+                label: "Главная",
+                icon: Home,
+            },
             {
                 href: "/admin/settings/puck-header",
                 label: "Хедер",
@@ -95,7 +107,11 @@ const GROUPS: NavGroup[] = [
     {
         title: "Система",
         items: [
-            { href: "/admin/users", label: "Пользователи", icon: Users },
+            {
+                href: "/admin/users",
+                label: "Пользователи",
+                icon: Users,
+            },
             {
                 href: "/admin/organizations",
                 label: "Организации",
@@ -158,7 +174,13 @@ const GROUPS: NavGroup[] = [
     },
     {
         title: "Сообщения",
-        items: [{ href: "/admin/chat", label: "Чаты", icon: MessageSquare }],
+        items: [
+            {
+                href: "/admin/chat",
+                label: "Чаты",
+                icon: MessageSquare,
+            },
+        ],
     },
 ];
 
@@ -179,30 +201,47 @@ function SidebarContent({
         COOKIE_KEY,
         initialCollapsed,
     );
+
     const [mobileOpen, setMobileOpen] = useState(false);
 
     useEffect(() => {
         const handler = () => setMobileOpen(true);
+
         window.addEventListener("open-mobile-sidebar", handler);
-        return () => window.removeEventListener("open-mobile-sidebar", handler);
+
+        return () => {
+            window.removeEventListener("open-mobile-sidebar", handler);
+        };
     }, []);
 
     useEffect(() => {
-        const timeoutId = window.setTimeout(() => setMobileOpen(false), 0);
-        return () => window.clearTimeout(timeoutId);
+        const timeoutId = window.setTimeout(() => {
+            setMobileOpen(false);
+        }, 0);
+
+        return () => {
+            window.clearTimeout(timeoutId);
+        };
     }, [pathname, currentQuery]);
 
     useEffect(() => {
         const desktopQuery = window.matchMedia("(min-width: 1024px)");
+
         const closeOnDesktop = (event: MediaQueryListEvent) => {
-            if (event.matches) setMobileOpen(false);
+            if (event.matches) {
+                setMobileOpen(false);
+            }
         };
+
         const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") setMobileOpen(false);
+            if (event.key === "Escape") {
+                setMobileOpen(false);
+            }
         };
 
         desktopQuery.addEventListener("change", closeOnDesktop);
         window.addEventListener("keydown", closeOnEscape);
+
         return () => {
             desktopQuery.removeEventListener("change", closeOnDesktop);
             window.removeEventListener("keydown", closeOnEscape);
@@ -218,12 +257,18 @@ function SidebarContent({
                 : exact
                   ? pathname === hrefPath
                   : pathname === hrefPath ||
-                    pathname.startsWith(hrefPath + "/");
+                    pathname.startsWith(`${hrefPath}/`);
 
-        if (!baseActive) return false;
+        if (!baseActive) {
+            return false;
+        }
 
         if (hrefQuery) {
-            return currentQuery === hrefQuery;
+            const expectedParams = new URLSearchParams(hrefQuery);
+
+            return [...expectedParams.entries()].every(
+                ([key, value]) => searchParams.get(key) === value,
+            );
         }
 
         if (exact) {
@@ -245,15 +290,16 @@ function SidebarContent({
 
             <aside
                 className={`
-          ${collapsed ? "w-20" : "w-64"}
-          h-dvh shrink-0 border-r border-(--border) bg-(--bg-card)
-          flex flex-col transition-all duration-200
-          fixed inset-y-0 left-0 z-50
-          lg:static lg:z-auto
-          ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
-          lg:translate-x-0
-        `}
+                    ${collapsed ? "w-20" : "w-64"}
+                    h-dvh shrink-0 border-r border-(--border) bg-(--bg-card)
+                    flex flex-col transition-all duration-200
+                    fixed inset-y-0 left-0 z-50
+                    lg:static lg:z-auto
+                    ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
+                    lg:translate-x-0
+                `}
             >
+                {/* Профиль пользователя */}
                 <div
                     className={`shrink-0 border-b border-(--border) flex items-center ${
                         collapsed
@@ -280,6 +326,7 @@ function SidebarContent({
                                 <div className="truncate text-sm font-medium text-(--text-primary)">
                                     {user.full_name || user.username}
                                 </div>
+
                                 <div className="truncate text-xs text-(--text-muted)">
                                     @{user.username}
                                 </div>
@@ -351,14 +398,19 @@ function SidebarContent({
                     )}
                 </div>
 
+                {/* Навигация */}
                 <nav className="flex-1 overflow-y-auto overflow-x-hidden py-2">
                     {GROUPS.map((group, gi) => (
-                        <div key={group.title} className={gi > 0 ? "mt-4" : ""}>
+                        <div
+                            key={group.title}
+                            className={gi > 0 ? "mt-4" : ""}
+                        >
                             {!collapsed && (
                                 <div className="px-4 py-1 text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
                                     {group.title}
                                 </div>
                             )}
+
                             <div className="mt-1 space-y-0.5 px-1">
                                 {group.items
                                     .filter(
@@ -390,6 +442,11 @@ function SidebarContent({
                                                     onClick={() =>
                                                         setMobileOpen(false)
                                                     }
+                                                    aria-current={
+                                                        active
+                                                            ? "page"
+                                                            : undefined
+                                                    }
                                                     className={`group relative flex items-center rounded-lg py-2 text-sm transition-colors ${
                                                         collapsed
                                                             ? "w-full justify-center px-0"
@@ -403,10 +460,12 @@ function SidebarContent({
                                                     {active && (
                                                         <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r bg-(--accent)" />
                                                     )}
+
                                                     <Icon
                                                         size={18}
                                                         className="shrink-0"
                                                     />
+
                                                     {!collapsed && (
                                                         <span className="truncate">
                                                             {label}
@@ -421,10 +480,15 @@ function SidebarContent({
                     ))}
                 </nav>
 
+                {/* Нижняя навигация */}
                 <div className="space-y-0.5 border-t border-(--border) px-1 py-2">
                     <Link
                         href="/cabinet"
-                        title={collapsed ? "Личный кабинет" : undefined}
+                        title={
+                            collapsed
+                                ? "Личный кабинет"
+                                : undefined
+                        }
                         onClick={() => setMobileOpen(false)}
                         className={`flex items-center rounded-lg py-2 text-sm text-(--text-secondary) transition-colors hover:bg-(--accent-dim) hover:text-(--text-primary) ${
                             collapsed
@@ -433,6 +497,7 @@ function SidebarContent({
                         }`}
                     >
                         <User size={18} className="shrink-0" />
+
                         {!collapsed && <span>Личный кабинет</span>}
                     </Link>
 
@@ -447,10 +512,12 @@ function SidebarContent({
                         }`}
                     >
                         <Home size={18} className="shrink-0" />
+
                         {!collapsed && <span>На сайт</span>}
                     </Link>
                 </div>
 
+                {/* Настройки аккаунта */}
                 <div
                     className={`border-t border-(--border) py-3 ${
                         collapsed ? "px-1" : "px-2"
@@ -468,6 +535,7 @@ function SidebarContent({
                                 <div className="truncate text-xs text-(--text-muted)">
                                     @{user.username}
                                 </div>
+
                                 {user.role && (
                                     <div className="truncate text-[10px] text-(--text-muted)/60">
                                         {user.role}

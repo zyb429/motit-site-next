@@ -1,110 +1,235 @@
-// src/app/(admin)/admin/ticket-categories/page.tsx
 import Link from "next/link";
-import { Plus, ArrowLeft, Ticket } from "lucide-react";
+import {
+    Plus,
+    ArrowLeft,
+    Ticket,
+    ChevronRight,
+    FolderOpen,
+    Eye,
+    EyeOff,
+} from "lucide-react";
 import { listTicketCategories } from "@/lib/db/ticket-categories";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminTicketCategoriesPage() {
-    const categories = await listTicketCategories({ includeInactive: true });
+    const categories = await listTicketCategories({
+        includeInactive: true,
+    });
+
+    const activeCount = categories.filter((category) => category.is_active).length;
+    const inactiveCount = categories.length - activeCount;
+    const ticketsCount = categories.reduce(
+        (total, category) => total + category._count.tickets,
+        0,
+    );
 
     return (
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-(--bg-primary)">
-            {/* ==================== ХЕДЕР (как в категориях блога) ==================== */}
-            <header className="shrink-0 bg-(--bg-card) border-b border-(--border)">
-                <div className="min-h-14 sm:h-20 flex items-center px-3 sm:px-6 max-w-6xl mx-auto w-full py-2 sm:py-0">
-                    <div className="flex items-center justify-between gap-2 sm:gap-3 w-full min-w-0">
-                        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                            <Link
-                                href="/admin"
-                                className="text-(--text-muted) hover:text-(--text-primary) transition-colors shrink-0 p-1"
-                                aria-label="Назад"
-                            >
-                                <ArrowLeft className="w-5 h-5" />
-                            </Link>
-                            <div className="w-9 h-9 sm:w-12 sm:h-12 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
-                                <Ticket className="w-4 h-4 sm:w-6 sm:h-6 text-(--accent)" />
-                            </div>
-                            <div className="min-w-0">
-                                <h1 className="text-sm sm:text-xl font-bold text-(--text-primary) truncate">
-                                    Категории обращений
-                                </h1>
-                                <p className="text-[10px] sm:text-sm text-(--text-secondary) truncate">
-                                    Всего: {categories.length}
-                                </p>
-                            </div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-(--bg-primary)">
+            <header className="shrink-0 border-b border-(--border) bg-(--bg-card)">
+                <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-3 px-3 py-3 sm:min-h-[76px] sm:px-6">
+                    <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                        <Link
+                            href="/admin"
+                            aria-label="Назад в панель управления"
+                            className="flex size-9 shrink-0 items-center justify-center rounded-xl text-(--text-muted) transition-colors hover:bg-(--bg-secondary) hover:text-(--text-primary)"
+                        >
+                            <ArrowLeft size={19} />
+                        </Link>
+
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--accent-dim) sm:size-11">
+                            <Ticket className="size-5 text-(--accent) sm:size-6" />
                         </div>
 
-                        <Link
-                            href="/admin/ticket-categories/new"
-                            className="px-3 sm:px-5 py-2 bg-(--accent) text-(--bg-primary) rounded-lg hover:bg-(--accent-hover) flex items-center gap-1.5 sm:gap-2 shadow-sm hover:shadow transition-all font-medium text-xs sm:text-sm shrink-0"
-                        >
-                            <Plus className="w-4 h-4" />
-                            <span>Создать</span>
-                        </Link>
+                        <div className="min-w-0">
+                            <h1 className="truncate text-sm font-bold text-(--text-primary) sm:text-lg">
+                                Категории обращений
+                            </h1>
+                            <p className="truncate text-[11px] text-(--text-muted) sm:text-xs">
+                                Управление категориями службы поддержки
+                            </p>
+                        </div>
                     </div>
+
+                    <Link
+                        href="/admin/ticket-categories/new"
+                        className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-(--accent) px-3 text-xs font-semibold text-(--bg-primary) shadow-sm transition-all hover:bg-(--accent-hover) sm:h-10 sm:gap-2 sm:px-4 sm:text-sm"
+                    >
+                        <Plus size={16} />
+                        <span>Создать</span>
+                    </Link>
                 </div>
             </header>
 
-            <main className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4 sm:py-8">
-                <div className="max-w-6xl mx-auto w-full">
-                    {categories.length === 0 ? (
-                        <div className="bg-(--bg-card) rounded-xl border border-dashed border-(--border) p-8 sm:p-12 text-center">
-                            <div className="w-16 h-16 bg-(--bg-secondary) rounded-full flex items-center justify-center mx-auto mb-4">
-                                <Ticket className="w-8 h-8 text-(--text-muted)" />
+            <main className="min-h-0 flex-1 overflow-y-auto">
+                <div className="mx-auto w-full max-w-6xl space-y-5 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6">
+                    {/* Сводка */}
+                    <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+                        <div className="rounded-xl border border-(--border) bg-(--bg-card) p-3 sm:p-4">
+                            <div className="flex items-center gap-2 text-(--text-muted)">
+                                <FolderOpen size={15} />
+                                <span className="text-[11px] sm:text-xs">
+                                    Всего категорий
+                                </span>
                             </div>
-                            <h3 className="text-lg font-semibold text-(--text-primary) mb-1">
+                            <p className="mt-2 text-xl font-bold tabular-nums text-(--text-primary) sm:text-2xl">
+                                {categories.length}
+                            </p>
+                        </div>
+
+                        <div className="rounded-xl border border-(--border) bg-(--bg-card) p-3 sm:p-4">
+                            <div className="flex items-center gap-2 text-(--text-muted)">
+                                <Eye size={15} />
+                                <span className="text-[11px] sm:text-xs">
+                                    Активные
+                                </span>
+                            </div>
+                            <p className="mt-2 text-xl font-bold tabular-nums text-(--accent) sm:text-2xl">
+                                {activeCount}
+                            </p>
+                        </div>
+
+                        <div className="col-span-2 rounded-xl border border-(--border) bg-(--bg-card) p-3 sm:col-span-1 sm:p-4">
+                            <div className="flex items-center gap-2 text-(--text-muted)">
+                                <Ticket size={15} />
+                                <span className="text-[11px] sm:text-xs">
+                                    Обращений по категориям
+                                </span>
+                            </div>
+                            <p className="mt-2 text-xl font-bold tabular-nums text-(--text-primary) sm:text-2xl">
+                                {ticketsCount}
+                            </p>
+                        </div>
+                    </section>
+
+                    {/* Заголовок списка */}
+                    <div className="flex items-center justify-between gap-3">
+                        <div>
+                            <h2 className="text-sm font-semibold text-(--text-primary) sm:text-base">
+                                Все категории
+                            </h2>
+                            <p className="mt-0.5 text-[11px] text-(--text-muted) sm:text-xs">
+                                Категории используются при создании обращений
+                            </p>
+                        </div>
+
+                        {inactiveCount > 0 && (
+                            <span className="shrink-0 rounded-lg border border-(--border) bg-(--bg-card) px-2.5 py-1.5 text-[10px] text-(--text-muted) sm:text-xs">
+                                Скрытых: {inactiveCount}
+                            </span>
+                        )}
+                    </div>
+
+                    {/* Список */}
+                    {categories.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-(--border) bg-(--bg-card) px-5 py-12 text-center sm:py-16">
+                            <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-(--accent-dim)">
+                                <Ticket className="size-7 text-(--accent)" />
+                            </div>
+
+                            <h3 className="mt-4 text-base font-semibold text-(--text-primary)">
                                 Категорий пока нет
                             </h3>
-                            <p className="text-sm text-(--text-secondary) mb-4">
-                                Создайте первую категорию обращений, чтобы она
-                                появилась здесь
+
+                            <p className="mx-auto mt-1 max-w-sm text-sm text-(--text-muted)">
+                                Создайте первую категорию, чтобы упорядочить
+                                обращения пользователей.
                             </p>
+
                             <Link
                                 href="/admin/ticket-categories/new"
-                                className="inline-flex items-center gap-2 px-4 py-2 bg-(--accent) text-(--bg-primary) rounded-lg hover:bg-(--accent-hover) transition-colors font-medium"
+                                className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-(--accent) px-4 text-sm font-semibold text-(--bg-primary) transition-colors hover:bg-(--accent-hover)"
                             >
-                                <Plus className="w-4 h-4" />
+                                <Plus size={16} />
                                 Создать категорию
                             </Link>
                         </div>
                     ) : (
-                        <ul className="space-y-2.5 sm:space-y-3">
-                            {categories.map((c) => (
-                                <li key={c.uuid}>
+                        <div className="overflow-hidden rounded-2xl border border-(--border) bg-(--bg-card)">
+                            <div className="hidden grid-cols-[minmax(0,1fr)_120px_120px_32px] items-center gap-4 border-b border-(--border) bg-(--bg-secondary) px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted) sm:grid sm:px-5">
+                                <span>Категория</span>
+                                <span>Обращения</span>
+                                <span>Положение</span>
+                                <span />
+                            </div>
+
+                            <div className="divide-y divide-(--border)">
+                                {categories.map((category) => (
                                     <Link
-                                        href={`/admin/ticket-categories/${c.uuid}`}
-                                        className="group flex items-center justify-between gap-3 p-3 sm:p-4 rounded-xl bg-(--bg-card) border border-(--border) hover:border-(--border-hover) hover:shadow-md transition-all"
+                                        key={category.uuid}
+                                        href={`/admin/ticket-categories/${category.uuid}`}
+                                        className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3.5 transition-colors hover:bg-(--bg-secondary)/70 sm:grid-cols-[minmax(0,1fr)_120px_120px_32px] sm:gap-4 sm:px-5 sm:py-4"
                                     >
-                                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                                            <div className="w-8 h-8 sm:w-10 sm:h-10 bg-(--accent-dim) rounded-lg flex items-center justify-center shrink-0">
-                                                {c.icon ? (
-                                                    <span className="text-base sm:text-lg">
-                                                        {c.icon}
+                                        <div className="flex min-w-0 items-center gap-3">
+                                            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--accent-dim) sm:size-11">
+                                                {category.icon ? (
+                                                    <span className="text-lg">
+                                                        {category.icon}
                                                     </span>
                                                 ) : (
-                                                    <Ticket className="w-4 h-4 sm:w-5 sm:h-5 text-(--accent)" />
+                                                    <Ticket className="size-5 text-(--accent)" />
                                                 )}
                                             </div>
+
                                             <div className="min-w-0">
-                                                <div className="text-sm sm:text-base text-(--text-primary) font-semibold truncate">
-                                                    {c.name}
+                                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                                    <span className="truncate text-sm font-semibold text-(--text-primary) transition-colors group-hover:text-(--accent) sm:text-[15px]">
+                                                        {category.name}
+                                                    </span>
+
+                                                    <span
+                                                        className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-semibold sm:text-[10px] ${
+                                                            category.is_active
+                                                                ? "bg-(--accent-dim) text-(--accent)"
+                                                                : "bg-(--bg-secondary) text-(--text-muted)"
+                                                        }`}
+                                                    >
+                                                        {category.is_active ? (
+                                                            <>
+                                                                <Eye size={10} />
+                                                                Активна
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <EyeOff size={10} />
+                                                                Скрыта
+                                                            </>
+                                                        )}
+                                                    </span>
                                                 </div>
-                                                <div className="text-[11px] sm:text-xs text-(--text-muted) truncate">
-                                                    /{c.slug} · тикетов:{" "}
-                                                    {c._count.tickets}
-                                                    {!c.is_active &&
-                                                        " · скрыта"}
-                                                </div>
+
+                                                <p className="mt-1 truncate text-[11px] text-(--text-muted) sm:text-xs">
+                                                    /{category.slug}
+                                                </p>
+
+                                                {category.description && (
+                                                    <p className="mt-1 hidden truncate text-xs text-(--text-secondary) md:block">
+                                                        {category.description}
+                                                    </p>
+                                                )}
                                             </div>
                                         </div>
-                                        <span className="text-[11px] sm:text-xs text-(--text-muted) shrink-0">
-                                            #{c.sort_order}
-                                        </span>
+
+                                        <div className="flex flex-col items-end gap-1 sm:items-start">
+                                            <span className="text-sm font-semibold tabular-nums text-(--text-primary)">
+                                                {category._count.tickets}
+                                            </span>
+                                            <span className="text-[10px] text-(--text-muted) sm:hidden">
+                                                обращений
+                                            </span>
+                                        </div>
+
+                                        <div className="hidden sm:block">
+                                            <span className="inline-flex items-center rounded-lg border border-(--border) bg-(--bg-secondary) px-2.5 py-1 text-xs tabular-nums text-(--text-secondary)">
+                                                #{category.sort_order}
+                                            </span>
+                                        </div>
+
+                                        <ChevronRight className="hidden size-4 text-(--text-muted) transition-transform group-hover:translate-x-0.5 group-hover:text-(--accent) sm:block" />
                                     </Link>
-                                </li>
-                            ))}
-                        </ul>
+                                ))}
+                            </div>
+                        </div>
                     )}
                 </div>
             </main>
