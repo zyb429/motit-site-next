@@ -1,4 +1,4 @@
-// src/components/account/Sidebar.tsx
+
 "use client";
 
 import Link from "next/link";
@@ -16,6 +16,8 @@ import {
     ChevronLeft,
     MessageSquare,
     Bookmark,
+    Plus,
+    type LucideIcon,
 } from "lucide-react";
 import type { CurrentUser } from "@/lib/auth";
 import { LogoutButton } from "@/components/auth/LogoutButton";
@@ -28,14 +30,28 @@ interface SidebarProps {
 }
 
 const NAV = [
-    { href: "/cabinet", label: "Обзор", Icon: LayoutDashboard },
+    { href: "/cabinet", label: "Обзор", Icon: LayoutDashboard, exact: true },
     { href: "/cabinet/profile", label: "Профиль", Icon: User },
     { href: "/cabinet/saved", label: "Сохранённые", Icon: Bookmark },
     { href: "/cabinet/security", label: "Безопасность", Icon: Shield },
-    { href: "/cabinet/tickets", label: "Мои тикеты", Icon: LifeBuoy },
     { href: "/cabinet/chat", label: "Сообщения", Icon: MessageSquare },
     { href: "/cabinet/organizations", label: "Организации", Icon: Building2 },
-];
+] as const;
+
+const SUPPORT_NAV = [
+    {
+        href: "/cabinet/tickets",
+        label: "Мои обращения",
+        Icon: LifeBuoy,
+        exact: true,
+    },
+    {
+        href: "/cabinet/tickets/new",
+        label: "Создать обращение",
+        Icon: Plus,
+        exact: true,
+    },
+] as const;
 
 const STORAGE_KEY = "account-sidebar-collapsed";
 
@@ -48,9 +64,94 @@ export function AccountSidebar({ user }: SidebarProps) {
 
     useEffect(() => {
         const handler = () => setMobileOpen(true);
+
         window.addEventListener("open-mobile-sidebar", handler);
-        return () => window.removeEventListener("open-mobile-sidebar", handler);
+
+        return () => {
+            window.removeEventListener("open-mobile-sidebar", handler);
+        };
     }, []);
+
+    useEffect(() => {
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setMobileOpen(false);
+            }
+        };
+
+        window.addEventListener("keydown", closeOnEscape);
+
+        return () => {
+            window.removeEventListener("keydown", closeOnEscape);
+        };
+    }, []);
+
+    useEffect(() => {
+        const desktopQuery = window.matchMedia("(min-width: 1024px)");
+
+        const closeOnDesktop = (event: MediaQueryListEvent) => {
+            if (event.matches) {
+                setMobileOpen(false);
+            }
+        };
+
+        desktopQuery.addEventListener("change", closeOnDesktop);
+
+        return () => {
+            desktopQuery.removeEventListener("change", closeOnDesktop);
+        };
+    }, []);
+
+    const isNavActive = (href: string, exact?: boolean) => {
+        if (exact) {
+            return pathname === href;
+        }
+
+        return pathname === href || pathname.startsWith(`${href}/`);
+    };
+
+    const renderNavItem = ({
+        href,
+        label,
+        Icon,
+        exact,
+    }: {
+        href: string;
+        label: string;
+        Icon: LucideIcon;
+        exact?: boolean;
+    }) => {
+        const active = isNavActive(href, exact);
+
+        return (
+            <Link
+                key={href}
+                href={href}
+                title={collapsed ? label : undefined}
+                onClick={() => setMobileOpen(false)}
+                aria-current={active ? "page" : undefined}
+                className={`group relative flex items-center rounded-lg py-2 text-sm transition-colors ${
+                    collapsed
+                        ? "w-full justify-center px-0"
+                        : "gap-3 px-3"
+                } ${
+                    active
+                        ? "bg-(--accent-dim) font-medium text-(--accent)"
+                        : "text-(--text-secondary) hover:bg-(--accent-dim) hover:text-(--text-primary)"
+                }`}
+            >
+                {active && (
+                    <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r bg-(--accent)" />
+                )}
+
+                <Icon size={18} className="shrink-0" />
+
+                {!collapsed && (
+                    <span className="truncate">{label}</span>
+                )}
+            </Link>
+        );
+    };
 
     return (
         <>
@@ -64,15 +165,16 @@ export function AccountSidebar({ user }: SidebarProps) {
 
             <aside
                 className={`
-          ${collapsed ? "w-20" : "w-64"}
-          h-full shrink-0 border-r border-(--border) bg-(--bg-card)
-          flex flex-col transition-all duration-200
-          fixed inset-y-0 left-0 z-50
-          lg:static lg:z-auto
-          ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
-          lg:translate-x-0
-        `}
+                    ${collapsed ? "w-20" : "w-64"}
+                    h-full shrink-0 border-r border-(--border) bg-(--bg-card)
+                    flex flex-col transition-all duration-200
+                    fixed inset-y-0 left-0 z-50
+                    lg:static lg:z-auto
+                    ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
+                    lg:translate-x-0
+                `}
             >
+                {/* Профиль пользователя */}
                 <div
                     className={`shrink-0 border-b border-(--border) flex items-center ${
                         collapsed
@@ -99,6 +201,7 @@ export function AccountSidebar({ user }: SidebarProps) {
                                 <div className="truncate text-sm font-medium text-(--text-primary)">
                                     {user.full_name || user.username}
                                 </div>
+
                                 <div className="truncate text-xs text-(--text-muted)">
                                     @{user.username}
                                 </div>
@@ -150,51 +253,38 @@ export function AccountSidebar({ user }: SidebarProps) {
                     )}
                 </div>
 
+                {/* Основная навигация */}
                 <nav className="flex-1 overflow-y-auto overflow-x-hidden py-2">
-                    <div className="mt-1 space-y-0.5 px-1">
-                        {NAV.map(({ href, label, Icon }) => {
-                            const active =
-                                href === "/cabinet"
-                                    ? pathname === "/cabinet"
-                                    : pathname === href ||
-                                      pathname.startsWith(href + "/");
+                    <div className="space-y-0.5 px-1">
+                        {NAV.map((item) => renderNavItem(item))}
+                    </div>
 
-                            return (
-                                <Link
-                                    key={href}
-                                    href={href}
-                                    title={collapsed ? label : undefined}
-                                    onClick={() => setMobileOpen(false)}
-                                    className={`group relative flex items-center rounded-lg py-2 text-sm transition-colors ${
-                                        collapsed
-                                            ? "w-full justify-center px-0"
-                                            : "gap-3 px-3"
-                                    } ${
-                                        active
-                                            ? "bg-(--accent-dim) font-medium text-(--accent)"
-                                            : "text-(--text-secondary) hover:bg-(--accent-dim) hover:text-(--text-primary)"
-                                    }`}
-                                >
-                                    {active && (
-                                        <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r bg-(--accent)" />
-                                    )}
-                                    <Icon size={18} className="shrink-0" />
-                                    {!collapsed && (
-                                        <span className="truncate">
-                                            {label}
-                                        </span>
-                                    )}
-                                </Link>
-                            );
-                        })}
+                    {/* Поддержка и обращения */}
+                    <div className="mt-5">
+                        {!collapsed && (
+                            <div className="px-4 py-1 text-[10px] font-semibold uppercase tracking-wider text-(--text-muted)">
+                                Поддержка
+                            </div>
+                        )}
+
+                        <div className="mt-1 space-y-0.5 px-1">
+                            {SUPPORT_NAV.map((item) =>
+                                renderNavItem(item),
+                            )}
+                        </div>
                     </div>
                 </nav>
 
+                {/* Нижняя навигация */}
                 <div className="space-y-0.5 border-t border-(--border) px-1 py-2">
                     {canAccessAdmin && (
                         <Link
                             href="/admin"
-                            title={collapsed ? "Перейти в админку" : undefined}
+                            title={
+                                collapsed
+                                    ? "Перейти в админку"
+                                    : undefined
+                            }
                             onClick={() => setMobileOpen(false)}
                             className={`flex items-center rounded-lg py-2 text-sm text-(--text-secondary) transition-colors hover:bg-(--accent-dim) hover:text-(--text-primary) ${
                                 collapsed
@@ -203,7 +293,10 @@ export function AccountSidebar({ user }: SidebarProps) {
                             }`}
                         >
                             <ShieldCheck size={18} className="shrink-0" />
-                            {!collapsed && <span>Перейти в админку</span>}
+
+                            {!collapsed && (
+                                <span>Перейти в админку</span>
+                            )}
                         </Link>
                     )}
 
@@ -218,34 +311,44 @@ export function AccountSidebar({ user }: SidebarProps) {
                         }`}
                     >
                         <Home size={18} className="shrink-0" />
+
                         {!collapsed && <span>На сайт</span>}
                     </Link>
                 </div>
 
+                {/* Настройки аккаунта */}
                 <div
                     className={`border-t border-(--border) py-3 ${
                         collapsed ? "px-1" : "px-2"
                     }`}
                 >
-                    <>
-                        <div className="mb-2 truncate px-3">
-                            <div className="truncate text-xs text-(--text-muted)">
-                                @{user.username}
-                            </div>
-                            {user.role && (
-                                <div className="truncate text-[10px] text-(--text-muted)/60">
-                                    {user.role}
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="mb-2 border-t border-(--border)" />
-
-                        <div className="flex items-center justify-between px-1">
-                            <LogoutButton variant="full" />
+                    {collapsed ? (
+                        <div className="flex flex-col items-center gap-1">
                             <ThemeToggle />
+                            <LogoutButton variant="icon" />
                         </div>
-                    </>
+                    ) : (
+                        <>
+                            <div className="mb-2 truncate px-3">
+                                <div className="truncate text-xs text-(--text-muted)">
+                                    @{user.username}
+                                </div>
+
+                                {user.role && (
+                                    <div className="truncate text-[10px] text-(--text-muted)/60">
+                                        {user.role}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="mb-2 border-t border-(--border)" />
+
+                            <div className="flex items-center justify-between px-1">
+                                <LogoutButton variant="full" />
+                                <ThemeToggle />
+                            </div>
+                        </>
+                    )}
                 </div>
             </aside>
         </>
