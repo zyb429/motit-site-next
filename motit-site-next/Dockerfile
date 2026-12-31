@@ -12,8 +12,8 @@ RUN apk add --no-cache \
 
 WORKDIR /app
 
-# Только фиктивные значения для Prisma generate на этапе сборки.
-# Реальные секреты передаются контейнерам при запуске.
+# Фиктивные значения только для генерации Prisma Client.
+# Реальные значения передаются контейнерам при запуске.
 ENV DATABASE_URL="mysql://build:build@127.0.0.1:3306/build" \
     SHADOW_DATABASE_URL="mysql://build:build@127.0.0.1:3306/build"
 
@@ -26,7 +26,7 @@ FROM base AS app-deps
 COPY motit-site-next/package.json motit-site-next/package-lock.json ./
 
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --legacy-peer-deps
+    npm ci
 
 
 # ============================================
@@ -36,7 +36,8 @@ FROM app-deps AS builder
 
 COPY motit-site-next/ ./
 
-RUN npx prisma generate
+RUN npx prisma generate \
+    && test -d generated/prisma
 
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_WS_URL
@@ -49,11 +50,13 @@ ENV NODE_ENV=production \
     NEXT_PUBLIC_S3_URL=${NEXT_PUBLIC_S3_URL} \
     REDIS_URL=redis://127.0.0.1:6379
 
-RUN npm run build
+RUN npm run build \
+    && test -f .next/standalone/server.js \
+    && test -d .next/static
 
 
 # ============================================
-# MIGRATE DEPS — только Prisma CLI
+# MIGRATE DEPS — Prisma CLI
 # ============================================
 FROM base AS migrate-deps
 
@@ -76,7 +79,7 @@ CMD ["./node_modules/.bin/prisma", "migrate", "deploy"]
 
 
 # ============================================
-# WS BUILD DEPS — Prisma CLI нужен только здесь
+# WS BUILD DEPS — зависимости для генерации Prisma
 # ============================================
 FROM base AS ws-build-deps
 
@@ -94,18 +97,21 @@ FROM ws-build-deps AS ws-builder
 COPY motit-site-next/tsconfig.json ./tsconfig.json
 COPY motit-site-next/prisma/schema.prisma ./prisma/schema.prisma
 
-RUN npx prisma generate
+RUN npx prisma generate \
+    && test -d generated/prisma
 
 
 # ============================================
-# WS RUNTIME DEPS — только рабочие зависимости
+# WS RUNTIME DEPS — только production-зависимости
 # ============================================
 FROM base AS ws-runtime-deps
 
 COPY docker/ws/package.json docker/ws/package-lock.json ./
 
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --omit=dev --legacy-peer-deps
+    npm ci --omit=dev --legacy-peer-deps \
+    && node -e "if (!require('./package.json').dependencies?.tsx) { console.error('tsx must be in dependencies'); process.exit(1) }" \
+    && test -x ./node_modules/.bin/tsx
 
 
 # ============================================
@@ -116,7 +122,8 @@ FROM ws-runtime-deps AS ws-prod
 ENV NODE_ENV=production
 
 RUN addgroup --system --gid 1001 nodejs \
-    && adduser --system --uid 1001 wsuser
+    && adduser --system --uid 1001 wsuser \
+    && mkdir -p /app/generated /app/src/lib
 
 COPY --from=ws-builder --chown=wsuser:nodejs \
     /app/generated/prisma ./generated/prisma
@@ -167,6 +174,11 @@ COPY --from=builder --chown=nextjs:nodejs \
 
 COPY --from=builder --chown=nextjs:nodejs \
     /app/.next/static ./.next/static
+
+# public необходим для изображений, favicon и других публичных файлов.
+# Если public отсутствует в проекте, Dockerfile нужно адаптировать.
+COPY --from=builder --chown=nextjs:nodejs \
+    /app/public ./public
 
 USER nextjs
 

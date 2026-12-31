@@ -109,16 +109,6 @@ function requiredEnv(
     return value;
 }
 
-const accessKeyId = requiredEnv(
-    "S3_ACCESS_KEY_ID",
-    isProduction ? undefined : "minioadmin",
-);
-
-const secretAccessKey = requiredEnv(
-    "S3_SECRET_ACCESS_KEY",
-    isProduction ? undefined : "minioadmin",
-);
-
 const forcePathStyle = envBool(
     "S3_FORCE_PATH_STYLE",
     true,
@@ -195,21 +185,60 @@ if (S3_BUCKET === S3_PRIVATE_BUCKET) {
 }
 
 /**
- * Клиент S3 / MinIO.
+ * Ленивое создание клиента S3 / MinIO.
+ *
+ * Клиент и credentials создаются только при первом
+ * реальном обращении к S3, а не при импорте модуля.
  */
-export const s3 = new S3Client({
-    region,
-    endpoint,
-    credentials: {
-        accessKeyId,
-        secretAccessKey,
+let s3Client: S3Client | null = null;
+
+function getS3Client(): S3Client {
+    if (s3Client) {
+        return s3Client;
+    }
+
+    const accessKeyId = requiredEnv(
+        "S3_ACCESS_KEY_ID",
+        isProduction ? undefined : "minioadmin",
+    );
+
+    const secretAccessKey = requiredEnv(
+        "S3_SECRET_ACCESS_KEY",
+        isProduction ? undefined : "minioadmin",
+    );
+
+    s3Client = new S3Client({
+        region,
+        endpoint,
+        credentials: {
+            accessKeyId,
+            secretAccessKey,
+        },
+        forcePathStyle,
+        maxAttempts: 2,
+        requestHandler: new NodeHttpHandler({
+            connectionTimeout: 3_000,
+            requestTimeout: 10_000,
+        }),
+    });
+
+    return s3Client;
+}
+
+/**
+ * Совместимый интерфейс S3Client с ленивой инициализацией.
+ *
+ * Существующие вызовы s3.send(...) остаются без изменений.
+ */
+export const s3 = new Proxy({} as S3Client, {
+    get(_target, property) {
+        const client = getS3Client();
+        const value = Reflect.get(client, property, client);
+
+        return typeof value === "function"
+            ? value.bind(client)
+            : value;
     },
-    forcePathStyle,
-    maxAttempts: 2,
-    requestHandler: new NodeHttpHandler({
-        connectionTimeout: 3_000,
-        requestTimeout: 10_000,
-    }),
 });
 
 /**
