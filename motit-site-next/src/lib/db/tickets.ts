@@ -37,11 +37,18 @@ const ticketInclude = {
         },
     },
     ticket_category: {
-        select: { id: true, uuid: true, name: true, slug: true, icon: true }, // ticket_category.id — BigInt
+        select: { id: true, uuid: true, name: true, slug: true, icon: true },
     },
-    organization: { select: { id: true, uuid: true, name: true, inn: true } }, // organizations.id — BigInt
-    attachments: { where: { comment_uuid: null }, include: { files: true } },
-    _count: { select: { ticket_comments: true, attachments: true } },
+    organization: {
+        select: { id: true, uuid: true, name: true, inn: true },
+    },
+    attachments: {
+        where: { comment_uuid: null },
+        include: { files: true },
+    },
+    _count: {
+        select: { ticket_comments: true, attachments: true },
+    },
 } satisfies Prisma.ticketsInclude;
 
 export type CreatorInfo = {
@@ -55,31 +62,45 @@ async function attachCreators<T extends { created_by_id: number | null }>(
     tickets: T[],
 ): Promise<(T & { created_by: CreatorInfo | null })[]> {
     const ids = [
-        ...new Set(tickets.map((t) => t.created_by_id).filter(Boolean)),
-    ] as number[];
+        ...new Set(
+            tickets
+                .map((ticket) => ticket.created_by_id)
+                .filter((id): id is number => id !== null),
+        ),
+    ];
 
     if (ids.length === 0) {
-        return tickets.map((t) => ({ ...t, created_by: null }));
+        return tickets.map((ticket) => ({
+            ...ticket,
+            created_by: null,
+        }));
     }
 
     const creators = await prisma.users.findMany({
         where: { id: { in: ids } },
-        select: { id: true, uuid: true, username: true, full_name: true },
+        select: {
+            id: true,
+            uuid: true,
+            username: true,
+            full_name: true,
+        },
     });
 
-    const byId = new Map(creators.map((u) => [u.id, u]));
+    const byId = new Map(creators.map((creator) => [creator.id, creator]));
 
-    return tickets.map((t) => ({
-        ...t,
-        created_by: t.created_by_id
-            ? (byId.get(t.created_by_id) ?? null)
-            : null,
+    return tickets.map((ticket) => ({
+        ...ticket,
+        created_by:
+            ticket.created_by_id !== null
+                ? (byId.get(ticket.created_by_id) ?? null)
+                : null,
     }));
 }
 
 // --------------------------------------------
 // Хелперы для отображения клиента и организации
 // --------------------------------------------
+
 type ClientWithOrgs = {
     uuid: string;
     full_name: string | null;
@@ -96,7 +117,9 @@ type ClientWithOrgs = {
 
 export function clientLabel(client: ClientWithOrgs): string {
     if (!client) return "—";
+
     const name = client.full_name || client.username || "—";
+
     return client.username ? `${name} (@${client.username})` : name;
 }
 
@@ -109,30 +132,64 @@ export function clientOrganization(
             ? `${ticketOrg.name} (ИНН ${ticketOrg.inn})`
             : ticketOrg.name;
     }
+
     if (!client?.client_organizations?.length) return null;
+
     const primary =
-        client.client_organizations.find((o) => o.is_primary) ??
+        client.client_organizations.find((item) => item.is_primary) ??
         client.client_organizations[0];
-    const org = primary.organizations;
-    if (!org) return null;
-    return org.inn ? `${org.name} (ИНН ${org.inn})` : org.name;
+
+    const organization = primary.organizations;
+
+    if (!organization) return null;
+
+    return organization.inn
+        ? `${organization.name} (ИНН ${organization.inn})`
+        : organization.name;
 }
 
 // --------------------------------------------
-// Список тикетов
+// Нормализация фильтров
 // --------------------------------------------
+
+function toArray(value?: string | string[]): string[] {
+    if (value === undefined) return [];
+
+    return [
+        ...new Set(
+            (Array.isArray(value) ? value : [value])
+                .map((item) => item.trim())
+                .filter(Boolean),
+        ),
+    ];
+}
+
+type AssigneeFilter = number | "me" | "unassigned";
+
+// --------------------------------------------
+// Список обращений
+// --------------------------------------------
+
 export async function listTickets(params: {
     user: { id: number; uuid: string; role: string | null };
-    statusCode?: string;
-    priorityCode?: string;
-    assigneeId?: number | "me" | "unassigned";
+
+    statusCode?: string | string[];
+    priorityCode?: string | string[];
+
+    assigneeId?: AssigneeFilter | AssigneeFilter[];
+
     clientUuid?: string;
-    categoryUuid?: string;
+
+    categoryUuid?: string | string[];
     categorySlug?: string;
+
     segment?: "all" | "clients" | "site" | "internal";
+
     search?: string;
+
     sort?: "created" | "updated" | "priority" | "deadline";
     dir?: "asc" | "desc";
+
     page?: number;
     pageSize?: number;
 }) {
@@ -148,86 +205,193 @@ export async function listTickets(params: {
         search,
         sort = "updated",
         dir = "desc",
-        page = 1,
-        pageSize = 20,
     } = params;
+
+    // Безопасная нормализация пагинации.
+    const requestedPage = params.page ?? 1;
+    const requestedPageSize = params.pageSize ?? 20;
+
+    const pageSize = Number.isSafeInteger(requestedPageSize)
+        ? Math.min(100, Math.max(1, requestedPageSize))
+        : 20;
+
+    // Ограничиваем skip безопасным диапазоном.
+    const maxPage = Math.floor(2_147_483_647 / pageSize) + 1;
+
+    const page = Number.isSafeInteger(requestedPage)
+        ? Math.min(maxPage, Math.max(1, requestedPage))
+        : 1;
 
     const isAgent = user.role === "admin" || user.role === "worker";
 
-    const assigneeFilter: Prisma.ticketsWhereInput["assignee"] =
-        assigneeId === "me"
-            ? { uuid: user.uuid }
-            : assigneeId === "unassigned"
-              ? null
-              : typeof assigneeId === "number"
-                ? { id: assigneeId }
-                : undefined;
+    const statusCodes = toArray(statusCode);
+    const priorityCodes = toArray(priorityCode);
+    const categoryUuids = toArray(categoryUuid);
 
-    // — сегментация: site / clients / internal —
-    let segmentFilter: Prisma.ticketsWhereInput = {};
+    const rawAssigneeValues: AssigneeFilter[] = Array.isArray(assigneeId)
+        ? assigneeId
+        : assigneeId !== undefined
+          ? [assigneeId]
+          : [];
+
+    const assigneeValues = [
+        ...new Set(
+            rawAssigneeValues.filter(
+                (value): value is AssigneeFilter =>
+                    value === "me" ||
+                    value === "unassigned" ||
+                    (typeof value === "number" &&
+                        Number.isSafeInteger(value) &&
+                        value > 0),
+            ),
+        ),
+    ];
+
+    const andConditions: Prisma.ticketsWhereInput[] = [];
+
+    // Множественный выбор статусов.
+    if (statusCodes.length > 0) {
+        andConditions.push({
+            statuses: {
+                code: { in: statusCodes },
+            },
+        });
+    }
+
+    // Множественный выбор приоритетов.
+    if (priorityCodes.length > 0) {
+        andConditions.push({
+            priorities: {
+                code: { in: priorityCodes },
+            },
+        });
+    }
+
+    // Множественный выбор категорий.
+    if (categoryUuids.length > 0) {
+        andConditions.push({
+            category_uuid: { in: categoryUuids },
+        });
+    } else if (categorySlug) {
+        andConditions.push({
+            ticket_category: { slug: categorySlug },
+        });
+    }
+
+    // Множественный выбор исполнителей.
+    if (assigneeValues.length > 0) {
+        const assigneeConditions: Prisma.ticketsWhereInput[] = [];
+
+        const selectedIds = assigneeValues.filter(
+            (value): value is number => typeof value === "number",
+        );
+
+        if (selectedIds.length > 0) {
+            assigneeConditions.push({
+                assignee: {
+                    id: { in: selectedIds },
+                },
+            });
+        }
+
+        if (assigneeValues.includes("me")) {
+            assigneeConditions.push({
+                assigned_to_uuid: user.uuid,
+            });
+        }
+
+        if (assigneeValues.includes("unassigned")) {
+            assigneeConditions.push({
+                assigned_to_uuid: null,
+            });
+        }
+
+        if (assigneeConditions.length === 1) {
+            andConditions.push(assigneeConditions[0]);
+        } else if (assigneeConditions.length > 1) {
+            andConditions.push({
+                OR: assigneeConditions,
+            });
+        }
+    }
+
+    // Сегментация обращений.
     if (isAgent && segment !== "all") {
         const staffUuids = await getStaffUuids();
 
         if (segment === "site") {
-            segmentFilter = {
+            andConditions.push({
                 client_uuid: null,
                 OR: [
                     { contact_email: { not: null } },
                     { contact_name: { not: null } },
                 ],
-            };
-        } else if (segment === "clients") {
-            segmentFilter = {
-                client_uuid: { not: null, notIn: staffUuids },
-            };
-        } else if (segment === "internal") {
-            segmentFilter = {
-                client_uuid: { in: staffUuids },
-            };
+            });
+        }
+
+        if (segment === "clients") {
+            andConditions.push({
+                client_uuid: {
+                    not: null,
+                    notIn: staffUuids,
+                },
+            });
+        }
+
+        if (segment === "internal") {
+            andConditions.push({
+                client_uuid: {
+                    in: staffUuids,
+                },
+            });
         }
     }
 
+    // Поиск. Отдельное условие в AND — не перезаписывает OR сегмента.
+    const normalizedSearch = search?.trim();
+
+    if (normalizedSearch) {
+        andConditions.push({
+            OR: [
+                { title: { contains: normalizedSearch } },
+                { description: { contains: normalizedSearch } },
+                { contact_name: { contains: normalizedSearch } },
+                { contact_email: { contains: normalizedSearch } },
+            ],
+        });
+    }
+
+    // Ограничения доступа.
     const where: Prisma.ticketsWhereInput = {
         ...(isAgent
             ? clientUuid
                 ? { client_uuid: clientUuid }
                 : {}
             : { client_uuid: user.uuid }),
-        ...(statusCode ? { statuses: { code: statusCode } } : {}),
-        ...(priorityCode ? { priorities: { code: priorityCode } } : {}),
-        ...(assigneeId !== undefined
-            ? assigneeId === "unassigned"
-                ? { assigned_to_uuid: null }
-                : { assignee: assigneeFilter as Prisma.usersWhereInput }
-            : {}),
-        ...(categoryUuid
-            ? { category_uuid: categoryUuid }
-            : categorySlug
-              ? { ticket_category: { slug: categorySlug } }
-              : {}),
-        ...segmentFilter,
-        ...(search
-            ? {
-                  OR: [
-                      { title: { contains: search } },
-                      { description: { contains: search } },
-                      { contact_name: { contains: search } },
-                      { contact_email: { contains: search } },
-                  ],
-              }
+        ...(andConditions.length > 0
+            ? { AND: andConditions }
             : {}),
     };
 
-    const orderBy: Prisma.ticketsOrderByWithRelationInput =
-        sort === "created"
-            ? { created_at: dir }
-            : sort === "priority"
-              ? { priorities: { level: dir } }
-              : sort === "deadline"
-                ? { deadline_at: dir }
-                : { updated_at: dir };
+    // Безопасная сортировка.
+    const safeSort =
+        sort === "created" ||
+        sort === "priority" ||
+        sort === "deadline"
+            ? sort
+            : "updated";
 
-    // 1. Список + общее количество — в транзакции
+    const safeDir = dir === "asc" ? "asc" : "desc";
+
+    const orderBy: Prisma.ticketsOrderByWithRelationInput =
+        safeSort === "created"
+            ? { created_at: safeDir }
+            : safeSort === "priority"
+              ? { priorities: { level: safeDir } }
+              : safeSort === "deadline"
+                ? { deadline_at: safeDir }
+                : { updated_at: safeDir };
+
     const [items, total] = await prisma.$transaction([
         prisma.tickets.findMany({
             where,
@@ -239,7 +403,8 @@ export async function listTickets(params: {
         prisma.tickets.count({ where }),
     ]);
 
-    // 2. Счётчики по статусам — отдельным запросом
+    // Счётчики статусов оставлены для совместимости
+    // с существующими страницами.
     const byStatus = await prisma.tickets.groupBy({
         by: ["status_uuid"],
         where: isAgent ? {} : { client_uuid: user.uuid },
@@ -248,15 +413,27 @@ export async function listTickets(params: {
     });
 
     const statuses = await prisma.statuses.findMany({
-        select: { uuid: true, code: true, name: true },
+        select: {
+            uuid: true,
+            code: true,
+            name: true,
+        },
     });
-    const statusByUuid = new Map(statuses.map((s) => [s.uuid, s]));
+
+    const statusByUuid = new Map(
+        statuses.map((status) => [status.uuid, status]),
+    );
+
     const statusCounts: Record<string, number> = {};
+
     for (const row of byStatus) {
         const code = row.status_uuid
             ? statusByUuid.get(row.status_uuid)?.code
             : null;
-        if (code) statusCounts[code] = row._count._all ?? 0;
+
+        if (code) {
+            statusCounts[code] = row._count._all ?? 0;
+        }
     }
 
     const itemsWithCreators = await attachCreators(items);
@@ -274,6 +451,7 @@ export async function listTickets(params: {
 // --------------------------------------------
 // Один тикет
 // --------------------------------------------
+
 export async function getTicket(
     uuid: string,
     user: { id: number; uuid: string; role: string | null },
@@ -281,10 +459,14 @@ export async function getTicket(
     const isAgent = user.role === "admin" || user.role === "worker";
 
     const ticket = await prisma.tickets.findFirst({
-        where: isAgent ? { uuid } : { uuid, client_uuid: user.uuid },
+        where: isAgent
+            ? { uuid }
+            : { uuid, client_uuid: user.uuid },
         include: {
             ...ticketInclude,
-            chat: { select: { uuid: true } },
+            chat: {
+                select: { uuid: true },
+            },
             ticket_comments: {
                 where: isAgent ? {} : { is_internal: false },
                 include: {
@@ -309,18 +491,20 @@ export async function getTicket(
     if (!ticket) return null;
 
     const [withCreator] = await attachCreators([ticket]);
+
     return serialize(withCreator);
 }
 
 // --------------------------------------------
-// Создание (с первой записью в истории)
+// Создание обращения
 // --------------------------------------------
+
 export async function createTicket(params: {
     title: string;
     description?: string;
     clientUuid: string;
     createdById?: number;
-    createdByUuid?: string; // ← uuid автора для истории
+    createdByUuid?: string;
     priorityCode?: string;
     categoryUuid?: string | null;
     assignedToUuid?: string;
@@ -347,11 +531,17 @@ export async function createTicket(params: {
     } = params;
 
     const [status, priority] = await Promise.all([
-        prisma.statuses.findFirst({ where: { code: "OPEN" } }),
-        prisma.priorities.findFirst({ where: { code: priorityCode } }),
+        prisma.statuses.findFirst({
+            where: { code: "OPEN" },
+        }),
+        prisma.priorities.findFirst({
+            where: { code: priorityCode },
+        }),
     ]);
 
-    if (!status) throw new Error("Status OPEN not found");
+    if (!status) {
+        throw new Error("Status OPEN not found");
+    }
 
     return prisma.$transaction(async (tx) => {
         const created = await tx.tickets.create({
@@ -384,17 +574,15 @@ export async function createTicket(params: {
             include: ticketInclude,
         });
 
-        // Первая запись в истории
         await tx.ticket_status_history.create({
             data: {
                 ticket_uuid: created.uuid,
                 status_uuid: status.uuid,
                 old_status_uuid: null,
-                changed_by_uuid: createdByUuid ?? clientUuid, // если агент не указан — считаем автором клиента
+                changed_by_uuid: createdByUuid ?? clientUuid,
             },
         });
 
-        // Создаём чат тикета
         const chat = await tx.chats.create({
             data: {
                 uuid: randomUUID(),
@@ -407,9 +595,11 @@ export async function createTicket(params: {
             },
         });
 
-        // Участники: клиент + назначенный исполнитель (если есть)
         const memberUuids = new Set<string>([clientUuid]);
-        if (assignedToUuid) memberUuids.add(assignedToUuid);
+
+        if (assignedToUuid) {
+            memberUuids.add(assignedToUuid);
+        }
 
         await tx.chat_members.createMany({
             data: [...memberUuids].map((uuid) => ({
@@ -427,6 +617,7 @@ export async function createTicket(params: {
 // --------------------------------------------
 // Комментарий
 // --------------------------------------------
+
 export async function addComment(params: {
     ticketUuid: string;
     userUuid: string;
@@ -434,60 +625,68 @@ export async function addComment(params: {
     isInternal?: boolean;
     attachmentFileIds?: number[];
 }) {
-    const { ticketUuid, userUuid, content, isInternal, attachmentFileIds } =
-        params;
+    const {
+        ticketUuid,
+        userUuid,
+        content,
+        isInternal,
+        attachmentFileIds,
+    } = params;
 
-    const comment = await prisma.ticket_comments.create({
-        data: {
-            uuid: randomUUID(),
-            ticket_uuid: ticketUuid,
-            user_uuid: userUuid,
-            content,
-            is_internal: !!isInternal,
-            created_at: new Date(),
-            updated_at: new Date(),
-            attachments: attachmentFileIds?.length
-                ? {
-                      create: attachmentFileIds.map((fileId) => ({
-                          uuid: randomUUID(),
-                          ticket_uuid: ticketUuid,
-                          file_id: fileId,
-                          created_at: new Date(),
-                      })),
-                  }
-                : undefined,
-        },
-        include: {
-            users: {
-                select: {
-                    id: true,
-                    uuid: true,
-                    username: true,
-                    full_name: true,
-                    avatar_url: true,
+    return prisma.$transaction(async (tx) => {
+        const comment = await tx.ticket_comments.create({
+            data: {
+                uuid: randomUUID(),
+                ticket_uuid: ticketUuid,
+                user_uuid: userUuid,
+                content,
+                is_internal: !!isInternal,
+                created_at: new Date(),
+                updated_at: new Date(),
+                attachments: attachmentFileIds?.length
+                    ? {
+                          create: attachmentFileIds.map((fileId) => ({
+                              uuid: randomUUID(),
+                              ticket_uuid: ticketUuid,
+                              file_id: fileId,
+                              created_at: new Date(),
+                          })),
+                      }
+                    : undefined,
+            },
+            include: {
+                users: {
+                    select: {
+                        id: true,
+                        uuid: true,
+                        username: true,
+                        full_name: true,
+                        avatar_url: true,
+                    },
+                },
+                attachments: {
+                    include: { files: true },
                 },
             },
-            attachments: {
-                include: { files: true },
-            },
-        },
-    });
+        });
 
-    await prisma.tickets.update({
-        where: { uuid: ticketUuid },
-        data: { updated_at: new Date() },
-    });
+        await tx.tickets.update({
+            where: { uuid: ticketUuid },
+            data: { updated_at: new Date() },
+        });
 
-    return serialize(comment);
+        return serialize(comment);
+    });
 }
 
 // --------------------------------------------
-// Смена статуса (с записью в историю)
+// Смена статуса
 // --------------------------------------------
+
 export async function changeStatus(params: {
     ticketUuid: string;
     statusCode: string;
-    changedByUuid: string; // uuid того, кто меняет
+    changedByUuid: string;
 }) {
     const { ticketUuid, statusCode, changedByUuid } = params;
 
@@ -496,13 +695,11 @@ export async function changeStatus(params: {
     });
 
     return prisma.$transaction(async (tx) => {
-        // 1. Читаем текущий статус
         const current = await tx.tickets.findUnique({
             where: { uuid: ticketUuid },
             select: { status_uuid: true },
         });
 
-        // 2. Обновляем тикет
         const updated = await tx.tickets.update({
             where: { uuid: ticketUuid },
             data: {
@@ -513,7 +710,6 @@ export async function changeStatus(params: {
             include: ticketInclude,
         });
 
-        // 3. Пишем в историю только если статус реально изменился
         if (current?.status_uuid !== status.uuid) {
             await tx.ticket_status_history.create({
                 data: {
@@ -524,24 +720,25 @@ export async function changeStatus(params: {
                 },
             });
 
-            // System message в чат тикета
             const ticketChat = await tx.chats.findUnique({
                 where: { ticket_uuid: ticketUuid },
                 select: { uuid: true },
             });
 
             if (ticketChat) {
-                // Определяем имя старого статуса
                 let oldStatusName = "—";
+
                 if (current?.status_uuid) {
                     const oldStatus = await tx.statuses.findUnique({
                         where: { uuid: current.status_uuid },
                         select: { name: true },
                     });
+
                     oldStatusName = oldStatus?.name ?? "—";
                 }
 
                 const now = new Date();
+
                 await tx.chat_messages.create({
                     data: {
                         uuid: randomUUID(),
@@ -555,7 +752,10 @@ export async function changeStatus(params: {
 
                 await tx.chats.update({
                     where: { uuid: ticketChat.uuid },
-                    data: { last_message_at: now, updated_at: now },
+                    data: {
+                        last_message_at: now,
+                        updated_at: now,
+                    },
                 });
             }
         }
@@ -567,6 +767,7 @@ export async function changeStatus(params: {
 // --------------------------------------------
 // Назначение исполнителя
 // --------------------------------------------
+
 export async function assignTicket(params: {
     ticketUuid: string;
     assigneeUuid: string | null;
@@ -576,11 +777,13 @@ export async function assignTicket(params: {
     return prisma.$transaction(async (tx) => {
         const updated = await tx.tickets.update({
             where: { uuid: ticketUuid },
-            data: { assigned_to_uuid: assigneeUuid, updated_at: new Date() },
+            data: {
+                assigned_to_uuid: assigneeUuid,
+                updated_at: new Date(),
+            },
             include: ticketInclude,
         });
 
-        // Синхронизируем участников чата тикета
         const ticketChat = await tx.chats.findUnique({
             where: { ticket_uuid: ticketUuid },
             select: { uuid: true },
@@ -615,11 +818,13 @@ export async function assignTicket(params: {
 // --------------------------------------------
 // Смена приоритета
 // --------------------------------------------
+
 export async function changePriority(params: {
     ticketUuid: string;
     priorityCode: string;
 }) {
     const { ticketUuid, priorityCode } = params;
+
     const priority = await prisma.priorities.findFirstOrThrow({
         where: { code: priorityCode },
     });
@@ -627,7 +832,10 @@ export async function changePriority(params: {
     return serialize(
         await prisma.tickets.update({
             where: { uuid: ticketUuid },
-            data: { priority_uuid: priority.uuid, updated_at: new Date() },
+            data: {
+                priority_uuid: priority.uuid,
+                updated_at: new Date(),
+            },
             include: ticketInclude,
         }),
     );
@@ -636,86 +844,144 @@ export async function changePriority(params: {
 // --------------------------------------------
 // Справочники
 // --------------------------------------------
+
 export async function listStatuses() {
     return serialize(
-        await prisma.statuses.findMany({ orderBy: { sort_order: "asc" } }),
+        await prisma.statuses.findMany({
+            orderBy: { sort_order: "asc" },
+        }),
     );
 }
 
 export async function listPriorities() {
     return serialize(
-        await prisma.priorities.findMany({ orderBy: { level: "asc" } }),
+        await prisma.priorities.findMany({
+            orderBy: { level: "asc" },
+        }),
     );
 }
 
 // --------------------------------------------
 // Сводка
 // --------------------------------------------
+
 export async function getTicketStats() {
     const rows = await prisma.$queryRaw<
-        { total: bigint; open: bigint; overdue: bigint; unassigned: bigint }[]
+        {
+            total: bigint;
+            open: bigint | null;
+            overdue: bigint | null;
+            unassigned: bigint | null;
+        }[]
     >`
-    SELECT
-      COUNT(*) AS total,
-      SUM(CASE WHEN s.code IN ('OPEN','IN_PROGRESS','WAITING_CLIENT') THEN 1 ELSE 0 END) AS open,
-      SUM(CASE WHEN t.deadline_at IS NOT NULL AND t.deadline_at < NOW() AND s.is_final = 0 THEN 1 ELSE 0 END) AS overdue,
-      SUM(CASE WHEN t.assigned_to_uuid IS NULL AND s.is_final = 0 THEN 1 ELSE 0 END) AS unassigned
-    FROM tickets t
-    JOIN statuses s ON s.uuid = t.status_uuid
-  `;
+        SELECT
+            COUNT(*) AS total,
+            SUM(
+                CASE
+                    WHEN s.code IN ('OPEN', 'IN_PROGRESS', 'WAITING_CLIENT')
+                    THEN 1 ELSE 0
+                END
+            ) AS open,
+            SUM(
+                CASE
+                    WHEN t.deadline_at IS NOT NULL
+                        AND t.deadline_at < NOW()
+                        AND s.is_final = 0
+                    THEN 1 ELSE 0
+                END
+            ) AS overdue,
+            SUM(
+                CASE
+                    WHEN t.assigned_to_uuid IS NULL AND s.is_final = 0
+                    THEN 1 ELSE 0
+                END
+            ) AS unassigned
+        FROM tickets t
+        JOIN statuses s ON s.uuid = t.status_uuid
+    `;
 
-    const r = rows[0];
+    const result = rows[0];
+
     return {
-        total: Number(r.total),
-        open: Number(r.open),
-        overdue: Number(r.overdue),
-        unassigned: Number(r.unassigned),
+        total: Number(result?.total ?? 0),
+        open: Number(result?.open ?? 0),
+        overdue: Number(result?.overdue ?? 0),
+        unassigned: Number(result?.unassigned ?? 0),
     };
 }
 
 // --------------------------------------------
 // Сегментация: сотрудники
 // --------------------------------------------
-let staffUuidsCache: { uuids: string[]; at: number } | null = null;
-const STAFF_CACHE_TTL = 60_000; // 1 минута
+
+let staffUuidsCache: {
+    uuids: string[];
+    at: number;
+} | null = null;
+
+const STAFF_CACHE_TTL = 60_000;
 
 export async function getStaffUuids(): Promise<string[]> {
-    if (staffUuidsCache && Date.now() - staffUuidsCache.at < STAFF_CACHE_TTL) {
-        return staffUuidsCache.uuids;
+    const now = Date.now();
+
+    if (
+        staffUuidsCache &&
+        now - staffUuidsCache.at < STAFF_CACHE_TTL
+    ) {
+        return [...staffUuidsCache.uuids];
     }
 
     const users = await prisma.users.findMany({
         where: {
             users_role_lnk: {
-                some: { roles: { name: { in: ["admin", "worker"] } } },
+                some: {
+                    roles: {
+                        name: { in: ["admin", "worker"] },
+                    },
+                },
             },
             blocked: false,
         },
-        select: { uuid: true },
+        select: {
+            uuid: true,
+        },
     });
 
-    const uuids = users.map((u) => u.uuid);
-    staffUuidsCache = { uuids, at: Date.now() };
-    return uuids;
+    const uuids = users.map((user) => user.uuid);
+
+    staffUuidsCache = {
+        uuids,
+        at: Date.now(),
+    };
+
+    return [...uuids];
 }
 
 // --------------------------------------------
 // Сегментация: счётчики
 // --------------------------------------------
+
 export async function getSegmentCounts(user: {
     id: number;
     uuid: string;
     role: string | null;
 }) {
     const isAgent = user.role === "admin" || user.role === "worker";
+
     if (!isAgent) {
-        return { all: 0, clients: 0, site: 0, internal: 0 };
+        return {
+            all: 0,
+            clients: 0,
+            site: 0,
+            internal: 0,
+        };
     }
 
     const staffUuids = await getStaffUuids();
 
     const [all, site, clients, internal] = await Promise.all([
         prisma.tickets.count(),
+
         prisma.tickets.count({
             where: {
                 client_uuid: null,
@@ -725,13 +991,29 @@ export async function getSegmentCounts(user: {
                 ],
             },
         }),
+
         prisma.tickets.count({
-            where: { client_uuid: { not: null, notIn: staffUuids } },
+            where: {
+                client_uuid: {
+                    not: null,
+                    notIn: staffUuids,
+                },
+            },
         }),
+
         prisma.tickets.count({
-            where: { client_uuid: { in: staffUuids } },
+            where: {
+                client_uuid: {
+                    in: staffUuids,
+                },
+            },
         }),
     ]);
 
-    return { all, clients, site, internal };
+    return {
+        all,
+        clients,
+        site,
+        internal,
+    };
 }
