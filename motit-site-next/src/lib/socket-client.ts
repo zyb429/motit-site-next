@@ -5,46 +5,89 @@ import { io, type Socket } from "socket.io-client";
 let socket: Socket | null = null;
 let currentUuid: string | null = null;
 
-export function getSocket(userUuid: string): Socket {
-  // Защита: пустой uuid не должен пересоздавать сокет
-  if (!userUuid) {
-    if (socket) {
-      console.warn("[socket] empty userUuid, returning existing socket");
-      return socket;
+async function requestSocketToken(): Promise<string> {
+    const response = await fetch("/api/socket-token", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {
+            "Content-Type": "application/json",
+        },
+    });
+
+    if (!response.ok) {
+        throw new Error(`Socket authorization failed: ${response.status}`);
     }
-    throw new Error("[socket] empty userUuid and no existing socket");
-  }
 
-  if (socket && currentUuid === userUuid) return socket;
+    const data = (await response.json()) as {
+        token?: string;
+    };
 
-  console.log("[socket] recreating. Reason:", {
-    noSocket: !socket,
-    uuidChanged: socket && currentUuid !== userUuid,
-    oldUuid: currentUuid,
-    newUuid: userUuid,
-  });
+    if (!data.token) {
+        throw new Error("Socket token was not returned");
+    }
 
-  if (socket) {
-    socket.disconnect();
-    socket = null;
-  }
+    return data.token;
+}
 
-  currentUuid = userUuid;
-  socket = io(process.env.NEXT_PUBLIC_WS_URL ?? "http://localhost:3001", {
-    auth: { userUuid },
-    transports: ["websocket", "polling"],
-    autoConnect: true,
-    reconnection: true,
-    reconnectionAttempts: Infinity,
-    reconnectionDelay: 1000,
-    reconnectionDelayMax: 5000,
-  });
+export function getSocket(userUuid: string): Socket {
+    if (!userUuid) {
+        throw new Error("[socket] userUuid is required");
+    }
 
-  return socket;
+    if (socket && currentUuid === userUuid) {
+        return socket;
+    }
+
+    if (socket) {
+        socket.removeAllListeners();
+        socket.disconnect();
+        socket = null;
+    }
+
+    currentUuid = userUuid;
+
+    socket = io(process.env.NEXT_PUBLIC_WS_URL ?? "http://localhost:3001", {
+        auth: (callback) => {
+            requestSocketToken()
+                .then((token) => callback({ token }))
+                .catch((error) => {
+                    console.error("[socket] authorization error:", error);
+                    callback({ token: "" });
+                });
+        },
+
+        transports: ["websocket", "polling"],
+
+        autoConnect: false,
+
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+    });
+
+    socket.on("connect", () => {
+        console.log("[socket] connected:", socket?.id);
+    });
+
+    socket.on("disconnect", (reason) => {
+        console.log("[socket] disconnected:", reason);
+    });
+
+    socket.on("connect_error", (error) => {
+        console.error("[socket] connection error:", error.message);
+    });
+
+    return socket;
 }
 
 export function disconnectSocket() {
-  socket?.disconnect();
-  socket = null;
-  currentUuid = null;
+    if (socket) {
+        socket.removeAllListeners();
+        socket.disconnect();
+    }
+
+    socket = null;
+    currentUuid = null;
 }

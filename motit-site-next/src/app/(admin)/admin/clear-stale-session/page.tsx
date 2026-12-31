@@ -2,5 +2,5 @@
 import { ClearStaleSession } from "../clear-stale-session";
 
 export default function ClearStaleSessionPage() {
-  return <ClearStaleSession from="/admin" />;
+    return <ClearStaleSession from="/admin" />;
 }

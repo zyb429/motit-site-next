@@ -138,89 +138,91 @@ void main() {
 `;
 
 export function useDimensionWarp(
-  containerRef: React.RefObject<HTMLDivElement | null>,
+    containerRef: React.RefObject<HTMLDivElement | null>,
 ) {
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  const frameRef = useRef<number>(0);
-  const currentSpeedRef = useRef(0);
+    const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+    const frameRef = useRef<number>(0);
+    const currentSpeedRef = useRef(0);
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: false,
-      alpha: false,
-    });
-    rendererRef.current = renderer;
+        const renderer = new THREE.WebGLRenderer({
+            antialias: false,
+            alpha: false,
+        });
+        rendererRef.current = renderer;
 
-    const dpr = Math.min(window.devicePixelRatio, 1.5);
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    renderer.setSize(w, h);
-    renderer.setPixelRatio(dpr);
-    renderer.domElement.style.width = "100%";
-    renderer.domElement.style.height = "100%";
-    renderer.domElement.style.display = "block";
-    container.appendChild(renderer.domElement);
+        const dpr = Math.min(window.devicePixelRatio, 1.5);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(dpr);
+        renderer.domElement.style.width = "100%";
+        renderer.domElement.style.height = "100%";
+        renderer.domElement.style.display = "block";
+        container.appendChild(renderer.domElement);
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+        const scene = new THREE.Scene();
+        const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-    const uniforms = {
-      uTime: { value: 0.0 },
-      uResolution: { value: new THREE.Vector2(w * dpr, h * dpr) },
-      uSpeed: { value: 0.0 },
-    };
+        const uniforms = {
+            uTime: { value: 0.0 },
+            uResolution: { value: new THREE.Vector2(w * dpr, h * dpr) },
+            uSpeed: { value: 0.0 },
+        };
 
-    const material = new THREE.ShaderMaterial({
-      vertexShader,
-      fragmentShader,
-      uniforms,
-    });
+        const material = new THREE.ShaderMaterial({
+            vertexShader,
+            fragmentShader,
+            uniforms,
+        });
 
-    const geometry = new THREE.PlaneGeometry(2, 2);
-    const mesh = new THREE.Mesh(geometry, material);
-    scene.add(mesh);
+        const geometry = new THREE.PlaneGeometry(2, 2);
+        const mesh = new THREE.Mesh(geometry, material);
+        scene.add(mesh);
 
-    const clock = new THREE.Clock();
+        const clock = new THREE.Clock();
 
-    const animate = () => {
-      frameRef.current = requestAnimationFrame(animate);
-      if (document.visibilityState === "hidden") return;
+        const animate = () => {
+            frameRef.current = requestAnimationFrame(animate);
+            if (document.visibilityState === "hidden") return;
 
-      const elapsed = clock.getElapsedTime();
-      uniforms.uTime.value = elapsed * 0.3;
+            const elapsed = clock.getElapsedTime();
+            uniforms.uTime.value = elapsed * 0.3;
 
-      const scrollPos =
-        window.scrollY / (document.body.scrollHeight - window.innerHeight || 1);
-      const targetSpeed = scrollPos * 1.5;
-      currentSpeedRef.current += (targetSpeed - currentSpeedRef.current) * 0.03;
-      uniforms.uSpeed.value = currentSpeedRef.current;
+            const scrollPos =
+                window.scrollY /
+                (document.body.scrollHeight - window.innerHeight || 1);
+            const targetSpeed = scrollPos * 1.5;
+            currentSpeedRef.current +=
+                (targetSpeed - currentSpeedRef.current) * 0.03;
+            uniforms.uSpeed.value = currentSpeedRef.current;
 
-      renderer.render(scene, camera);
-    };
+            renderer.render(scene, camera);
+        };
 
-    animate();
+        animate();
 
-    const handleResize = () => {
-      const nw = window.innerWidth;
-      const nh = window.innerHeight;
-      renderer.setSize(nw, nh);
-      uniforms.uResolution.value.set(nw * dpr, nh * dpr);
-    };
+        const handleResize = () => {
+            const nw = window.innerWidth;
+            const nh = window.innerHeight;
+            renderer.setSize(nw, nh);
+            uniforms.uResolution.value.set(nw * dpr, nh * dpr);
+        };
 
-    window.addEventListener("resize", handleResize);
+        window.addEventListener("resize", handleResize);
 
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      cancelAnimationFrame(frameRef.current);
-      geometry.dispose();
-      material.dispose();
-      renderer.dispose();
-      if (container.contains(renderer.domElement)) {
-        container.removeChild(renderer.domElement);
-      }
-    };
-  }, [containerRef]);
+        return () => {
+            window.removeEventListener("resize", handleResize);
+            cancelAnimationFrame(frameRef.current);
+            geometry.dispose();
+            material.dispose();
+            renderer.dispose();
+            if (container.contains(renderer.domElement)) {
+                container.removeChild(renderer.domElement);
+            }
+        };
+    }, [containerRef]);
 }

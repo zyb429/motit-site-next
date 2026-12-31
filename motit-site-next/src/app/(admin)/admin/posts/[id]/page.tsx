@@ -2,10 +2,10 @@
 import { redirect } from "next/navigation";
 
 export default async function EditPostPage({
-  params,
+    params,
 }: {
-  params: Promise<{ id: string }>;
+    params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
-  redirect(`/admin/posts/new?id=${id}`);
+    const { id } = await params;
+    redirect(`/admin/posts/new?id=${id}`);
 }

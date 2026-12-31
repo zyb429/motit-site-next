@@ -1,0 +1,100 @@
+
+# Environment files and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+
+# Git
+.git
+.git/**
+**/.git
+**/.git/**
+
+# Dependencies
+node_modules
+**/node_modules
+
+# Next.js and build outputs
+.next
+**/.next
+out
+**/out
+coverage
+**/coverage
+.turbo
+**/.turbo
+.vercel
+**/.vercel
+
+# Generated Prisma clients
+generated
+**/generated
+
+# Caches
+.cache
+**/.cache
+.npm
+**/.npm
+.pnpm-store
+**/.pnpm-store
+
+# Local databases and database data
+mysql_data
+mysql_data*
+**/mysql_data
+**/mysql_data*
+*.sqlite
+*.sqlite3
+*.db
+
+# Private backups and dumps
+private-backups
+**/private-backups
+database_backups
+**/database_backups
+*.sql
+*.sql.gz
+*.dump
+*.tar
+*.tar.gz
+*.zip
+!motit-site-next/prisma/migrations/**/*.sql
+
+# Backup and temporary files
+*.bak
+*.backup
+*.old
+*.orig
+*.swp
+*.swo
+*.log
+*.tsbuildinfo
+tmp
+temp
+**/tmp
+**/temp
+
+# Local package manager configuration
+.npmrc
+**/.npmrc
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local reports and generated files
+changes.txt
+changes.diff
+project_structure.txt
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local backup copies
+docker-compose.prod.yml.backup-*
+motit-site-next/Dockerfile copy

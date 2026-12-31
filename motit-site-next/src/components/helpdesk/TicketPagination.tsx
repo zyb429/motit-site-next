@@ -1,82 +1,64 @@
 "use client";
 
-import Link from "next/link";
-import { useSearchParams, usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { UnifiedPagination } from "@/components/ui/UnifiedPagination";
 
-interface Props {
-  page: number;
-  totalPages: number;
+interface TicketPaginationProps {
+    page: number;
+    totalPages: number;
+    total: number;
+    pageSize: number;
 }
 
-export function TicketPagination({ page, totalPages }: Props) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+export function TicketPagination({
+    page,
+    totalPages,
+    total,
+    pageSize,
+}: TicketPaginationProps) {
+    const searchParams = useSearchParams();
+    if (totalPages <= 1) return null;
 
-  if (totalPages <= 1) return null;
+    const start = (page - 1) * pageSize + 1;
+    const end = Math.min(page * pageSize, total);
+    const hrefForPage = (targetPage: number) => {
+        const params = new URLSearchParams(searchParams.toString());
+        if (targetPage > 1) params.set("page", String(targetPage));
+        else params.delete("page");
+        const query = params.toString();
+        return `/admin/tickets${query ? `?${query}` : ""}`;
+    };
 
-  const buildHref = (p: number) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("page", String(p));
-    return `${pathname}?${params.toString()}`;
-  };
-
-  // Формируем список страниц: 1 … 3 4 5 … 20
-  const pages: (number | "…")[] = [];
-  const range = 1;
-  for (let i = 1; i <= totalPages; i++) {
-    if (
-      i === 1 ||
-      i === totalPages ||
-      (i >= page - range && i <= page + range)
-    ) {
-      pages.push(i);
-    } else if (pages[pages.length - 1] !== "…") {
-      pages.push("…");
-    }
-  }
-
-  return (
-    <div className="mt-6 flex items-center justify-center gap-1">
-      <Link
-        href={buildHref(Math.max(1, page - 1))}
-        aria-disabled={page === 1}
-        className={`p-2 rounded-lg border border-(--border) text-(--text-secondary) hover:text-(--accent) hover:border-(--accent) transition-colors ${
-          page === 1 ? "pointer-events-none opacity-40" : ""
-        }`}
-      >
-        <ChevronLeft size={16} />
-      </Link>
-
-      {pages.map((p, i) =>
-        p === "…" ? (
-          <span key={`ellipsis-${i}`} className="px-2 text-(--text-muted)">
-            …
-          </span>
-        ) : (
-          <Link
-            key={p}
-            href={buildHref(p)}
-            className={`min-w-9 h-9 px-3 inline-flex items-center justify-center rounded-lg border text-sm transition-colors ${
-              p === page
-                ? "bg-(--accent-dim) border-(--accent) text-(--accent) font-medium"
-                : "border-(--border) text-(--text-secondary) hover:text-(--accent) hover:border-(--accent)"
-            }`}
-          >
-            {p}
-          </Link>
-        ),
-      )}
-
-      <Link
-        href={buildHref(Math.min(totalPages, page + 1))}
-        aria-disabled={page === totalPages}
-        className={`p-2 rounded-lg border border-(--border) text-(--text-secondary) hover:text-(--accent) hover:border-(--accent) transition-colors ${
-          page === totalPages ? "pointer-events-none opacity-40" : ""
-        }`}
-      >
-        <ChevronRight size={16} />
-      </Link>
-    </div>
-  );
+    return (
+        <div className="mt-8 border-t border-(--border) pt-5 sm:mt-10 sm:pt-6">
+            <div className="mb-5 flex flex-col items-center justify-between gap-2 sm:flex-row">
+                <p className="text-center text-xs text-(--text-muted) sm:text-left sm:text-sm">
+                    Показаны{" "}
+                    <span className="font-semibold tabular-nums text-(--text-primary)">
+                        {start}–{end}
+                    </span>
+                    {" из "}
+                    <span className="font-semibold tabular-nums text-(--text-primary)">
+                        {total}
+                    </span>{" "}
+                    тикетов
+                </p>
+                <p className="text-xs text-(--text-muted) sm:text-sm">
+                    Страница{" "}
+                    <span className="font-semibold tabular-nums text-(--text-primary)">
+                        {page}
+                    </span>{" "}
+                    из{" "}
+                    <span className="font-semibold tabular-nums text-(--text-primary)">
+                        {totalPages}
+                    </span>
+                </p>
+            </div>
+            <UnifiedPagination
+                currentPage={page}
+                totalPages={totalPages}
+                hrefForPage={hrefForPage}
+            />
+        </div>
+    );
 }

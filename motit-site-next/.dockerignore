@@ -1,18 +1,76 @@
-node_modules
-.next
-.git
+
+node_modules/
+.next/
+out/
+coverage/
+.git/
 .gitignore
-generated
-*.log
+
 .env
-.env.local
-.env.*.local
-.server.ts.swp
-dump_*.sql
-motit_site.sql
-motit-backend.backup.tar.gz
+.env.*
+!.env.example
+
+*.log
+*.tsbuildinfo
+.DS_Store
+
+generated/
+.cache/
+.vercel/
+
+# Backups and dumps
+*.sql
+*.sql.gz
+*.dump
+*.tar.gz
+!prisma/migrations/**/*.sql
+
+# Local editor files
+*.swp
+*.swo
+
+# Backup files
+*.bak
+*.backup
+*.old
+*.orig
+
+# Local database and backup directories
+private-backups/
+database_backups/
+mysql_data*/
+
+# Additional local caches
+.turbo/
+.npm/
+.pnpm-store/
+.yarn/
+.cache/
+
+# Local databases
+*.sqlite
+*.sqlite3
+*.db
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local credentials
+.npmrc
+
+# Temporary files
+tmp/
+temp/
+
+# Local failed dependencies
+node_modules.failed/
+
+# Local change reports and backups
 changes.txt
-structure.txt
-tsconfig.tsbuildinfo
-Dockerfile
-docker-compose.yml
+changes.diff
+package.json.before-*
+package-lock.before-*
+project_structure.txt

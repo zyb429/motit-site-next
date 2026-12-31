@@ -1,3 +1,4 @@
+
 @import "../components/tiptap-templates/simple/simple-editor.scss";
 @import "tailwindcss/theme" layer(theme);
 @import "tailwindcss/preflight" layer(base);
@@ -11,607 +12,1127 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ============================================
+   Основные переменные темы
+   ============================================ */
+
 :root {
-  --bg-primary: #f9fafb;
-  --bg-secondary: #ffffff;
-  --bg-card: #ffffff;
-  --bg-card-hover: #f3f4f6;
-  --text-primary: #111827;
-  --text-secondary: #374151;
-  --text-muted: #6b7280;
-  --accent: #0891b2;
-  --accent-hover: #06b6d4;
-  --accent-dim: rgba(8, 145, 178, 0.1);
-  --border: rgba(0, 0, 0, 0.08);
-  --border-hover: rgba(8, 145, 178, 0.4);
-  --card-shadow: rgba(0, 0, 0, 0.08);
-  --card-radius: 16px;
-  --section-padding: 100px;
-  --content-max-width: 1280px;
-  --selection-bg: #b3d4fc;
-  --selection-color: #000000;
+    /* Динамическая светлая палитра */
+    --accent: var(--light-accent, #0a7a72);
+    --accent-hover: var(--light-accent-hover, #08665f);
+    --accent-dim: var(--light-accent-dim, #e0f2f1);
+    --accent-contrast: var(--light-accent-contrast, #ffffff);
+    --accent-on-dark: var(--light-accent-on-dark, #5eead4);
+
+    --bg-primary: var(--light-bg-primary, #f2f6f4);
+    --bg-secondary: var(--light-bg-secondary, #ffffff);
+    --bg-card: var(--light-bg-card, #ffffff);
+    --bg-card-hover: var(--light-bg-card-hover, #eaf3ef);
+
+    --text-primary: var(--light-text-primary, #081410);
+    --text-secondary: var(--light-text-secondary, #3c534b);
+    --text-muted: var(--light-text-muted, #5b7269);
+
+    --border: var(--light-border, rgba(8, 20, 16, 0.1));
+    --border-hover: var(--light-border-hover, rgba(10, 122, 114, 0.45));
+
+    --card-shadow: var(
+        --light-card-shadow,
+        0 2px 8px -2px rgb(15 23 42 / 0.07)
+    );
+
+    --card-shadow-hover: var(
+        --light-card-shadow-hover,
+        0 13px 27px -5px rgb(15 23 42 / 0.12)
+    );
+
+    --card-radius: 12px;
+
+    --section-padding: 100px;
+    --content-max-width: 1280px;
+
+    --selection-bg: var(--light-selection-bg, #bdf3e4);
+    --selection-color: var(--light-selection-color, #06211a);
+
+    --scroll-to-top-icon: var(--accent-contrast, #ffffff);
+
+    --text-gradient: var(
+        --light-text-gradient,
+        linear-gradient(90deg, #08665f, #0a7a72, #0f9d8f)
+    );
+
+    --brand-glow: var(
+        --light-brand-glow,
+        rgb(10 122 114 / 0.12)
+    );
+
+    --brand-glow-soft: var(
+        --light-brand-glow-soft,
+        rgb(10 122 114 / 0.08)
+    );
 }
 
 .dark {
-  --bg-primary: #0a1920;
-  --bg-secondary: #0b1f26;
-  --bg-card: #0f2832;
-  --bg-card-hover: #153541;
-  --text-primary: #e0f7fa;
-  --text-secondary: #80deea;
-  --text-muted: #4dd0e1;
-  /* Голубой акцент (как в светлой теме, только светлее) */
-  --accent: #0891b2 !important;
-  --accent-hover: #06b6d4 !important;
-  --accent-dim: rgba(8, 145, 178, 0.15) !important;
-  --border: rgba(45, 212, 191, 0.1);
-  --border-hover: rgba(45, 212, 191, 0.25);
-  --card-shadow: rgba(0, 0, 0, 0.3);
-  --selection-bg: #264f78;
-  --selection-color: #ffffff;
+    /* Динамическая тёмная палитра */
+    --accent: var(--dark-accent, #2dd4bf);
+    --accent-hover: var(--dark-accent-hover, #5eead4);
+    --accent-dim: var(--dark-accent-dim, #164e48);
+    --accent-contrast: var(--dark-accent-contrast, #000000);
+    --accent-on-dark: var(--dark-accent-on-dark, #5eead4);
+
+    --bg-primary: var(--dark-bg-primary, #060b09);
+    --bg-secondary: var(--dark-bg-secondary, #0a1210);
+    --bg-card: var(--dark-bg-card, #0e1815);
+    --bg-card-hover: var(--dark-bg-card-hover, #14231e);
+
+    --text-primary: var(--dark-text-primary, #f3fbf8);
+    --text-secondary: var(--dark-text-secondary, #a6c0b6);
+    --text-muted: var(--dark-text-muted, #6d8a7f);
+
+    --border: var(--dark-border, rgba(255, 255, 255, 0.1));
+    --border-hover: var(--dark-border-hover, rgba(45, 212, 191, 0.5));
+
+    --card-shadow: var(
+        --dark-card-shadow,
+        0 2px 10px -2px rgb(0 0 0 / 0.25)
+    );
+
+    --card-shadow-hover: var(
+        --dark-card-shadow-hover,
+        0 13px 27px -5px rgb(0 0 0 / 0.4)
+    );
+
+    --selection-bg: var(--dark-selection-bg, #0f766e);
+    --selection-color: var(--dark-selection-color, #ffffff);
+
+    --scroll-to-top-icon: var(--accent-contrast, #04241f);
+
+    --text-gradient: var(
+        --dark-text-gradient,
+        linear-gradient(90deg, #2dd4bf, #34d399, #a7f3d0)
+    );
+
+    --brand-glow: var(
+        --dark-brand-glow,
+        rgb(45 212 191 / 0.2)
+    );
+
+    --brand-glow-soft: var(
+        --dark-brand-glow-soft,
+        rgb(45 212 191 / 0.12)
+    );
 }
 
+/* ============================================
+   Базовые стили
+   ============================================ */
+
 html {
-  scroll-behavior: smooth;
+    scroll-behavior: smooth;
 }
 
 body {
-  font-family: var(--font-inter), "Inter", sans-serif;
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  font-size: 16px;
-  line-height: 1.6;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
+    font-family: var(--font-inter), "Inter", sans-serif;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-size: 16px;
+    line-height: 1.6;
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
 }
 
 ::selection {
-  background-color: var(--selection-bg);
-  color: var(--selection-color);
+    background-color: var(--selection-bg);
+    color: var(--selection-color);
 }
+
 ::-moz-selection {
-  background-color: var(--selection-bg);
-  color: var(--selection-color);
+    background-color: var(--selection-bg);
+    color: var(--selection-color);
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
+    width: 8px;
 }
+
 ::-webkit-scrollbar-track {
-  background: var(--bg-primary);
+    background: var(--bg-primary);
 }
+
 ::-webkit-scrollbar-thumb {
-  background: var(--bg-card);
-  border-radius: 4px;
+    background: var(--bg-card);
+    border-radius: 4px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--accent);
+    background: var(--accent);
 }
 
 .site-root {
-  max-width: 100%;
-  overflow-x: clip;
+    max-width: 100%;
+    min-height: 100vh;
+    overflow-x: clip;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
 }
 
 .break-anywhere {
-  word-break: break-word;
-  overflow-wrap: anywhere;
+    word-break: break-word;
+    overflow-wrap: anywhere;
 }
+
 .break-long {
-  overflow-wrap: anywhere;
-  word-break: break-word;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
+
+/* ============================================
+   Заголовки и секции
+   ============================================ */
 
 .section-label {
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--accent);
-}
-.section-title {
-  font-size: clamp(1.8rem, 4vw, 3rem);
-  font-weight: 700;
-  line-height: 1.1;
-  text-transform: uppercase;
-  color: var(--text-primary);
-}
-.section-subtitle {
-  font-size: clamp(1rem, 1.8vw, 1.15rem);
-  line-height: 1.6;
-  color: var(--text-secondary);
-  opacity: 0.85;
-}
-.section-padding {
-  padding-top: var(--section-padding);
-  padding-bottom: var(--section-padding);
-}
-.content-container {
-  max-width: var(--content-max-width);
-  margin-left: auto;
-  margin-right: auto;
-  padding-left: 24px;
-  padding-right: 24px;
-}
-@media (min-width: 768px) {
-  .content-container {
-    padding-left: 40px;
-    padding-right: 40px;
-  }
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--accent);
 }
 
+.section-title {
+    font-size: clamp(1.8rem, 4vw, 3rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+    color: var(--text-primary);
+}
+
+.section-subtitle {
+    font-size: clamp(1rem, 1.8vw, 1.15rem);
+    line-height: 1.6;
+    color: var(--text-secondary);
+    opacity: 0.85;
+}
+
+.section-padding {
+    padding-top: var(--section-padding);
+    padding-bottom: var(--section-padding);
+}
+
+.content-container {
+    max-width: var(--content-max-width);
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 24px;
+    padding-right: 24px;
+}
+
+@media (min-width: 768px) {
+    .content-container {
+        padding-left: 40px;
+        padding-right: 40px;
+    }
+}
+
+/* ============================================
+   Кнопки
+   ============================================ */
+
 .btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background-color: var(--accent);
-  color: var(--bg-primary);
-  border-radius: 10px;
-  padding: 14px 28px;
-  font-size: 15px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  transition: all 0.3s ease-out;
-  cursor: pointer;
-  border: none;
-  white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background-color: var(--accent);
+    color: var(--accent-contrast, #ffffff);
+    border-radius: 999px;
+    padding: 10px 22px;
+    font-size: 15px;
+    font-weight: 600;
+    transition: all 0.2s ease-out;
+    cursor: pointer;
+    border: none;
+    white-space: nowrap;
 }
-.btn-primary:hover {
-  background-color: var(--accent-hover);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px var(--accent-dim);
+
+.btn-primary::after,
+.btn-secondary::after {
+    content: none;
+    display: none;
 }
+
 .btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: transparent;
-  border: 1px solid var(--border-hover);
-  color: var(--text-primary);
-  border-radius: 10px;
-  padding: 14px 28px;
-  font-size: 15px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  transition: all 0.3s ease-out;
-  cursor: pointer;
-  white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: transparent;
+    border: 1px solid var(--border-hover);
+    color: var(--accent);
+    border-radius: 999px;
+    padding: 10px 22px;
+    font-size: 15px;
+    font-weight: 600;
+    transition: all 0.2s ease-out;
+    cursor: pointer;
+    white-space: nowrap;
 }
+
+.btn-secondary::after {
+    content: "→";
+    font-weight: 700;
+    transition: transform 0.2s ease-out;
+}
+
+.btn-secondary:hover::after {
+    transform: translateX(3px);
+}
+
 .btn-secondary:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-dim);
 }
+
 .btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  border-radius: 10px;
-  padding: 12px 24px;
-  font-size: 14px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  transition: all 0.3s ease-out;
-  cursor: pointer;
-  white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    border-radius: 999px;
+    padding: 9px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.2s ease-out;
+    cursor: pointer;
+    white-space: nowrap;
 }
+
 .btn-ghost:hover {
-  background: var(--accent-dim);
-  border-color: var(--border-hover);
-  color: var(--text-primary);
+    background: var(--accent-dim);
+    border-color: var(--border-hover);
+    color: var(--text-primary);
 }
+
+/* ============================================
+   Карточки
+   ============================================ */
 
 .card,
 .card-dark {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--card-radius);
-  padding: 28px;
-  transition: all 0.4s ease-out;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 28px;
+    box-shadow: var(--card-shadow);
+    transition: all 0.3s ease-out;
 }
+
 .card:hover,
 .card-dark:hover {
-  border-color: var(--border-hover);
-  transform: translateY(-4px);
-  box-shadow: 0 12px 40px var(--card-shadow);
-  background: var(--bg-card-hover);
+    border-color: var(--border-hover);
+    transform: translateY(-4px);
+    box-shadow: var(--card-shadow-hover);
+    background: var(--bg-card-hover);
 }
+
+/* ============================================
+   Stripe-эффекты: градиенты и скошенные секции
+   ============================================ */
+
+.gradient-text {
+    background: var(--text-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.hero-glow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(
+            620px 420px at 76% 45%,
+            var(--brand-glow),
+            transparent 70%
+        ),
+        radial-gradient(
+            520px 360px at 86% 62%,
+            var(--brand-glow-soft),
+            transparent 70%
+        ),
+        radial-gradient(
+            420px 300px at 68% 32%,
+            var(--accent-dim),
+            transparent 70%
+        );
+}
+
+.dark .hero-glow {
+    background:
+        radial-gradient(
+            620px 420px at 76% 45%,
+            var(--brand-glow),
+            transparent 70%
+        ),
+        radial-gradient(
+            520px 360px at 86% 62%,
+            var(--brand-glow-soft),
+            transparent 70%
+        ),
+        radial-gradient(
+            420px 300px at 68% 32%,
+            var(--accent-dim),
+            transparent 70%
+        );
+}
+
+/* 3D-объект hero */
+.hero-object {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.hero-object__video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-object__video {
+        display: none;
+    }
+
+    .hero-object {
+        background: var(--hero-object-poster) center / contain no-repeat;
+    }
+}
+
+/* Тёмная CTA-полоса */
+.cta-band {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, #040a08 94%, var(--brand-color, #0a7a72)),
+        color-mix(in srgb, #081612 90%, var(--brand-color, #0a7a72)) 55%,
+        color-mix(in srgb, #061310 92%, var(--brand-color, #0a7a72))
+    );
+}
+
+.cta-band::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(
+            700px 400px at 85% 20%,
+            var(--brand-glow),
+            transparent 70%
+        ),
+        radial-gradient(
+            500px 320px at 10% 90%,
+            var(--brand-glow-soft),
+            transparent 70%
+        );
+}
+
+.cta-band > * {
+    position: relative;
+}
+
+.cta-band .section-title {
+    color: #ffffff;
+}
+
+.cta-band .section-label {
+    color: var(--accent-on-dark);
+}
+
+.cta-band-secondary {
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.35);
+}
+
+.cta-band-secondary:hover {
+    color: #ffffff;
+    border-color: #ffffff;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.stat-value {
+    font-size: clamp(2.4rem, 5vw, 3.6rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    background: var(--text-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.section-skew {
+    position: relative;
+    isolation: isolate;
+    background: transparent !important;
+}
+
+.section-skew::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--bg-secondary);
+    transform: skewY(-2.5deg);
+}
+
+/* ============================================
+   Поля ввода сайта
+   ============================================ */
 
 input,
 textarea,
 select {
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  transition:
-    border-color 0.2s,
-    background-color 0.2s;
+    background-color: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    transition:
+        border-color 0.2s,
+        background-color 0.2s;
 }
+
 input::placeholder,
 textarea::placeholder {
-  color: var(--text-muted);
-  opacity: 0.8;
+    color: var(--text-muted);
+    opacity: 0.8;
 }
+
 input:focus,
 textarea:focus,
 select:focus {
-  border-color: var(--accent);
-  outline: none;
+    border-color: var(--accent);
+    outline: none;
 }
+
 input:focus::placeholder,
 textarea:focus::placeholder {
-  opacity: 0.3;
-}
-
-.reveal {
-  opacity: 0;
-  transform: translateY(30px);
-  transition:
-    opacity 0.7s ease-out,
-    transform 0.7s ease-out;
-}
-.reveal.visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-.Puck .reveal {
-  opacity: 1 !important;
-  transform: none !important;
-  transition: none !important;
-}
-.reveal-d1 {
-  transition-delay: 0.08s;
-}
-.reveal-d2 {
-  transition-delay: 0.16s;
-}
-.reveal-d3 {
-  transition-delay: 0.24s;
-}
-.reveal-d4 {
-  transition-delay: 0.32s;
-}
-.reveal-d5 {
-  transition-delay: 0.4s;
-}
-.reveal-d6 {
-  transition-delay: 0.48s;
-}
-.reveal-d7 {
-  transition-delay: 0.56s;
-}
-.reveal-d8 {
-  transition-delay: 0.64s;
-}
-.reveal-d9 {
-  transition-delay: 0.72s;
-}
-.hero-animate {
-  opacity: 0;
-  transform: translateY(30px);
-}
-
-.thin-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: var(--accent-dim) transparent;
-}
-.thin-scrollbar::-webkit-scrollbar {
-  height: 4px;
-}
-.thin-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.thin-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--accent-dim);
-  border-radius: 2px;
-}
-.thin-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: var(--accent);
-}
-
-.no-scrollbar {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-@media (max-width: 768px) {
-  :root,
-  .dark {
-    --section-padding: 64px;
-  }
-  .section-title {
-    font-size: clamp(1.5rem, 6vw, 2rem) !important;
-  }
-  .btn-primary,
-  .btn-secondary {
-    padding: 12px 20px;
-    font-size: 13px;
-  }
-  .card,
-  .card-dark {
-    padding: 20px;
-  }
-}
-
-@media (max-width: 480px) {
-  :root,
-  .dark {
-    --section-padding: 48px;
-  }
-  .content-container {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-}
-
-@media (min-width: 481px) and (max-width: 767px) {
-  :root,
-  .dark {
-    --section-padding: 72px;
-  }
-  .section-title {
-    font-size: clamp(1.6rem, 5vw, 2.2rem) !important;
-  }
-  .section-subtitle {
-    font-size: 1rem;
-  }
-  .btn-primary,
-  .btn-secondary {
-    padding: 12px 22px;
-    font-size: 14px;
-  }
-  .card,
-  .card-dark {
-    padding: 22px;
-  }
-  .content-container {
-    padding-left: 28px;
-    padding-right: 28px;
-  }
-}
-
-.tiptap {
-  @apply prose prose-sm sm:prose-base lg:prose-lg dark:prose-invert max-w-none focus:outline-none;
-}
-.tiptap.ProseMirror:not(.readonly):not(.ProseMirror-hideselection) ::selection {
-  background-color: var(--selection-bg) !important;
-  color: var(--selection-color) !important;
-}
-.tiptap.ProseMirror:not(.readonly):not(.ProseMirror-hideselection)
-  ::-moz-selection {
-  background-color: var(--selection-bg) !important;
-  color: var(--selection-color) !important;
-}
-.selection {
-  background-color: var(--selection-bg) !important;
-  color: var(--selection-color) !important;
+    opacity: 0.3;
 }
 
 /* ============================================
-   Puck: UI редактора — только косметика, без структурных переопределений
+   Анимации появления
    ============================================ */
+
+.reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition:
+        opacity 0.7s ease-out,
+        transform 0.7s ease-out;
+}
+
+.reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.Puck .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+}
+
+.reveal-d1 { transition-delay: 0.08s; }
+.reveal-d2 { transition-delay: 0.16s; }
+.reveal-d3 { transition-delay: 0.24s; }
+.reveal-d4 { transition-delay: 0.32s; }
+.reveal-d5 { transition-delay: 0.4s; }
+.reveal-d6 { transition-delay: 0.48s; }
+.reveal-d7 { transition-delay: 0.56s; }
+.reveal-d8 { transition-delay: 0.64s; }
+.reveal-d9 { transition-delay: 0.72s; }
+
+.hero-animate {
+    opacity: 0;
+    transform: translateY(30px);
+}
+
+/* ============================================
+   Скроллбары
+   ============================================ */
+
+.thin-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent-dim) transparent;
+}
+
+.thin-scrollbar::-webkit-scrollbar {
+    height: 4px;
+}
+
+.thin-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.thin-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--accent-dim);
+    border-radius: 2px;
+}
+
+.thin-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: var(--accent);
+}
+
+.no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+/* ============================================
+   Адаптивность
+   ============================================ */
+
+@media (max-width: 768px) {
+    :root,
+    .dark {
+        --section-padding: 64px;
+    }
+
+    .section-title {
+        font-size: clamp(1.5rem, 6vw, 2rem) !important;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+        padding: 12px 20px;
+        font-size: 13px;
+    }
+
+    .card,
+    .card-dark {
+        padding: 20px;
+    }
+}
+
+@media (max-width: 480px) {
+    :root,
+    .dark {
+        --section-padding: 48px;
+    }
+
+    .content-container {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+}
+
+@media (min-width: 481px) and (max-width: 767px) {
+    :root,
+    .dark {
+        --section-padding: 72px;
+    }
+
+    .section-title {
+        font-size: clamp(1.6rem, 5vw, 2.2rem) !important;
+    }
+
+    .section-subtitle {
+        font-size: 1rem;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+        padding: 12px 22px;
+        font-size: 14px;
+    }
+
+    .card,
+    .card-dark {
+        padding: 22px;
+    }
+
+    .content-container {
+        padding-left: 28px;
+        padding-right: 28px;
+    }
+}
+
+/* ============================================
+   Tiptap
+   ============================================ */
+
+.tiptap {
+    @apply prose prose-sm sm:prose-base lg:prose-lg dark:prose-invert max-w-none focus:outline-none;
+}
+
+.tiptap.ProseMirror:not(.readonly):not(.ProseMirror-hideselection) ::selection {
+    background-color: var(--selection-bg) !important;
+    color: var(--selection-color) !important;
+}
+
+.tiptap.ProseMirror:not(.readonly):not(.ProseMirror-hideselection)
+    ::-moz-selection {
+    background-color: var(--selection-bg) !important;
+    color: var(--selection-color) !important;
+}
+
+.selection {
+    background-color: var(--selection-bg) !important;
+    color: var(--selection-color) !important;
+}
+
+/* ============================================
+   Puck: единая система цветов
+   ============================================ */
+
 .puck-theme-wrapper {
-  --puck-color-surface: #ffffff;
-  --puck-color-surface-muted: #f9fafb;
-  --puck-color-surface-subtle: #f3f4f6;
-  --puck-color-text: #111827;
-  --puck-color-text-secondary: #4b5563;
-  --puck-color-text-muted: #9ca3af;
-  --puck-color-border: #d1d5db;
-  --puck-color-border-hover: #14b8a6;
-  --puck-color-border-muted: #e5e7eb;
-  --puck-color-interactive: #14b8a6;
-  --puck-color-interactive-hover: #0d9488;
-  --puck-color-interactive-active: #0f766e;
-  --puck-color-focus-ring: #14b8a6;
-  --puck-color-selection-bg: rgba(20, 184, 166, 0.15);
-  --puck-color-selection-border: #14b8a6;
+    --puck-color-surface: var(--bg-card);
+    --puck-color-surface-muted: var(--bg-primary);
+    --puck-color-surface-subtle: var(--bg-card-hover);
 
-  --puck-field-color-bg: var(--puck-color-surface);
-  --puck-field-color-text: var(--puck-color-text);
-  --puck-field-color-border: var(--puck-color-border);
-  --puck-field-color-border-hover: var(--puck-color-border-hover);
+    --puck-color-text: var(--text-primary);
+    --puck-color-text-secondary: var(--text-secondary);
+    --puck-color-text-muted: var(--text-muted);
+    --puck-color-text-subtle: var(--text-muted);
 
-  --puck-button-primary-color-bg: var(--puck-color-interactive);
-  --puck-button-primary-color-bg-hover: var(--puck-color-interactive-hover);
-  --puck-button-primary-color-text: #ffffff;
+    --puck-color-border: var(--border);
+    --puck-color-border-hover: var(--border-hover);
+    --puck-color-border-muted: var(--border);
 
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+    --puck-color-interactive: var(--accent);
+    --puck-color-interactive-hover: var(--accent-hover);
+    --puck-color-interactive-active: var(--accent);
+    --puck-color-focus-ring: var(--accent-dim);
+
+    --puck-color-selection-bg: var(--accent-dim);
+    --puck-color-selection-border: var(--accent);
+
+    --puck-color-interactive-subtle: var(--accent-dim);
+    --puck-color-interactive-soft: var(--bg-card-hover);
+    --puck-color-interactive-soft-hover: var(--bg-card-hover);
+    --puck-color-interactive-neutral-hover: var(--bg-card-hover);
+
+    --puck-outline-color-bg-selected: var(--bg-card-hover);
+    --puck-outline-color-border-selected: var(--accent);
+    --puck-outline-color-bg-hover: var(--bg-card-hover);
+    --puck-outline-color-border-hover: var(--border-hover);
+    --puck-outline-color-text: var(--text-primary);
+
+    --puck-color-bg-disabled: var(--bg-card-hover);
+    --puck-color-text-disabled: var(--text-muted);
+
+    --puck-field-color-bg: var(--bg-secondary);
+    --puck-field-color-text: var(--text-primary);
+    --puck-field-color-border: var(--border);
+    --puck-field-color-border-hover: var(--border-hover);
+
+    --puck-button-primary-color-bg: var(--accent);
+    --puck-button-primary-color-bg-hover: var(--accent-hover);
+    --puck-button-primary-color-text: var(--accent-contrast, #ffffff);
+
+    --dropdown-border: var(--border-hover);
+    --dropdown-hover: var(--accent-dim);
+    --dropdown-selected: var(--accent-dim);
+    --dropdown-shadow: var(--card-shadow);
+
+    color: var(--text-primary);
+    color-scheme: light;
+
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.dark .puck-theme-wrapper {
+    color-scheme: dark;
 }
 
 .puck-theme-wrapper > .Puck {
-  flex: 1 1 auto;
-  min-height: 0;
+    flex: 1 1 auto;
+    min-height: 0;
 }
 
-.puck-theme-wrapper select option {
-  background-color: #ffffff !important;
-  color: #111827 !important;
-}
-.puck-theme-wrapper select option:disabled {
-  color: #9ca3af !important;
-}
+/* ============================================
+   Puck: мобильный интерфейс
+   ============================================ */
 
-/* Мобильный Puck UI: только шрифт и отступы кнопок, структуру не трогаем */
 @media (max-width: 637px) {
-  .puck-theme-wrapper {
-    font-size: 14px;
-  }
-  .puck-theme-wrapper [class*="PuckHeader"] button {
-    padding: 6px 10px;
-    font-size: 13px;
-    min-height: 36px;
-  }
-}
+    .puck-theme-wrapper {
+        font-size: 14px;
+    }
 
-.puck-theme-wrapper[data-theme="dark"] {
-  --puck-color-surface: #0f2832;
-  --puck-color-surface-muted: #0b1f26;
-  --puck-color-surface-subtle: #153541;
-  --puck-color-text: #e0f7fa;
-  --puck-color-text-secondary: #80deea;
-  --puck-color-text-muted: #4dd0e1;
-  --puck-color-border: rgba(45, 212, 191, 0.2);
-  --puck-color-border-hover: #2dd4bf;
-  --puck-color-border-muted: rgba(45, 212, 191, 0.1);
-  --puck-color-interactive: #2dd4bf;
-  --puck-color-interactive-hover: #14b8a6;
-  --puck-color-interactive-active: #0d9488;
-  --puck-color-focus-ring: #2dd4bf;
-  --puck-color-selection-bg: rgba(45, 212, 191, 0.2);
-  --puck-color-selection-border: #2dd4bf;
-
-  --puck-field-color-bg: var(--puck-color-surface);
-  --puck-field-color-text: var(--puck-color-text);
-  --puck-field-color-border: var(--puck-color-border);
-  --puck-field-color-border-hover: var(--puck-color-border-hover);
-
-  --puck-button-primary-color-bg: var(--puck-color-interactive);
-  --puck-button-primary-color-bg-hover: var(--puck-color-interactive-hover);
-  --puck-button-primary-color-text: #0a1920;
-}
-
-.puck-theme-wrapper[data-theme="dark"] select option {
-  background-color: #0f2832 !important;
-  color: #e0f7fa !important;
+    .puck-theme-wrapper [class*="PuckHeader"] button {
+        padding: 6px 10px;
+        font-size: 13px;
+        min-height: 36px;
+    }
 }
 
 .puck-theme-wrapper [class*="PuckHeader"] button {
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease;
 }
 
-.puck-theme-wrapper ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* ============================================
+   Puck: базовые цвета элементов
+   ============================================ */
+
+.puck-theme-wrapper .Puck {
+    color: var(--text-primary);
 }
-.puck-theme-wrapper ::-webkit-scrollbar-track {
-  background: transparent;
+
+.puck-theme-wrapper [class*="PuckDrawer"],
+.puck-theme-wrapper [class*="PuckHeader"],
+.puck-theme-wrapper [class*="PuckFields"],
+.puck-theme-wrapper [class*="PuckField"] {
+    color: var(--text-primary);
 }
-.puck-theme-wrapper ::-webkit-scrollbar-thumb {
-  background: var(--puck-color-border-muted);
-  border-radius: 3px;
+
+.puck-theme-wrapper [class*="PuckDrawer"],
+.puck-theme-wrapper [class*="PuckHeader"] {
+    border-color: var(--border);
 }
-.puck-theme-wrapper ::-webkit-scrollbar-thumb:hover {
-  background: var(--puck-color-border-hover);
+
+/* ============================================
+   Puck: левая панель компонентов
+   ============================================ */
+
+.puck-theme-wrapper [class*="PuckDrawer"] {
+    padding: 8px 0 !important;
 }
+
+.puck-theme-wrapper [class*="PuckDrawerItem"] {
+    padding: 10px 12px !important;
+    margin: 0 12px 6px 12px !important;
+    width: calc(100% - 24px) !important;
+    border-radius: 8px !important;
+    border: 1px solid transparent !important;
+    background-color: transparent !important;
+    color: var(--puck-color-text) !important;
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    box-sizing: border-box !important;
+}
+
+.puck-theme-wrapper [class*="PuckDrawerItem"]:hover {
+    background-color: var(--puck-color-surface-subtle) !important;
+    border-color: var(--puck-color-border-muted) !important;
+}
+
+.puck-theme-wrapper [class*="PuckDrawerItem"][aria-selected="true"],
+.puck-theme-wrapper [class*="PuckDrawerItem"][data-puck-is-active="true"],
+.puck-theme-wrapper [class*="PuckDrawerItem"].PuckDrawerItem--isActive {
+    background-color: var(--puck-color-selection-bg) !important;
+    border-color: var(--puck-color-selection-border) !important;
+}
+
+.puck-theme-wrapper [class*="PuckDrawerItem"][aria-selected="true"] *,
+.puck-theme-wrapper [class*="PuckDrawerItem"][data-puck-is-active="true"] *,
+.puck-theme-wrapper [class*="PuckDrawerItem"].PuckDrawerItem--isActive * {
+    color: var(--puck-color-interactive) !important;
+}
+
+.puck-theme-wrapper [class*="PuckDrawerItem"] svg {
+    color: var(--puck-color-text-muted) !important;
+    opacity: 0.4 !important;
+    transition: opacity 0.2s ease !important;
+}
+
+.puck-theme-wrapper [class*="PuckDrawerItem"]:hover svg {
+    opacity: 1 !important;
+}
+
+.puck-theme-wrapper [class*="PuckDrawerItem"] > * {
+    border: none !important;
+    background: transparent !important;
+}
+
+/* ============================================
+   Puck: выпадающие меню и Popovers
+   ============================================ */
+
+.puck-theme-wrapper [role="listbox"],
+.puck-theme-wrapper [role="menu"],
+.puck-theme-wrapper [class*="SelectContent"],
+.puck-theme-wrapper [class*="Dropdown"],
+.puck-theme-wrapper [class*="Popover"] {
+    background: var(--puck-color-surface) !important;
+    color: var(--puck-color-text) !important;
+    border: 1px solid var(--dropdown-border) !important;
+    border-radius: 10px !important;
+    box-shadow:
+        var(--dropdown-shadow),
+        0 0 0 2px var(--dropdown-hover) !important;
+    overflow: hidden;
+}
+
+.puck-theme-wrapper [role="option"],
+.puck-theme-wrapper [role="menuitem"] {
+    color: var(--puck-color-text) !important;
+    border: 1px solid transparent !important;
+    border-radius: 6px !important;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        color 0.15s ease !important;
+}
+
+.puck-theme-wrapper [role="option"]:hover,
+.puck-theme-wrapper [role="menuitem"]:hover,
+.puck-theme-wrapper [role="option"][data-highlighted],
+.puck-theme-wrapper [role="menuitem"][data-highlighted] {
+    background: var(--dropdown-hover) !important;
+    border-color: var(--dropdown-border) !important;
+    color: var(--puck-color-interactive) !important;
+}
+
+.puck-theme-wrapper [role="option"][aria-selected="true"],
+.puck-theme-wrapper [role="option"][data-selected="true"] {
+    background: var(--dropdown-selected) !important;
+    border-color: var(--dropdown-border) !important;
+    color: var(--puck-color-interactive) !important;
+    font-weight: 600;
+}
+
+/* ============================================
+   Puck: нативные Select
+   ============================================ */
+
+.puck-theme-wrapper select {
+    appearance: none;
+    width: 100%;
+    box-sizing: border-box;
+    background-color: var(--puck-color-surface) !important;
+    color: var(--puck-color-text) !important;
+    border: 1px solid var(--puck-color-border) !important;
+    border-radius: 8px !important;
+    padding: 8px 36px 8px 12px;
+    background-image:
+        linear-gradient(45deg, transparent 50%, var(--accent) 50%),
+        linear-gradient(135deg, var(--accent) 50%, transparent 50%);
+    background-position:
+        calc(100% - 13px) 50%,
+        calc(100% - 8px) 50%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    transition: all 0.15s ease;
+}
+
+.puck-theme-wrapper select:hover {
+    border-color: var(--dropdown-border) !important;
+    box-shadow: 0 0 0 2px var(--dropdown-hover);
+}
+
+.puck-theme-wrapper select:focus {
+    outline: none !important;
+    border-color: var(--dropdown-border) !important;
+    box-shadow: 0 0 0 3px var(--dropdown-selected) !important;
+}
+
+.puck-theme-wrapper select option {
+    background-color: var(--puck-color-surface) !important;
+    color: var(--puck-color-text) !important;
+}
+
+.puck-theme-wrapper select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* ============================================
+   Puck: поля ввода и текстовые редакторы
+   ============================================ */
+
+.puck-theme-wrapper
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.puck-theme-wrapper textarea,
+.puck-theme-wrapper select,
+.puck-theme-wrapper [role="textbox"] {
+    background-color: var(--puck-field-color-bg) !important;
+    color: var(--puck-field-color-text) !important;
+    border-color: var(--puck-field-color-border) !important;
+    caret-color: var(--puck-color-interactive) !important;
+}
+
+.puck-theme-wrapper input::placeholder,
+.puck-theme-wrapper textarea::placeholder {
+    color: var(--puck-color-text-muted) !important;
+    opacity: 1;
+}
+
+.puck-theme-wrapper input:not([type="checkbox"]):not([type="radio"]):focus,
+.puck-theme-wrapper textarea:focus,
+.puck-theme-wrapper select:focus,
+.puck-theme-wrapper [role="textbox"]:focus {
+    background-color: var(--puck-field-color-bg) !important;
+    color: var(--puck-field-color-text) !important;
+    border-color: var(--puck-color-interactive) !important;
+    outline: none !important;
+    box-shadow: 0 0 0 3px var(--puck-color-selection-bg) !important;
+}
+
+.puck-theme-wrapper input *,
+.puck-theme-wrapper textarea *,
+.puck-theme-wrapper [role="textbox"] * {
+    color: inherit;
+}
+
+/* ============================================
+   Puck: чекбоксы и переключатели
+   ============================================ */
+
+.puck-theme-wrapper input[type="checkbox"],
+.puck-theme-wrapper input[type="radio"] {
+    accent-color: var(--accent);
+}
+
+/* ============================================
+   Puck: Tiptap / ProseMirror
+   ============================================ */
+
+.puck-theme-wrapper .tiptap,
+.puck-theme-wrapper .ProseMirror {
+    background-color: var(--puck-field-color-bg) !important;
+    color: var(--puck-field-color-text) !important;
+}
+
+.puck-theme-wrapper .tiptap p,
+.puck-theme-wrapper .ProseMirror p {
+    color: var(--puck-field-color-text);
+}
+
+.puck-theme-wrapper .tiptap h1,
+.puck-theme-wrapper .tiptap h2,
+.puck-theme-wrapper .tiptap h3,
+.puck-theme-wrapper .ProseMirror h1,
+.puck-theme-wrapper .ProseMirror h2,
+.puck-theme-wrapper .ProseMirror h3 {
+    color: var(--puck-field-color-text);
+}
+
+.puck-theme-wrapper .tiptap a,
+.puck-theme-wrapper .ProseMirror a {
+    color: var(--accent);
+}
+
+.puck-theme-wrapper .tiptap blockquote,
+.puck-theme-wrapper .ProseMirror blockquote {
+    border-left-color: var(--border-hover);
+    color: var(--text-secondary);
+}
+
+.puck-theme-wrapper input::selection,
+.puck-theme-wrapper textarea::selection,
+.puck-theme-wrapper .tiptap::selection,
+.puck-theme-wrapper .ProseMirror::selection {
+    background-color: var(--puck-color-selection-bg) !important;
+    color: var(--puck-field-color-text) !important;
+}
+
+/* ============================================
+   Puck: исправление VisibilityFix
+   ============================================ */
 
 .Puck .PuckVisibilityFix,
 .Puck [class*="PuckVisibilityFix"],
 [data-puck] .PuckVisibilityFix,
 [data-puck] [class*="PuckVisibilityFix"] {
-  opacity: 1 !important;
-  transform: none !important;
-  transition: none !important;
-  animation: none !important;
-  background-color: var(--bg-card, #0f2832) !important;
-  border: 1px solid var(--border, rgba(45, 212, 191, 0.1)) !important;
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+    background-color: var(--bg-card) !important;
+    border: 1px solid var(--border) !important;
 }
 
 .Puck .PuckVisibilityFix *,
 [data-puck] .PuckVisibilityFix * {
-  color: var(--text-primary, #e0f7fa) !important;
+    color: var(--text-primary) !important;
 }
 
 .Puck .PuckVisibilityFix p,
 [data-puck] .PuckVisibilityFix p {
-  color: var(--text-secondary, #80deea) !important;
+    color: var(--text-secondary) !important;
 }
 
 /* ============================================
-   Puck: Стили левой панели компонентов (Drawer)
+   Puck: скроллбары
    ============================================ */
 
-/* 1. Убираем лишние отступы у контейнера */
-.puck-theme-wrapper [class*="PuckDrawer"] {
-  padding: 8px 0 !important;
+.puck-theme-wrapper ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
 }
 
-/* 2. Базовый стиль карточки: задаем margin по бокам и правильную ширину */
-.puck-theme-wrapper [class*="PuckDrawerItem"] {
-  padding: 10px 12px !important;
-  margin: 0 12px 6px 12px !important; /* Отступы по 12px слева и справа */
-  width: calc(
-    100% - 24px
-  ) !important; /* Компенсируем margin, чтобы не было скролла */
-  border-radius: 8px !important;
-  border: 1px solid transparent !important;
-  background-color: transparent !important;
-  color: var(--puck-color-text) !important;
-  transition: all 0.2s ease !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  box-sizing: border-box !important;
+.puck-theme-wrapper ::-webkit-scrollbar-track {
+    background: transparent;
 }
 
-/* 3. Эффект при наведении */
-.puck-theme-wrapper [class*="PuckDrawerItem"]:hover {
-  background-color: var(--puck-color-surface-subtle) !important;
-  border-color: var(--puck-color-border-muted) !important;
+.puck-theme-wrapper ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 3px;
 }
 
-/* 4. ФИКС БЕЛОГО ФОНА: Перекрашиваем активный элемент (Выделенный блок) */
-.puck-theme-wrapper [class*="PuckDrawerItem"][aria-selected="true"],
-.puck-theme-wrapper [class*="PuckDrawerItem"][data-puck-is-active="true"],
-.puck-theme-wrapper [class*="PuckDrawerItem"].PuckDrawerItem--isActive {
-  background-color: var(--puck-color-selection-bg) !important;
-  border-color: var(--puck-color-selection-border) !important;
+.puck-theme-wrapper ::-webkit-scrollbar-thumb:hover {
+    background: var(--border-hover);
 }
 
-/* 5. Красим текст и иконки внутри активной карточки */
-.puck-theme-wrapper [class*="PuckDrawerItem"][aria-selected="true"] *,
-.puck-theme-wrapper [class*="PuckDrawerItem"][data-puck-is-active="true"] *,
-.puck-theme-wrapper [class*="PuckDrawerItem"].PuckDrawerItem--isActive * {
-  color: var(--puck-color-interactive) !important;
-}
+/* ============================================
+   Safe area
+   ============================================ */
 
-/* 6. Иконка перетаскивания (справа) */
-.puck-theme-wrapper [class*="PuckDrawerItem"] svg {
-  color: var(--puck-color-text-muted) !important;
-  opacity: 0.4 !important;
-  transition: opacity 0.2s ease !important;
-}
-
-/* Иконка становится ярче при наведении на карточку */
-.puck-theme-wrapper [class*="PuckDrawerItem"]:hover svg {
-  opacity: 1 !important;
-}
-
-/* 7. Сброс лишних стилей у внутренних оберток */
-.puck-theme-wrapper [class*="PuckDrawerItem"] > * {
-  border: none !important;
-  background: transparent !important;
-}
-
-/* globals.css */
 @layer utilities {
-  .pt-safe {
-    padding-top: max(1rem, env(safe-area-inset-top));
-  }
-  .pb-safe {
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
-  }
+    .pt-safe {
+        padding-top: max(1rem, env(safe-area-inset-top));
+    }
+
+    .pb-safe {
+        padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+}
+
+/* ============================================
+   Логотип в хедере
+   ============================================ */
+
+.header-theme-logo-light {
+    display: block;
+}
+
+.header-theme-logo-dark {
+    display: none;
+}
+
+.dark .header-theme-logo-light {
+    display: none;
+}
+
+.dark .header-theme-logo-dark {
+    display: block;
 }
