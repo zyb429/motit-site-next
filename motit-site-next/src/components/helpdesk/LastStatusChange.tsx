@@ -1,6 +1,13 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import {
+    useState,
+    useRef,
+    useEffect,
+    useLayoutEffect,
+    useCallback,
+    useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import {
     History,
@@ -9,14 +16,46 @@ import {
     ChevronDown,
     X,
     Clock,
+    CalendarClock,
 } from "lucide-react";
+
 import { StatusBadge } from "./StatusBadge";
+
 import {
     timeAgo,
     shortUser,
     type LastStatusChange,
     type StatusHistoryEntry,
 } from "@/lib/tickets/status-history-types";
+
+type Position = {
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+    ready: boolean;
+};
+
+const INITIAL_POSITION: Position = {
+    top: 0,
+    left: 0,
+    width: 400,
+    maxHeight: 480,
+    ready: false,
+};
+
+const VIEWPORT_PADDING = 16;
+const POPOVER_GAP = 12;
+const PREFERRED_WIDTH = 400;
+const PREFERRED_HEIGHT = 480;
+
+const subscribeMounted = () => () => {};
+const getMountedSnapshot = () => true;
+const getServerSnapshot = () => false;
+
+function isMobileViewport() {
+    return window.matchMedia("(max-width: 639px)").matches;
+}
 
 export function LastStatusChangeBlock({
     change,
@@ -30,43 +69,35 @@ export function LastStatusChangeBlock({
     className?: string;
 }) {
     const [open, setOpen] = useState(false);
-    const [position, setPosition] = useState({
-        top: 16,
-        left: 16,
-        width: 400,
-        maxHeight: 480,
-    });
-    const [mounted, setMounted] = useState(false);
+
+    const mounted = useSyncExternalStore(
+        subscribeMounted,
+        getMountedSnapshot,
+        getServerSnapshot,
+    );
+
+    const [position, setPosition] =
+        useState<Position>(INITIAL_POSITION);
 
     const buttonRef = useRef<HTMLButtonElement>(null);
     const popoverRef = useRef<HTMLDivElement>(null);
     const animationFrameRef = useRef<number | null>(null);
 
-    useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR hydration guard для createPortal
-        setMounted(true);
-    }, []);
-
     const historyItems = history ?? [];
     const hasHistory = historyItems.length > 1;
 
-    // Позиционирование десктопного поповера сбоку от кнопки.
-    const updatePosition = useCallback(() => {
+    const calculatePosition = useCallback(() => {
         const button = buttonRef.current;
-        if (!button) return;
+
+        if (!button || isMobileViewport()) {
+            return;
+        }
 
         const rect = button.getBoundingClientRect();
-
-        const preferredWidth = 400;
-        const preferredHeight = 480;
-        const padding = 16;
-        const gap = 12;
 
         const viewportWidth = window.innerWidth;
         const viewportHeight = window.innerHeight;
 
-        // Если кнопка полностью ушла за пределы экрана,
-        // закрываем историю.
         if (
             rect.bottom <= 0 ||
             rect.top >= viewportHeight ||
@@ -77,183 +108,269 @@ export function LastStatusChangeBlock({
             return;
         }
 
-        // Доступное пространство с каждой стороны кнопки.
-        const spaceRight = Math.max(
-            0,
-            viewportWidth - rect.right - gap - padding,
-        );
+        const availableHeight =
+            viewportHeight - VIEWPORT_PADDING * 2;
 
-        const spaceLeft = Math.max(0, rect.left - gap - padding);
-
-        // Выбираем сторону с большим свободным пространством.
-        const showRight = spaceRight >= spaceLeft;
-        const availableSpace = showRight ? spaceRight : spaceLeft;
-
-        // Ширина поповера не превышает доступное пространство.
-        const width = Math.min(
-            preferredWidth,
-            availableSpace,
-            viewportWidth - padding * 2,
-        );
-
-        const left = showRight ? rect.right + gap : rect.left - gap - width;
-
-        // Высота ограничивается размером окна.
         const maxHeight = Math.min(
-            preferredHeight,
-            viewportHeight - padding * 2,
+            PREFERRED_HEIGHT,
+            availableHeight,
         );
 
-        // Выравниваем поповер по центру кнопки.
-        const rawTop = rect.top + rect.height / 2 - maxHeight / 2;
+        const availableRight =
+            viewportWidth -
+            rect.right -
+            POPOVER_GAP -
+            VIEWPORT_PADDING;
+
+        const availableLeft =
+            rect.left -
+            POPOVER_GAP -
+            VIEWPORT_PADDING;
+
+        const showRight =
+            availableRight >= PREFERRED_WIDTH ||
+            availableRight >= availableLeft;
+
+        const availableWidth = showRight
+            ? availableRight
+            : availableLeft;
+
+        const width = Math.max(
+            220,
+            Math.min(
+                PREFERRED_WIDTH,
+                availableWidth,
+                viewportWidth - VIEWPORT_PADDING * 2,
+            ),
+        );
+
+        const rawLeft = showRight
+            ? rect.right + POPOVER_GAP
+            : rect.left - POPOVER_GAP - width;
+
+        const left = Math.max(
+            VIEWPORT_PADDING,
+            Math.min(
+                rawLeft,
+                viewportWidth - VIEWPORT_PADDING - width,
+            ),
+        );
+
+        const rawTop =
+            rect.top + rect.height / 2 - maxHeight / 2;
 
         const top = Math.max(
-            padding,
-            Math.min(rawTop, viewportHeight - padding - maxHeight),
+            VIEWPORT_PADDING,
+            Math.min(
+                rawTop,
+                viewportHeight - VIEWPORT_PADDING - maxHeight,
+            ),
         );
 
-        const nextPosition = {
+        setPosition({
             top,
-            left: Math.max(
-                padding,
-                Math.min(left, viewportWidth - padding - width),
-            ),
+            left,
             width,
             maxHeight,
-        };
-
-        setPosition((previous) => {
-            if (
-                previous.top === nextPosition.top &&
-                previous.left === nextPosition.left &&
-                previous.width === nextPosition.width &&
-                previous.maxHeight === nextPosition.maxHeight
-            ) {
-                return previous;
-            }
-
-            return nextPosition;
+            ready: true,
         });
     }, []);
 
-    // Обновление позиции при прокрутке и изменении размера окна.
+    const schedulePositionUpdate = useCallback(() => {
+        if (animationFrameRef.current !== null) {
+            cancelAnimationFrame(animationFrameRef.current);
+        }
+
+        animationFrameRef.current = requestAnimationFrame(() => {
+            animationFrameRef.current = null;
+            calculatePosition();
+        });
+    }, [calculatePosition]);
+
+    const openHistory = () => {
+        if (!hasHistory) return;
+
+        if (!isMobileViewport()) {
+            calculatePosition();
+        }
+
+        setOpen(true);
+    };
+
+    const closeHistory = useCallback(() => {
+        setOpen(false);
+        setPosition(INITIAL_POSITION);
+    }, []);
+
+    // Пересчёт координат до отрисовки открытого popover.
+    useLayoutEffect(() => {
+        if (!open || !mounted || isMobileViewport()) return;
+
+        calculatePosition();
+    }, [open, mounted, calculatePosition]);
+
+    // Отслеживание прокрутки и размеров элементов.
     useEffect(() => {
-        if (!open || window.innerWidth < 640) return;
+        if (!open || !mounted || isMobileViewport()) return;
 
-        const scheduleUpdate = (event?: Event) => {
-            const target = event?.target;
+        const button = buttonRef.current;
+        const popover = popoverRef.current;
 
-            // Не реагируем на прокрутку содержимого самого поповера.
+        if (!button) return;
+
+        const handleScroll = (event: Event) => {
+            const target = event.target;
+
             if (
                 target instanceof Node &&
+                popover?.contains(target)
+            ) {
+                return;
+            }
+
+            schedulePositionUpdate();
+        };
+
+        const handleResize = () => {
+            if (isMobileViewport()) {
+                closeHistory();
+                return;
+            }
+
+            schedulePositionUpdate();
+        };
+
+        const observer = new ResizeObserver(() => {
+            schedulePositionUpdate();
+        });
+
+        observer.observe(button);
+
+        if (popover) {
+            observer.observe(popover);
+        }
+
+        window.addEventListener("scroll", handleScroll, true);
+        window.addEventListener("resize", handleResize);
+
+        window.visualViewport?.addEventListener(
+            "resize",
+            handleResize,
+        );
+
+        schedulePositionUpdate();
+
+        return () => {
+            observer.disconnect();
+
+            window.removeEventListener(
+                "scroll",
+                handleScroll,
+                true,
+            );
+
+            window.removeEventListener(
+                "resize",
+                handleResize,
+            );
+
+            window.visualViewport?.removeEventListener(
+                "resize",
+                handleResize,
+            );
+
+            if (animationFrameRef.current !== null) {
+                cancelAnimationFrame(animationFrameRef.current);
+                animationFrameRef.current = null;
+            }
+        };
+    }, [
+        open,
+        mounted,
+        schedulePositionUpdate,
+        closeHistory,
+    ]);
+
+    // Закрытие по клику вне панели и клавише Escape.
+    useEffect(() => {
+        if (!open) return;
+
+        const handlePointerDown = (event: PointerEvent) => {
+            if (isMobileViewport()) return;
+
+            const target = event.target;
+
+            if (!(target instanceof Node)) return;
+
+            if (
+                buttonRef.current?.contains(target) ||
                 popoverRef.current?.contains(target)
             ) {
                 return;
             }
 
-            if (animationFrameRef.current !== null) {
-                cancelAnimationFrame(animationFrameRef.current);
+            closeHistory();
+        };
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                closeHistory();
             }
-
-            animationFrameRef.current = requestAnimationFrame(() => {
-                animationFrameRef.current = null;
-                updatePosition();
-            });
         };
 
-        updatePosition();
+        document.addEventListener(
+            "pointerdown",
+            handlePointerDown,
+            true,
+        );
 
-        const handleScroll = (event: Event) => {
-            scheduleUpdate(event);
-        };
-
-        const handleResize = () => {
-            scheduleUpdate();
-        };
-
-        window.addEventListener("scroll", handleScroll, true);
-        window.addEventListener("resize", handleResize);
+        document.addEventListener("keydown", handleKeyDown);
 
         return () => {
-            window.removeEventListener("scroll", handleScroll, true);
-            window.removeEventListener("resize", handleResize);
+            document.removeEventListener(
+                "pointerdown",
+                handlePointerDown,
+                true,
+            );
 
-            if (animationFrameRef.current !== null) {
-                cancelAnimationFrame(animationFrameRef.current);
-                animationFrameRef.current = null;
-            }
+            document.removeEventListener(
+                "keydown",
+                handleKeyDown,
+            );
         };
-    }, [open, updatePosition]);
+    }, [open, closeHistory]);
 
-    // Блокируем прокрутку только для открытой мобильной модалки.
+    // Блокировка прокрутки мобильной страницы.
     useEffect(() => {
-        if (!open) return;
+        if (!open || !isMobileViewport()) return;
 
-        const media = window.matchMedia("(max-width: 639px)");
         const previousOverflow = document.body.style.overflow;
+        const previousPaddingRight =
+            document.body.style.paddingRight;
 
-        const syncOverflow = () => {
-            document.body.style.overflow = media.matches
-                ? "hidden"
-                : previousOverflow;
-        };
+        const scrollbarWidth =
+            window.innerWidth -
+            document.documentElement.clientWidth;
 
-        syncOverflow();
-        media.addEventListener("change", syncOverflow);
+        document.body.style.overflow = "hidden";
+
+        if (scrollbarWidth > 0) {
+            document.body.style.paddingRight =
+                `${scrollbarWidth}px`;
+        }
 
         return () => {
-            media.removeEventListener("change", syncOverflow);
             document.body.style.overflow = previousOverflow;
-        };
-    }, [open]);
-
-    // Закрытие по клику вне поповера на десктопе.
-    useEffect(() => {
-        if (!open) return;
-
-        const onDocClick = (e: MouseEvent) => {
-            if (window.innerWidth < 640) return;
-
-            const target = e.target as Node;
-
-            if (
-                buttonRef.current &&
-                !buttonRef.current.contains(target) &&
-                popoverRef.current &&
-                !popoverRef.current.contains(target)
-            ) {
-                setOpen(false);
-            }
-        };
-
-        document.addEventListener("mousedown", onDocClick);
-
-        return () => {
-            document.removeEventListener("mousedown", onDocClick);
-        };
-    }, [open]);
-
-    // Закрытие по Escape.
-    useEffect(() => {
-        if (!open) return;
-
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") {
-                setOpen(false);
-            }
-        };
-
-        document.addEventListener("keydown", onKey);
-
-        return () => {
-            document.removeEventListener("keydown", onKey);
+            document.body.style.paddingRight =
+                previousPaddingRight;
         };
     }, [open]);
 
     if (!change?.status) return null;
 
     const historyCountLabel =
-        historyItems.length % 10 === 1 && historyItems.length % 100 !== 11
+        historyItems.length % 10 === 1 &&
+        historyItems.length % 100 !== 11
             ? "запись"
             : historyItems.length % 10 >= 2 &&
                 historyItems.length % 10 <= 4 &&
@@ -263,86 +380,121 @@ export function LastStatusChangeBlock({
               : "записей";
 
     const historyContent = (
-        <ul className="space-y-4 sm:space-y-5">
-            {historyItems.map((h, i) => (
-                <li key={i} className="relative flex gap-3 sm:gap-4">
-                    <div className="relative flex flex-col items-center shrink-0 pt-1">
-                        <div className="w-2.5 h-2.5 rounded-full bg-(--accent) ring-4 ring-(--accent-dim)" />
+        <ul className="relative space-y-0">
+            {historyItems.map((item, index) => {
+                const isLatest = index === 0;
+                const isLast = index === historyItems.length - 1;
 
-                        {i < historyItems.length - 1 && (
-                            <div className="w-px flex-1 bg-(--border) mt-1.5" />
-                        )}
-                    </div>
+                return (
+                    <li
+                        key={`${item.changed_at ?? "entry"}-${index}`}
+                        className="relative flex gap-3 pb-5 last:pb-0 sm:gap-4"
+                    >
+                        <div className="relative flex w-5 shrink-0 justify-center">
+                            {!isLast && (
+                                <div className="absolute bottom-0 top-4 w-px bg-(--border)" />
+                            )}
 
-                    <div className="min-w-0 flex-1 pb-2">
-                        <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                            {h.old_status?.code && (
-                                <>
-                                    <StatusBadge code={h.old_status.code} />
+                            <div
+                                className={`relative z-10 mt-1 size-2.5 shrink-0 rounded-full ring-4 ${
+                                    isLatest
+                                        ? "bg-(--accent) ring-(--accent-dim)"
+                                        : "bg-(--text-muted)/50 ring-(--bg-secondary)"
+                                }`}
+                            />
+                        </div>
 
-                                    <ArrowRight
-                                        size={12}
-                                        className="text-(--text-muted) shrink-0"
+                        <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                {item.old_status?.code && (
+                                    <>
+                                        <StatusBadge
+                                            code={item.old_status.code}
+                                        />
+
+                                        <ArrowRight
+                                            size={13}
+                                            className="shrink-0 text-(--text-muted)"
+                                        />
+                                    </>
+                                )}
+
+                                {item.status?.code && (
+                                    <StatusBadge
+                                        code={item.status.code}
                                     />
-                                </>
-                            )}
+                                )}
 
-                            {h.status?.code && (
-                                <StatusBadge code={h.status.code} />
-                            )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-(--text-muted)">
-                            {!hideAuthor && h.changed_by && (
-                                <span className="inline-flex items-center gap-1.5">
-                                    <User2 size={12} className="shrink-0" />
-
-                                    <span className="font-medium text-(--text-primary)">
-                                        {shortUser(h.changed_by)}
+                                {isLatest && (
+                                    <span className="ml-1 rounded-md bg-(--accent-dim) px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-(--accent)">
+                                        Последнее
                                     </span>
-                                </span>
-                            )}
+                                )}
+                            </div>
 
-                            {h.changed_at && (
-                                <span
-                                    className="inline-flex items-center gap-1.5"
-                                    title={new Date(
-                                        h.changed_at,
-                                    ).toLocaleString("ru-RU")}
-                                >
-                                    <Clock size={12} className="shrink-0" />
-                                    {timeAgo(h.changed_at)}
-                                </span>
+                            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-(--text-muted)">
+                                {!hideAuthor && item.changed_by && (
+                                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                                        <User2
+                                            size={12}
+                                            className="shrink-0"
+                                        />
+
+                                        <span className="truncate font-medium text-(--text-primary)">
+                                            {shortUser(item.changed_by)}
+                                        </span>
+                                    </span>
+                                )}
+
+                                {item.changed_at && (
+                                    <span
+                                        className="inline-flex items-center gap-1.5"
+                                        title={new Date(
+                                            item.changed_at,
+                                        ).toLocaleString("ru-RU")}
+                                    >
+                                        <Clock
+                                            size={12}
+                                            className="shrink-0"
+                                        />
+
+                                        {timeAgo(item.changed_at)}
+                                    </span>
+                                )}
+                            </div>
+
+                            {item.comment && (
+                                <div className="mt-2.5 rounded-lg border border-(--border) bg-(--bg-secondary)/60 px-3 py-2.5 text-xs leading-relaxed text-(--text-secondary) [overflow-wrap:anywhere]">
+                                    {item.comment}
+                                </div>
                             )}
                         </div>
-
-                        {h.comment && (
-                            <div className="mt-2 text-xs sm:text-sm text-(--text-secondary) italic leading-relaxed pl-3 border-l-2 border-(--border)">
-                                {h.comment}
-                            </div>
-                        )}
-                    </div>
-                </li>
-            ))}
+                    </li>
+                );
+            })}
         </ul>
     );
 
     return (
-        <div className={`relative ${className}`}>
+        <div className={`relative min-w-0 ${className}`}>
             <button
                 ref={buttonRef}
                 type="button"
-                onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
+                aria-expanded={open}
+                aria-haspopup="dialog"
+                onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
 
-                    if (hasHistory) {
-                        setOpen((v) => !v);
+                    if (open) {
+                        closeHistory();
+                    } else {
+                        openHistory();
                     }
                 }}
-                className={`group inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm transition-all -mx-2 px-2 py-1.5 rounded-lg ${
+                className={`group inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-1.5 text-left text-xs transition-colors sm:text-sm ${
                     hasHistory
-                        ? "cursor-pointer text-(--text-muted) hover:text-(--text-primary) hover:bg-(--bg-secondary)"
+                        ? "cursor-pointer text-(--text-muted) hover:bg-(--bg-secondary) hover:text-(--text-primary)"
                         : "cursor-default text-(--text-muted)"
                 }`}
             >
@@ -355,31 +507,35 @@ export function LastStatusChangeBlock({
 
                 {change.old_status?.code && (
                     <>
-                        <StatusBadge code={change.old_status.code} />
+                        <StatusBadge
+                            code={change.old_status.code}
+                        />
 
                         <ArrowRight
                             size={12}
-                            className="text-(--text-muted) shrink-0"
+                            className="shrink-0 text-(--text-muted)"
                         />
                     </>
                 )}
 
-                <StatusBadge code={change.status.code ?? undefined} />
+                <StatusBadge
+                    code={change.status.code ?? undefined}
+                />
 
                 {!hideAuthor && change.changed_by && (
                     <>
-                        <span className="text-(--text-muted) hidden sm:inline">
+                        <span className="hidden text-(--text-muted) sm:inline">
                             ·
                         </span>
 
-                        <span className="hidden sm:inline font-medium text-(--text-primary)">
+                        <span className="hidden font-medium text-(--text-primary) sm:inline">
                             {shortUser(change.changed_by)}
                         </span>
                     </>
                 )}
 
                 {change.changed_at && (
-                    <span className="text-(--text-muted) hidden sm:inline">
+                    <span className="hidden text-(--text-muted) sm:inline">
                         · {timeAgo(change.changed_at)}
                     </span>
                 )}
@@ -387,7 +543,7 @@ export function LastStatusChangeBlock({
                 {hasHistory && (
                     <ChevronDown
                         size={14}
-                        className={`shrink-0 transition-all duration-200 ${
+                        className={`shrink-0 transition-transform duration-200 ${
                             open
                                 ? "rotate-180 text-(--accent)"
                                 : "group-hover:text-(--accent)"
@@ -398,107 +554,146 @@ export function LastStatusChangeBlock({
 
             {hasHistory && open && mounted && (
                 <>
-                    {/* Десктоп: боковой поповер */}
-                    {createPortal(
-                        <div
-                            ref={popoverRef}
-                            className="hidden sm:flex flex-col overflow-hidden rounded-2xl border border-(--border) bg-(--bg-card) shadow-2xl shadow-black/10 dark:shadow-black/40"
-                            style={{
-                                position: "fixed",
-                                zIndex: 9999,
-                                top: position.top,
-                                left: position.left,
-                                width: position.width,
-                                maxHeight: position.maxHeight,
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <div className="flex items-center gap-2 px-5 py-4 border-b border-(--border) bg-(--bg-secondary)/40 shrink-0">
-                                <div className="w-8 h-8 rounded-lg bg-(--accent-dim) flex items-center justify-center">
-                                    <History
-                                        size={16}
-                                        className="text-(--accent)"
-                                    />
-                                </div>
-
-                                <div>
-                                    <div className="text-sm font-semibold text-(--text-primary)">
-                                        История статусов
-                                    </div>
-
-                                    <div className="text-xs text-(--text-muted)">
-                                        {historyItems.length}{" "}
-                                        {historyCountLabel}
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5">
-                                {historyContent}
-                            </div>
-                        </div>,
-                        document.body,
-                    )}
-
-                    {/* Мобильные: модалка по центру */}
-                    {createPortal(
-                        <div
-                            className="sm:hidden flex items-center justify-center p-4 pt-safe pb-safe"
-                            style={{
-                                position: "fixed",
-                                inset: 0,
-                                zIndex: 9999,
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                        >
+                    {/* Desktop popover */}
+                    {!isMobileViewport() &&
+                        createPortal(
                             <div
-                                className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-                                onClick={() => setOpen(false)}
-                                aria-hidden="true"
-                            />
-
-                            <div
+                                ref={popoverRef}
                                 role="dialog"
-                                aria-modal="true"
                                 aria-label="История статусов"
-                                className="relative w-full max-w-md max-h-[85vh] rounded-2xl border border-(--border) bg-(--bg-card) shadow-2xl flex flex-col overflow-hidden"
+                                className={`fixed z-[9999] hidden flex-col overflow-hidden rounded-2xl border border-(--border) bg-(--bg-card) shadow-2xl shadow-black/15 transition-[opacity,transform] duration-150 sm:flex ${
+                                    position.ready
+                                        ? "translate-y-0 opacity-100"
+                                        : "pointer-events-none translate-y-1 opacity-0"
+                                }`}
+                                style={{
+                                    top: position.top,
+                                    left: position.left,
+                                    width: position.width,
+                                    maxHeight: position.maxHeight,
+                                    visibility: position.ready
+                                        ? "visible"
+                                        : "hidden",
+                                }}
+                                onClick={(event) =>
+                                    event.stopPropagation()
+                                }
                             >
-                                <div className="flex items-center gap-3 px-4 py-3 border-b border-(--border) shrink-0">
-                                    <div className="w-9 h-9 rounded-lg bg-(--accent-dim) flex items-center justify-center shrink-0">
+                                <div className="flex shrink-0 items-center gap-3 border-b border-(--border) bg-(--bg-secondary)/50 px-4 py-3.5">
+                                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--accent-dim)">
                                         <History
-                                            size={18}
+                                            size={19}
                                             className="text-(--accent)"
                                         />
                                     </div>
 
-                                    <div className="flex-1 min-w-0">
-                                        <div className="text-base font-semibold text-(--text-primary)">
+                                    <div className="min-w-0 flex-1">
+                                        <h3 className="text-sm font-semibold text-(--text-primary)">
                                             История статусов
-                                        </div>
+                                        </h3>
 
-                                        <div className="text-xs text-(--text-muted)">
+                                        <p className="mt-0.5 text-xs text-(--text-muted)">
                                             {historyItems.length}{" "}
                                             {historyCountLabel}
-                                        </div>
+                                        </p>
                                     </div>
 
                                     <button
                                         type="button"
-                                        onClick={() => setOpen(false)}
-                                        className="p-2 rounded-lg text-(--text-muted) hover:bg-(--bg-secondary) hover:text-(--text-primary) active:scale-95 transition-all"
-                                        aria-label="Закрыть"
+                                        onClick={closeHistory}
+                                        aria-label="Закрыть историю"
+                                        className="flex size-8 shrink-0 items-center justify-center rounded-lg text-(--text-muted) transition-colors hover:bg-(--bg-card-hover) hover:text-(--text-primary)"
                                     >
-                                        <X size={20} />
+                                        <X size={17} />
                                     </button>
                                 </div>
 
-                                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4">
+                                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
                                     {historyContent}
                                 </div>
-                            </div>
-                        </div>,
-                        document.body,
-                    )}
+
+                                <div className="flex shrink-0 items-center gap-2 border-t border-(--border) px-4 py-2.5">
+                                    <CalendarClock
+                                        size={13}
+                                        className="text-(--text-muted)"
+                                    />
+
+                                    <span className="text-[11px] text-(--text-muted)">
+                                        Хронология изменений обращения
+                                    </span>
+                                </div>
+                            </div>,
+                            document.body,
+                        )}
+
+                    {/* Mobile modal */}
+                    {isMobileViewport() &&
+                        createPortal(
+                            <div
+                                className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+                                role="presentation"
+                            >
+                                <button
+                                    type="button"
+                                    aria-label="Закрыть историю"
+                                    className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+                                    onClick={closeHistory}
+                                />
+
+                                <div
+                                    ref={popoverRef}
+                                    role="dialog"
+                                    aria-modal="true"
+                                    aria-label="История статусов"
+                                    className="relative flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-(--border) bg-(--bg-card) shadow-2xl animate-in fade-in zoom-in-95 duration-150"
+                                >
+                                    <div className="flex shrink-0 items-center gap-3 border-b border-(--border) px-4 py-3.5">
+                                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--accent-dim)">
+                                            <History
+                                                size={19}
+                                                className="text-(--accent)"
+                                            />
+                                        </div>
+
+                                        <div className="min-w-0 flex-1">
+                                            <h3 className="text-base font-semibold text-(--text-primary)">
+                                                История статусов
+                                            </h3>
+
+                                            <p className="mt-0.5 text-xs text-(--text-muted)">
+                                                {historyItems.length}{" "}
+                                                {historyCountLabel}
+                                            </p>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={closeHistory}
+                                            aria-label="Закрыть"
+                                            className="flex size-9 shrink-0 items-center justify-center rounded-xl text-(--text-muted) transition-colors hover:bg-(--bg-secondary) hover:text-(--text-primary)"
+                                        >
+                                            <X size={19} />
+                                        </button>
+                                    </div>
+
+                                    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+                                        {historyContent}
+                                    </div>
+
+                                    <div className="flex shrink-0 items-center gap-2 border-t border-(--border) px-4 py-3">
+                                        <CalendarClock
+                                            size={14}
+                                            className="text-(--text-muted)"
+                                        />
+
+                                        <span className="text-xs text-(--text-muted)">
+                                            Хронология изменений обращения
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>,
+                            document.body,
+                        )}
                 </>
             )}
         </div>
